@@ -11,7 +11,7 @@ import { stripeClient, appUrl } from "@/lib/supabase/stripe";
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
-    const { db, user } = await authenticatedClient();
+    const { db, user } = await authenticatedClient(request);
     const profile = await db
       .from("profiles")
       .select("role,full_name,artisan_approved,stripe_account_id")

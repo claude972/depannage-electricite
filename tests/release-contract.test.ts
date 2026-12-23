@@ -8,9 +8,11 @@
 // Valeurs d’essai manifestement synthétiques ; aucune n’est publiée.
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, readdirSync } from "node:fs";
+import { createRequire } from "node:module";
 import test from "node:test";
 import { z } from "zod";
 import { coverageSchema, isPostalCode, operatorProfileSchema, operatorPublicationSchema, warrantyTermsSchema } from "../apps/mobile/src/lib/published-info";
+import { trustedCheckoutUrl } from "../apps/mobile/src/lib/checkout-url";
 import { RELEASE as MOBILE_RELEASE } from "../apps/mobile/src/lib/release";
 import { PUBLIC_PATH as WEB_COVERAGE_PATH } from "../components/features/coverage/model";
 import { PUBLIC_PROFILE_PATH } from "../components/features/public-operator-profile/model";
@@ -25,6 +27,37 @@ const json = (file: string) => JSON.parse(readFileSync(file, "utf8"));
 const MOBILE = "apps/mobile";
 /** Dernier build préparé : les compteurs ne redescendent jamais en dessous. */
 const BUILD_FLOOR = 2;
+
+const dynamicConfig = createRequire(import.meta.url)("../apps/mobile/app.config.js") as (input: { config: any }) => any;
+const STORE_ENV = {
+  APP_VARIANT: "production", APP_STORE_IDENTIFIER: "com.exemple.application",
+  EXPO_PUBLIC_API_URL: "https://application.example", EXPO_PUBLIC_SUPABASE_URL: "https://base.example", EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_essai",
+};
+function withEnv<T>(values: Record<string, string | undefined>, work: () => T): T {
+  const before = Object.fromEntries(Object.keys(values).map((key) => [key, process.env[key]]));
+  const apply = (next: Record<string, string | undefined>) => { for (const [key, value] of Object.entries(next)) if (value === undefined) delete process.env[key]; else process.env[key] = value; };
+  apply(values);
+  try { return work(); } finally { apply(before); }
+}
+
+test("build store : refusé sans identifiant définitif ou s’il vise la recette", () => {
+  const expo = json(`${MOBILE}/app.json`).expo;
+  for (const wrong of [
+    { APP_STORE_IDENTIFIER: undefined }, { APP_STORE_IDENTIFIER: expo.ios.bundleIdentifier },
+    { EXPO_PUBLIC_API_URL: undefined }, { EXPO_PUBLIC_API_URL: json(`${MOBILE}/eas.json`).build.preview.env.EXPO_PUBLIC_API_URL },
+    { EXPO_PUBLIC_API_URL: "http://application.example" }, { EXPO_PUBLIC_SUPABASE_URL: undefined }, { EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: undefined },
+  ]) assert.throws(() => withEnv({ ...STORE_ENV, ...wrong }, () => dynamicConfig({ config: expo })), JSON.stringify(wrong));
+});
+
+test("paiement mobile : une version n’ouvre que les sessions Stripe de son environnement", () => {
+  const session = (id: string) => `https://checkout.stripe.com/c/pay/${id}`;
+  assert.ok(trustedCheckoutUrl(session("cs_live_a"), "live"));
+  assert.ok(trustedCheckoutUrl(session("cs_test_a"), "test"));
+  assert.equal(trustedCheckoutUrl(session("cs_test_a"), "live"), null);
+  assert.equal(trustedCheckoutUrl(session("cs_live_a"), "test"), null);
+  for (const url of ["https://checkout.stripe.com.example/c/pay/cs_live_a", "http://checkout.stripe.com/c/pay/cs_live_a", "https://a:b@checkout.stripe.com/c/pay/cs_live_a", "x"])
+    assert.equal(trustedCheckoutUrl(url, "live"), null, url);
+});
 
 test("une seule version : source commune, package.json Web et mobile, verrous et configuration Expo", () => {
   const { version, build } = RELEASE;
@@ -51,17 +84,30 @@ test("une seule version : source commune, package.json Web et mobile, verrous et
   const eas = json(`${MOBILE}/eas.json`);
   assert.equal(eas.cli.appVersionSource, "local", "version lue dans le dépôt, pas sur les serveurs EAS");
   for (const [name, profile] of Object.entries<Record<string, unknown>>(eas.build)) assert.equal("autoIncrement" in profile, false, name);
-  // Une configuration dynamique pourrait remplacer ces valeurs sans que ce contrôle le voie.
-  for (const dynamic of ["app.config.js", "app.config.ts"]) assert.equal(existsSync(`${MOBILE}/${dynamic}`), false, dynamic);
+  // La configuration dynamique ne change que l’identifiant, et seulement pour le profil « production ».
+  assert.equal(existsSync(`${MOBILE}/app.config.ts`), false);
+  assert.deepEqual(withEnv({ APP_VARIANT: undefined }, () => dynamicConfig({ config: expo })), expo);
+  const store = withEnv(STORE_ENV, () => dynamicConfig({ config: expo }));
+  assert.deepEqual(store, { ...expo, ios: { ...expo.ios, bundleIdentifier: STORE_ENV.APP_STORE_IDENTIFIER }, android: { ...expo.android, package: STORE_ENV.APP_STORE_IDENTIFIER } });
 
   // La frontière est validée par zod des deux côtés : même version majeure.
   const major = (range: string) => /\d+/.exec(range)?.[0];
   assert.equal(major(mobile.dependencies.zod), major(web.dependencies.zod), "zod");
 });
 
-test("profils EAS : même API de recette, simulateur et appareil distincts, aucune soumission aux stores", () => {
+test("profils EAS : même API de recette, simulateur et appareil distincts, production séparée", () => {
   const eas = json(`${MOBILE}/eas.json`), expo = json(`${MOBILE}/app.json`).expo;
-  assert.deepEqual(eas.build, {
+  const { production, ...internal } = eas.build;
+  assert.deepEqual(production, {
+    distribution: "store",
+    environment: "production",
+    env: { APP_VARIANT: "production", EXPO_PUBLIC_STRIPE_MODE: "live", EXPO_PUBLIC_HOME_SUPPORT_PREVIEW: "false" },
+    android: { buildType: "app-bundle", credentialsSource: "remote" },
+    ios: { simulator: false, credentialsSource: "remote" },
+  });
+  // Un envoi reste un brouillon de test interne : la publication se fait à la main dans les consoles.
+  assert.deepEqual(eas.submit, { production: { android: { track: "internal", releaseStatus: "draft" }, ios: {} } });
+  assert.deepEqual(internal, {
     preview: {
       distribution: "internal",
       environment: "preview",
@@ -80,7 +126,6 @@ test("profils EAS : même API de recette, simulateur et appareil distincts, aucu
     },
   });
   assert.equal(eas.cli.requireCommit, true);
-  assert.equal("submit" in eas, false);
   assert.equal(expo.ios.bundleIdentifier, "com.claude972.depannageelectrique.preview");
   assert.equal(expo.android.package, "com.claude972.depannageelectrique.preview");
   assert.equal(expo.owner, "claude972");

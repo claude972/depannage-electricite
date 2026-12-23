@@ -32,7 +32,7 @@ function Availability({ token, actor, approved, capacity, onChanged }: { token: 
   return <Card>
     <Copy kind="subtitle">Disponibilité</Copy>
     <ReadState loading={dossier.loading} error={dossier.error ?? error} onRetry={() => { setError(null); reload(); }} />
-    {dossier.data && current === null && <Copy kind="muted">Complétez votre candidature sur le portail Web pour gérer votre disponibilité.</Copy>}
+    {dossier.data && current === null && <Copy kind="muted">Complétez votre candidature pour gérer votre disponibilité.</Copy>}
     {current && <>
       <LabeledSwitch iosHeight={72} label="Disponible pour de nouvelles missions" value={current.available} disabled={busy || !approved} onValueChange={available => void change({ action: 'set_availability', available })} />
       <Copy kind="muted">{busy ? 'Mise à jour…' : !approved ? 'Votre candidature doit être approuvée pour recevoir des offres.' : current.available ? 'Vous recevez des offres.' : 'Vous êtes indisponible. Activez votre disponibilité pour recevoir des offres.'}</Copy>

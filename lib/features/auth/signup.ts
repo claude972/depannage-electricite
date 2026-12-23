@@ -57,7 +57,7 @@ export async function signupRoute(request: Request, transport: "web" | "native" 
       throw new ApiError(403, "Origine de la requête non autorisée.");
     if (url.search) throw new ApiError(422, "Vérifiez les informations saisies.");
     const data = await validated(request, signupSchema);
-    if (native && data.role !== "client") throw new ApiError(422, "L’inscription dans l’application est réservée aux particuliers.");
+    if (native && data.role === "manager") throw new ApiError(422, "Créez votre compte professionnel depuis le site : l’application accueille les particuliers et les artisans.");
     const db = native ? statelessSignupClient() : await serverClient();
     const result = await db.auth.signUp({
       email: data.email,

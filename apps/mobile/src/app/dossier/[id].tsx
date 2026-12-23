@@ -23,12 +23,14 @@ import { CoverageNotice } from '@/components/coverage-notice';
 import { EnterpriseSlaCard } from '@/components/enterprise-sla-card';
 import { dossierAmount, dossierStep, DOSSIER_STEPS, jobStatus, paymentLabel } from '@/lib/job-presentation';
 import { useSession } from '@/lib/session';
-import { supabaseOrigin } from '@/lib/config';
+import { stripeMode, supabaseOrigin } from '@/lib/config';
+import { trustedCheckoutUrl } from '@/lib/checkout-url';
+import { ReviewForm } from '@/components/review-form';
 import { quoteDraftKey, reportDraftKey } from '@/lib/draft-store';
 import { orderReference } from '../../../../../shared/order-reference';
 
 const uuid=z.uuid();
-const bookingOptions=z.object({test_checkout_available:z.boolean().optional()});
+const bookingOptions=z.object({test_checkout_available:z.boolean().optional(),live_checkout_available:z.boolean().optional()});
 export default function Dossier() {
   const params=useLocalSearchParams<{id:string;retourPaiement?:string}>(), router=useRouter();
   const auth=useSession().session;
@@ -89,18 +91,17 @@ export default function Dossier() {
   function pay(quoteId:string){
     if(!token||!auth||!id)return;
     void run(async()=>{
-      const result=await api('/api/payments/checkout',link,{token,method:'POST',body:{quote_id:quoteId,native_test:true}});
-      const checkout=new URL(result.url);
-      if(checkout.origin!=='https://checkout.stripe.com'||!/(?:^|\/)cs_test_/.test(checkout.pathname)||checkout.username||checkout.password)
-        throw Error('L’application de recette accepte uniquement un paiement Stripe de test.');
+      const result=await api('/api/payments/checkout',link,{token,method:'POST',body:{quote_id:quoteId,...(stripeMode==='test'?{native_test:true}:{})}});
+      const checkout=trustedCheckoutUrl(result.url,stripeMode);
+      if(!checkout)throw Error('Le lien de paiement reçu n’est pas valide pour cette version de l’application. Aucun montant n’a été débité.');
       // Le repère de retour n’existe qu’une fois la session Stripe obtenue : un refus ne laisse aucune trace.
       await deviceDrafts.write(paymentReturnKey(auth.user.id),{dossier:id,quote:quoteId,startedAt:Date.now()});
       try {
         if (Platform.OS === 'ios') {
-          await withPaymentBrowserReturn(id, () => openBrowserAsync(checkout.toString()),
+          await withPaymentBrowserReturn(id, () => openBrowserAsync(checkout),
             onUrl => Linking.addEventListener('url', event => onUrl(event.url)), dismissBrowser);
         } else {
-          await openBrowserAsync(checkout.toString());
+          await openBrowserAsync(checkout);
         }
       } catch (issue) {
         // The checkout page never opened: no return is expected.
@@ -159,7 +160,7 @@ export default function Dossier() {
         {owner && job.status === 'quoted' && <Action label="Examiner le devis" disabled={!quotes?.length} onPress={() => showSection('quotes')} />}
         {owner && ['accepted','in_progress'].includes(job.status) && <Copy>{job.status === 'accepted' ? 'Votre devis est accepté. Retrouvez le rendez-vous et le suivi ci-dessous.' : 'L’intervention est en cours. Le compte rendu apparaîtra après sa rédaction.'}</Copy>}
         {owner && job.status === 'completed' && <>
-          {accepted && paymentOptions.data?.test_checkout_available ? <Action label="Régler sur Stripe en mode test" disabled={busy} onPress={() => pay(accepted.id)} /> : <Copy kind="muted">{paymentOptions.loading ? 'Vérification de la disponibilité du règlement…' : 'Le paiement en ligne n’est pas disponible dans cette version de recette. Aucun règlement n’est confirmé ici ; consultez le suivi sur la plateforme.'}</Copy>}
+          {accepted && (stripeMode==='live' ? paymentOptions.data?.live_checkout_available : paymentOptions.data?.test_checkout_available) ? <Action label={stripeMode==='live' ? 'Régler par carte' : 'Régler sur Stripe en mode test'} disabled={busy} onPress={() => pay(accepted.id)} /> : <Copy kind="muted">{paymentOptions.loading ? 'Vérification de la disponibilité du règlement…' : 'Le paiement en ligne est momentanément indisponible. Aucun montant n’a été débité ; réessayez plus tard ou écrivez à l’assistance.'}</Copy>}
           {report && !receipt && <Action secondary label="Consulter et signer le compte rendu" onPress={() => showSection('report')} />}
         </>}
         {artisan && job.status === 'assigned' && <Action label="Préparer le devis" onPress={() => showSection('quotes')} />}
@@ -241,6 +242,7 @@ export default function Dossier() {
         </>}
       </Card>}
       </View>
+      {owner && job.status==='paid' && token && <ReviewForm id={id} token={token} />}
       {!owner && !artisan && token && auth && <AdminDossierPanel id={id} token={token} actor={auth.user.id} status={job.status} artisanId={job.artisan_id ?? null} clientId={job.client_id ?? null} onChanged={data.reload} />}
       {owner && job.status==='requested' && token && data.data?.documents.status==='ok' && <OfferPhotoConsent id={id} token={token} documents={data.data.documents.items} onUploaded={data.reload} />}
       {data.data?.documents.status==='ok'&&data.data.documents.items.length>0&&<Card><Copy kind="subtitle">Pièces du dossier</Copy>

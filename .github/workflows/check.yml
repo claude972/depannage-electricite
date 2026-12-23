@@ -18,6 +18,28 @@ jobs:
       - run: npm ci
       - run: npm run check
 
+  mobile:
+    name: Mobile typecheck and native bundles
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    defaults:
+      run:
+        working-directory: apps/mobile
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+          cache: npm
+          cache-dependency-path: |
+            package-lock.json
+            apps/mobile/package-lock.json
+      - run: npm ci
+        working-directory: .
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/mobile-export"
+
   isolated-sql:
     name: Isolated PostgreSQL (Auth and Storage stubs)
     runs-on: ubuntu-latest

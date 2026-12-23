@@ -11,4 +11,6 @@ function httpsOrigin(value?: string) {
 export const apiOrigin = httpsOrigin(process.env.EXPO_PUBLIC_API_URL);
 export const supabaseOrigin = httpsOrigin(process.env.EXPO_PUBLIC_SUPABASE_URL);
 export const publishableKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY?.trim();
+// Seul le profil EAS « production » définit « live » ; toute autre valeur reste en paiement de test.
+export const stripeMode: 'live' | 'test' = process.env.EXPO_PUBLIC_STRIPE_MODE === 'live' ? 'live' : 'test';
 export const configured = Boolean(apiOrigin && supabaseOrigin && publishableKey?.startsWith('sb_publishable_'));

@@ -11,7 +11,8 @@ import { useSession } from '@/lib/session';
 
 export default function Signup() {
   const router = useRouter();
-  const { retour } = useLocalSearchParams<{ retour?: string }>();
+  const { retour, profil } = useLocalSearchParams<{ retour?: string; profil?: string }>();
+  const artisan = profil === 'artisan';
   const { bookingContact } = useSession();
   const prepared = retour === 'demande' ? bookingContact : null;
   const [firstName, setFirstName] = useState(prepared?.first_name ?? '');
@@ -42,7 +43,7 @@ export default function Signup() {
     Keyboard.dismiss();
     try {
       const response = await api('/api/auth/native-signup', nativeSignupResult, {
-        method: 'POST', body: { ...input.data, role: 'client' },
+        method: 'POST', body: { ...input.data, role: artisan ? 'artisan' : 'client' },
       });
       setStatus(response.status);
       setPassword('');
@@ -54,10 +55,11 @@ export default function Signup() {
     }
   }
 
-  return <AccountEntry title={status === 'confirmation_required' ? 'Vérifiez votre boîte e-mail' : status ? 'Connectez-vous' : 'Créer un compte'}
+  return <AccountEntry title={status === 'confirmation_required' ? 'Vérifiez votre boîte e-mail' : status ? 'Connectez-vous' : artisan ? 'Créer un compte artisan' : 'Créer un compte'}
     description={status === 'confirmation_required'
       ? 'Ouvrez le lien de confirmation dans votre navigateur, puis revenez vous connecter dans l’application.'
       : status ? 'Votre accès est prêt. Connectez-vous dans l’application.'
+      : artisan ? 'Après connexion, complétez votre candidature : elle est examinée avant toute mission.'
       : 'Inscrivez-vous avec votre adresse e-mail pour retrouver vos commandes.'}>
     {status ? <Action label="Me connecter" onPress={login} /> : <>
       <Field label="Prénom" value={firstName} onChangeText={setFirstName} autoComplete="given-name" maxLength={60} editable={!busy} />

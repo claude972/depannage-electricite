@@ -184,6 +184,14 @@ test('native signup calls the provider without browser cookies, with the normali
   });
 });
 
+test('native signup creates an artisan account, without any approval', async () => {
+  const f = nativeSignup();
+  assert.equal((await f.post({ role: 'artisan' })).status, 201);
+  const sent = JSON.parse(JSON.stringify(f.calls[0].options));
+  assert.equal(sent.data.role, 'artisan');
+  assert.equal(JSON.stringify(sent).includes('approved'), false);
+});
+
 test('native signup refuses foreign browser origins and privileged roles before accessing the provider', async () => {
   const f = nativeSignup();
   assert.equal((await f.post({}, 'https://foreign.example.test')).status, 403);

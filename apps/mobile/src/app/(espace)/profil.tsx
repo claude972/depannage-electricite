@@ -7,6 +7,7 @@ import { PublicLink } from '@/components/mobile-public-content';
 import { z } from 'zod';
 import { Action, Card, Copy, Field, ReadState, Screen, usePalette } from '@/components/ui';
 import { ArtisanAvailability } from '@/components/artisan-availability';
+import { ArtisanPayoutAccount } from '@/components/artisan-payout-account';
 import { api } from '@/lib/api';
 import { useWorkspace } from '@/lib/use-workspace';
 import { useSession } from '@/lib/session';
@@ -81,12 +82,15 @@ export default function Profile() {
       <View>
         <AccountRow icon="activity" label="Notifications" hint="Actualités et suivi de votre espace" onPress={() => router.push('/notifications')} />
         <AccountRow icon="account" label="Informations personnelles" hint="Nom et coordonnées" onPress={() => openSection('identity')} />
+        {profile.role === 'artisan' && <AccountRow icon="shield" label="Ma candidature" hint="Entreprise, zones et justificatifs" onPress={() => router.push('/candidature')} />}
         {profile.role === 'client' && <AccountRow icon="pin" label="Adresses enregistrées" hint="Adresses d’intervention" onPress={() => router.push('/adresses')} />}
         <AccountRow icon="activity" label={profile.role === 'artisan' ? 'Mes missions' : 'Mes interventions'} hint="Historique et devis"
           onPress={() => router.navigate('/(espace)/interventions')} />
+        <AccountRow icon="lock" label="Supprimer mon compte" hint="Effacement du compte et des données" onPress={() => router.push('/mes-donnees')} />
       </View>
     </>}
     {profile?.role==='artisan'&&<ArtisanAvailability approved={profile.artisan_approved} capacity />}
+    {profile?.role==='artisan'&&profile.artisan_approved&&token&&<ArtisanPayoutAccount token={token} />}
     <Pressable accessibilityRole="button" accessibilityState={{ disabled: busy }} disabled={busy}
       style={styles.signOut} onPress={() => void run(auth.signOut)}>
       <Text style={[styles.strong, { color: palette.danger }]}>{busy && !section ? 'Action en cours…' : 'Se déconnecter'}</Text>

@@ -115,7 +115,7 @@ function Data({ token, actor }: { token: string; actor: string }) {
   }
   function erase() {
     if (lock.current || !confirmed) return;
-    Alert.alert('Demander l’effacement ?', 'Un ticket sera ouvert auprès de l’assistance. Aucune donnée n’est effacée à ce stade.', [
+    Alert.alert('Supprimer votre compte ?', 'Votre demande sera transmise et examinée. Une fois exécutée, la suppression est définitive et vous ne pourrez plus vous connecter.', [
       { text: 'Revenir', style: 'cancel' },
       { text: 'Confirmer', onPress: () => void send() },
     ]);
@@ -139,7 +139,7 @@ function Data({ token, actor }: { token: string; actor: string }) {
   const ticket = (id: string) => router.push({ pathname: '/dossier/assistance-suivi', params: { ticket_id: id } });
   return <Screen>
     <Copy kind="title">Mes données</Copy>
-    <Copy>Consultez une copie des données personnelles liées à votre compte, ou demandez leur effacement.</Copy>
+    <Copy>Consultez une copie des données personnelles liées à votre compte, ou supprimez votre compte.</Copy>
     <Card>
       <Copy kind="subtitle">Confidentialité et choix</Copy>
       <PublicLink label="Consulter la confidentialité" onPress={() => openPortal('/#privacy')} />
@@ -168,16 +168,16 @@ function Data({ token, actor }: { token: string; actor: string }) {
       </Card>;
     })}
     <Card>
-      <Copy kind="subtitle">Demander l’effacement</Copy>
+      <Copy kind="subtitle">Supprimer mon compte</Copy>
       <Copy kind="muted">Cette demande ouvre un ticket auprès de l’assistance de la plateforme, qui examinera l’effacement des données personnelles de votre compte. Aucune donnée n’est effacée à ce stade : l’effacement effectif et les durées de conservation sont traités séparément, et vous suivez la demande dans l’assistance.</Copy>
       {done && <>
         <Copy>{done.replayed ? 'Demande déjà déposée : c’est le même ticket d’assistance. Aucune donnée n’a été effacée à ce stade.' : 'Demande d’effacement enregistrée : un ticket d’assistance est ouvert. Aucune donnée n’a été effacée à ce stade.'}</Copy>
         <Copy kind="muted">Ticket {ticketLabels[done.status]}.</Copy>
         <Action secondary label="Voir le ticket d’assistance" onPress={() => ticket(done.ticket_id)} />
       </>}
-      <LabeledSwitch label="Je demande l’effacement de mes données personnelles" value={confirmed} disabled={sending} onValueChange={setConfirmed} />
+      <LabeledSwitch label="Je demande la suppression de mon compte et de mes données personnelles" value={confirmed} disabled={sending} onValueChange={setConfirmed} />
       {erasureError && <Copy kind="error">{erasureError}</Copy>}
-      <Action label={sending ? 'Envoi de la demande…' : 'Confirmer la demande d’effacement'} disabled={sending || !confirmed} onPress={erase} />
+      <Action label={sending ? 'Envoi de la demande…' : 'Supprimer mon compte'} disabled={sending || !confirmed} onPress={erase} />
     </Card>
     <Card>
       <Copy kind="subtitle">Mes demandes d’effacement</Copy>

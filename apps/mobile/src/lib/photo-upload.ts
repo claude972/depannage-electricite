@@ -8,9 +8,10 @@ class NamedUploadFile extends File {
   override get name() { return this.uploadName; }
 }
 
-export async function createJpegUpload(interventionId: string, file: { uri?: string; arrayBuffer(): Promise<ArrayBuffer> }, name: string): Promise<FormData> {
+export async function createJpegUpload(interventionId: string | null, file: { uri?: string; arrayBuffer(): Promise<ArrayBuffer> }, name: string): Promise<FormData> {
   const body = new FormData();
-  body.append('intervention_id', interventionId);
+  // Sans dossier, la pièce reste privée au compte (justificatif d’artisan).
+  if (interventionId) body.append('intervention_id', interventionId);
   if (Platform.OS === 'web') {
     body.append('file', new Blob([await file.arrayBuffer()], { type: 'image/jpeg' }), name);
   } else {

@@ -35,6 +35,32 @@
       "env": {
         "EXPO_PUBLIC_HOME_SUPPORT_PREVIEW": "false"
       }
+    },
+    "production": {
+      "distribution": "store",
+      "environment": "production",
+      "env": {
+        "APP_VARIANT": "production",
+        "EXPO_PUBLIC_STRIPE_MODE": "live",
+        "EXPO_PUBLIC_HOME_SUPPORT_PREVIEW": "false"
+      },
+      "android": {
+        "buildType": "app-bundle",
+        "credentialsSource": "remote"
+      },
+      "ios": {
+        "simulator": false,
+        "credentialsSource": "remote"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "android": {
+        "track": "internal",
+        "releaseStatus": "draft"
+      },
+      "ios": {}
     }
   }
 }
