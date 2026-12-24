@@ -3,6 +3,7 @@ import { Alert, Pressable, StyleSheet, Text, View } from 'react-native';
 import { Image } from 'expo-image';
 import { Action, Copy, Screen, usePalette } from '@/components/ui';
 import { api, ApiFailure } from '@/lib/api';
+import { NativePushCard } from '@/components/native-push-card';
 import { useSession } from '@/lib/session';
 import { nativePreferencesViewSchema, preferenceCommand, preferenceDraft, togglePreference, type NativePreferencesView, type PreferenceDraft } from '@/lib/notification-preferences-contract';
 
@@ -60,8 +61,13 @@ function Editor({ token }: { token: string }) {
       <Copy kind="muted">{view.channels.reasons.email}</Copy>
       {choice('SMS', draft.sms_enabled, () => setDraft({ ...draft, sms_enabled: !draft.sms_enabled }), view.channels.sms !== 'available')}
       <Copy kind="muted">{view.channels.reasons.sms}</Copy>
+      <NativePushCard token={token} disabled={busy || conflict} onChanged={() => void request(false)} enablePreference={async () => {
+        if (view.preferences.push_enabled) return;
+        const saved = await api('/api/notifications/preferences', nativePreferencesViewSchema, { token, method: 'POST', body: { ...preferenceCommand(view, preferenceDraft(view)), push_enabled: true } });
+        if (alive.current) setView(saved);
+      }} />
       <Copy kind="subtitle">Notifications du navigateur</Copy>
-      <Copy>Réglage actuel : {view.preferences.push_enabled ? 'activé' : 'désactivé'}. Choisissez le navigateur destinataire depuis le Web/PWA. Ce réglage ne configure pas les notifications natives du téléphone.</Copy>
+      <Copy>Un navigateur se choisit depuis le site. Il remplace alors ce téléphone.</Copy>
       {error ? <Copy kind="error">{error}</Copy> : null}
       {notice ? <Text accessibilityLiveRegion="polite" style={[styles.feedback, { color: p.text }]}>{notice}</Text> : null}
       <Action label={busy ? 'Enregistrement…' : 'Enregistrer'} disabled={busy || conflict} onPress={() => void request(true)} />

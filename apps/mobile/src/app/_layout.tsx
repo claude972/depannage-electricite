@@ -1,10 +1,23 @@
-import { View } from 'react-native';
+import { Platform, View } from 'react-native';
 import { GlobalMobileChrome } from '@/components/global-mobile-chrome';
-import { Stack } from 'expo-router';
+import { useEffect } from 'react';
+import { Stack, useRouter } from 'expo-router';
+import { useLastNotificationResponse } from 'expo-notifications';
+import { showForegroundNotifications } from '@/lib/native-push';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SessionProvider, useSession } from '@/lib/session';
 import { KeyboardDoneBar, ReadState, Screen, usePalette } from '@/components/ui';
+
+showForegroundNotifications();
+
+/** Toucher une notification ouvre le centre de notifications de la session en cours. */
+function NotificationLink() {
+  const router = useRouter(), response = useLastNotificationResponse();
+  const opened = response?.notification.request.identifier;
+  useEffect(() => { if (opened) router.navigate('/notifications'); }, [opened, router]);
+  return null;
+}
 
 function Navigator() {
   const { session, ready } = useSession();
@@ -56,6 +69,7 @@ function Navigator() {
       </Stack.Protected>
     </Stack>
     </View>
+    {session && Platform.OS !== 'web' && <NotificationLink/>}
     <GlobalMobileChrome/>
     <KeyboardDoneBar/>
   </View>;

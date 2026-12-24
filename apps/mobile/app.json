@@ -83,6 +83,14 @@
             "NSPrivacyCollectedDataTypePurposes": [
               "NSPrivacyCollectedDataTypePurposeAppFunctionality"
             ]
+          },
+          {
+            "NSPrivacyCollectedDataType": "NSPrivacyCollectedDataTypeDeviceID",
+            "NSPrivacyCollectedDataTypeLinked": true,
+            "NSPrivacyCollectedDataTypeTracking": false,
+            "NSPrivacyCollectedDataTypePurposes": [
+              "NSPrivacyCollectedDataTypePurposeAppFunctionality"
+            ]
           }
         ],
         "NSPrivacyAccessedAPITypes": [
@@ -152,6 +160,13 @@
         "expo-location",
         {
           "locationWhenInUsePermission": "Votre position sert à proposer l’adresse d’intervention et, si vous êtes artisan et l’activez, à partager votre trajet avec le client."
+        }
+      ],
+      [
+        "expo-notifications",
+        {
+          "color": "#2246E5",
+          "defaultChannel": "default"
         }
       ]
     ],
