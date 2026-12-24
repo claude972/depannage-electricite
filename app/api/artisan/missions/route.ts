@@ -72,7 +72,7 @@ export async function GET(request: Request) {
     if ((!data.eligible && data.items.length) || new Set(data.items.map(i => i.id)).size !== data.items.length) throw Error("Invalid feed");
     if (selected) {
       if (data.items.length > 1 || data.items.some(i => i.id !== selected)) throw Error("Invalid selected offer");
-      if (!data.items.length) throw new ApiError(404, "Cette offre n’est plus disponible avec vos droits actuels.");
+      if (!data.items.length) throw new ApiError(404, "Cette offre n’est plus disponible : elle a été prise par un autre artisan, ou annulée.");
     }
     const version = "radius_version" in data ? data.radius_version : null;
     if (rankedCursor && rankedCursor.radius_version !== version) throw Error("Wrong radius version");

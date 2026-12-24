@@ -140,7 +140,7 @@ function CardBody({ state, unavailableMessage, scope, client, demo, onNavigate, 
   const stageIndex = STAGES.findIndex((s) => s.id === t.travel_stage);
   const description =
     display.kind === "fresh"
-      ? `Carte : position de l’artisan (précision ${Math.round(display.position!.accuracyM)} m, ${relativeAge(display.position!.ageS)})${dest ? `, destination ${dest.label}` : ""}${eta ? `, itinéraire routier de ${eta.distanceKm} km` : ""}.`
+      ? `Carte : position de l’artisan (précision ${Math.round(display.position!.accuracyM)} m, ${relativeAge(display.position!.ageS)})${dest ? `, destination ${dest.label}` : ""}${eta ? `, itinéraire routier de ${eta.distanceKm.toLocaleString("fr-FR")} km` : ""}.`
       : `Carte : ${display.reason.toLowerCase()}${dest ? `, destination ${dest.label}` : ""}.`;
 
   return (

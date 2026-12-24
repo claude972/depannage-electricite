@@ -1333,7 +1333,9 @@ function DetailView({
                 {acceptedSummary.pending.length > 0 && (
                   <div className="alert warning" role="status" data-dossier-amendments-pending={acceptedSummary.pending.length}>
                     <span>
-                      {acceptedSummary.pending.length > 1
+                      {!["accepted", "in_progress"].includes(i.status)
+                        ? "Un avenant n’a pas reçu de réponse avant la fin de l’intervention : il n’est plus à décider."
+                        : acceptedSummary.pending.length > 1
                         ? `${acceptedSummary.pending.length} avenants proposés par l’artisan attendent votre décision.`
                         : "Un avenant proposé par l’artisan attend votre décision."}{" "}
                       Rien n’est ajouté au montant à régler sans votre accord.
@@ -1705,8 +1707,8 @@ function AppointmentForm({
         {busy ? "Enregistrement…" : initial ? "Enregistrer le nouveau créneau" : "Proposer ce créneau"}
       </button>
       <p className="form-note">
-        Le créneau proposé doit être confirmé avec l’artisan ; il ne constitue pas un engagement
-        d’horaire.
+        L’artisan est prévenu de ce créneau et peut en proposer un autre ; il ne constitue pas un
+        engagement d’horaire.
       </p>
     </form>
   );
@@ -1852,16 +1854,18 @@ export function QuoteView({
       />
       {/* ENT-13: contract source only when the server states it. */}
       <ContractSourceLine key={quote.id} quoteId={quote.id} demo={session.mode === "demo"} />
-      <div className={styles.quoteNote}>
-        <Icon name="shield" size={26} />
-        <div>
-          <strong>Vérifiez avant d’accepter</strong>
-          <p>
-            Prenez le temps de vérifier les prestations et le montant avant d’accepter. Le devis
-            accepté devient la base du règlement, après intervention.
-          </p>
+      {quote.status === "sent" && (
+        <div className={styles.quoteNote}>
+          <Icon name="shield" size={26} />
+          <div>
+            <strong>Vérifiez avant d’accepter</strong>
+            <p>
+              Prenez le temps de vérifier les prestations et le montant avant d’accepter. Le devis
+              accepté devient la base du règlement, après intervention.
+            </p>
+          </div>
         </div>
-      </div>
+      )}
 
       {superseded && (
         <div className="alert warning" role="status">
@@ -1901,7 +1905,7 @@ export function QuoteView({
           }
         >
           <Icon name="download" size={16} />
-          Télécharger le devis (PDF)
+          Aller au PDF du devis
         </button>
       </div>
       <table className={styles.quoteTable}>
@@ -2080,6 +2084,7 @@ export function QuoteView({
           variant="client"
           target={{ quoteId: quote.id }}
           authority={{ canWrite: true }}
+          poll={quote.status === "accepted" && ["accepted", "in_progress"].includes(i.status)}
         />
       </section>
 

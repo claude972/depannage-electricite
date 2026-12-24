@@ -206,7 +206,7 @@ const APPLICATION_STATUS: Record<
   suspended: {
     label: "Suspendue",
     tone: "red",
-    text: "Votre accès aux nouvelles missions est suspendu par l’opérateur. Vos dossiers en cours restent accessibles ; aucun canal de réclamation n’est encore activé sur ce service.",
+    text: "Votre accès aux nouvelles missions est suspendu par l’opérateur. Vos dossiers en cours restent accessibles. Pour contester cette décision, écrivez-nous depuis « Assistance ».",
   },
 };
 const CREDENTIAL_KINDS: { kind: CredentialKind; title: string; description: string }[] = [
@@ -371,16 +371,22 @@ function useDossier(session: Session, version: number) {
     load.current = session.loadArtisanDossier;
   });
   const { mode, profileId } = session;
+  // The operator may approve, refuse or suspend while the page is open: light silent re-read.
+  const tick = useDossierPoll(mode === "live");
+  const shown = useRef("");
   useEffect(() => {
     let active = true;
-    setState((s) => ({ ...s, pending: true }));
+    const key = `${version}|${mode}|${profileId}`;
+    const background = shown.current === key;
+    shown.current = key;
+    if (!background) setState((s) => ({ ...s, pending: true }));
     void load.current().then((dossier) => {
-      if (active) setState({ dossier, pending: false });
+      if (active && (dossier || !background)) setState({ dossier, pending: false });
     });
     return () => {
       active = false;
     };
-  }, [version, mode, profileId]);
+  }, [version, mode, profileId, tick]);
   return state;
 }
 function useOperations(session: Session, id: string, version: number) {
@@ -2256,10 +2262,11 @@ function ReportForm({
   const [before, setBefore] = useState(known(initial?.before_photo_id));
   const [after, setAfter] = useState(known(initial?.after_photo_id));
   const [summary, setSummary] = useState(initial?.summary ?? "");
-  const [checks, setChecks] = useState<ReportCheck[]>(
+  // A safety check is never pre-filled: the artisan states each result (an empty one is refused).
+  const [checks, setChecks] = useState<(Omit<ReportCheck, "result"> & { result: ReportCheck["result"] | "" })[]>(
     initial?.checks ?? [
-      { label: "Remise sous tension vérifiée", result: "pass" },
-      { label: "Zone de travail laissée propre", result: "pass" },
+      { label: "Remise sous tension vérifiée", result: "" },
+      { label: "Zone de travail laissée propre", result: "" },
     ],
   );
   const [signature, setSignature] = useState(initial?.signature_name ?? "");
@@ -2287,6 +2294,7 @@ function ReportForm({
     const next: typeof errors = {};
     if (summary.trim().length < 10) next.summary = "Décrivez l’intervention en au moins 10 caractères.";
     if (checks.some((c) => !c.label.trim())) next.checks = "Chaque point de contrôle doit avoir un intitulé.";
+    else if (checks.some((c) => !c.result)) next.checks = "Indiquez le résultat de chaque point de contrôle.";
     if (signature.trim().length < 2) next.signature = "Indiquez le nom de la personne qui déclare ce compte rendu.";
     // E59: a new intervention's report is saved only with both photos (the server refuses otherwise).
     if (evidence && (!before || !after)) next.photos = "Choisissez la photo avant et la photo après l’intervention.";
@@ -2295,7 +2303,7 @@ function ReportForm({
     if (Object.keys(next).length) return;
     const values = {
       summary: summary.trim(),
-      checks: checks.map((c) => ({ label: c.label.trim(), result: c.result })),
+      checks: checks.map((c) => ({ label: c.label.trim(), result: c.result as ReportCheck["result"] })),
       signature_name: signature.trim(),
       // Legacy dossier: the photo fields are not sent at all (previous request body unchanged).
       ...(evidence ? { before_photo_id: before, after_photo_id: after } : {}),
@@ -2369,6 +2377,7 @@ function ReportForm({
                     )
                   }
                 >
+                  {!c.result && <option value="">À renseigner</option>}
                   {(Object.keys(CHECK_RESULTS) as ReportCheck["result"][]).map((r) => (
                     <option key={r} value={r}>
                       {CHECK_RESULTS[r]}
@@ -2396,7 +2405,7 @@ function ReportForm({
         <button
           type="button"
           className="text-button"
-          onClick={() => setChecks([...checks, { label: "", result: "pass" }])}
+          onClick={() => setChecks([...checks, { label: "", result: "" }])}
         >
           <Icon name="plus" size={17} />
           Ajouter un point de contrôle
@@ -3308,6 +3317,8 @@ function ApplicationForm({
   });
   return (
     <form
+      // A draft may be incomplete: the missing items are listed, and only the submission needs them.
+      noValidate
       onSubmit={(e) => {
         e.preventDefault();
         void saveDraft();

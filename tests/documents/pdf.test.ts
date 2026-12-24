@@ -82,7 +82,7 @@ test("a 30-line quote renders on two pages with totals, validity, issuer and foo
   assert.ok(streams[1].includes(enc("Ce document n’est pas une facture.")));
   for (const [i, stream] of streams.entries()) {
     assert.ok(stream.includes(enc(`Page ${i + 1} / 2`)), `page number ${i + 1}`);
-    assert.ok(stream.includes(enc("DEV-100000 — révision 2 — généré le 31/10/2026 14:05 UTC — empreinte abababababab")));
+    assert.ok(stream.includes(enc("DEV-100000 — révision 2 — généré le 31/10/2026 10:05 (heure de Martinique) — empreinte abababababab")));
   }
   assert.ok(!text.includes("Jean QA") || text.includes(enc("Contact : Jean QA — 0696000000")));
 });

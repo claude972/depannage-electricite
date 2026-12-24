@@ -14,13 +14,17 @@ export const notificationPageSchema = z.object({
 export const notificationMarkSchema = z.object({ updated: z.number().int().nonnegative(), unread_count: z.number().int().nonnegative() });
 export type NativeNotification = z.infer<typeof notificationSchema>;
 export type NativeNotificationPage = z.infer<typeof notificationPageSchema>;
-const dossierKinds = new Set(['mission_assigned', 'mission_received', 'mission_reassigned', 'quote_received', 'quote_rejected', 'quote_accepted', 'work_started', 'work_completed', 'payment_confirmed', 'payment_reminder', 'mission_cancelled', 'appointment_saved', 'appointment_reminder']);
+const dossierKinds = new Set(['mission_assigned', 'mission_received', 'mission_reassigned', 'quote_received', 'quote_rejected', 'quote_accepted', 'work_started', 'work_completed', 'payment_confirmed', 'payment_reminder', 'mission_cancelled', 'appointment_saved', 'appointment_reminder', 'warranty_updated']);
 
 /** Never interpret an arbitrary payload URL as a native route. */
 export function notificationDestination(item: NativeNotification) {
   if ((item.kind === 'support_replied' || item.kind === 'support_status_changed') && item.support_ticket_id)
     return { pathname: '/dossier/assistance-suivi' as const, params: { ticket_id: item.support_ticket_id } };
   if (item.support_ticket_id || item.kind.startsWith('support_')) return null;
+  if (item.kind === 'mission_offered') {
+    const offer = z.uuid().safeParse(item.payload.offer_id);
+    return offer.success ? { pathname: '/offre/[id]' as const, params: { id: offer.data } } : null;
+  }
   if (!item.intervention_id) return null;
   if (item.kind === 'message_received') return { pathname: '/dossier/messages' as const, params: { id: item.intervention_id } };
   if (!dossierKinds.has(item.kind)) return null;

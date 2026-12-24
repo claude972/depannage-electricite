@@ -157,7 +157,7 @@ const AdminSpace = dynamic(() => import("./role/admin-space").then(module => mod
 
 const DRAFT_KEY = "courant-request-draft";
 const INVITE_KEY = "courant-invitation-code";
-type AuthMode = "login" | "signup" | "reset";
+type AuthMode = "login" | "signup" | "reset" | "confirm";
 
 // Explicit result of a dossier action, so the user knows what was recorded (never a generic
 // « modification » after refusing or accepting a quote). Demo wording says nothing was sent.
@@ -228,6 +228,9 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
   const [booking, setBooking] = useState<BookingDraft | null>(null);
   const bookingCarry = useRef<BookingDraft | null>(null);
   const anonymousPhotos = useRef<File[]>([]);
+  /** Read by the auth listener: the anonymous request of THIS tab when another tab signs in. */
+  const pendingDraftRef = useRef<RequestValues | null>(null);
+  pendingDraftRef.current = pendingDraft;
   // Card-hold provider return, independent of the booking draft (see components/app/card-return.ts).
   const [cardReturn, setCardReturn] = useState<CardReturn | null>(null);
   const cardReturnRef = useRef<CardReturn | null>(null);
@@ -503,8 +506,24 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
             // computed BEFORE the clean-up, assigned AFTER it (clearSessionState empties it).
             const hint = returnRef.current;
             const inherited = userId.current === null && hint?.kind === "booking" && hint.state === "success" ? hint.requestId : null;
+            // CLI-01: a visitor prepared a request here, then opened the confirmation link in ANOTHER
+            // tab: that sign-in lands in this tab too. Only a draft typed while signed out is kept
+            // (never one of a previous account); it is shown for confirmation, never sent by itself.
+            const anonymous = userId.current === null;
+            const draft = anonymous ? pendingDraftRef.current : null;
+            const extras = anonymous ? bookingRef.current : null;
+            const photos = anonymous ? anonymousPhotos.current : [];
             // Another account (same browser, other tab or renewed session): start clean.
             clearSessionState();
+            if (draft) {
+              setPendingDraft(draft);
+              savePublicDraft(getDraftStorage(), draft);
+              bookingPhotos.current = photos;
+              if (extras) {
+                setBooking(extras);
+                saveBooking(getDraftStorage(), extras);
+              }
+            }
             inheritedReturn.current = inherited;
             userId.current = nextId;
             void refresh();
@@ -613,9 +632,12 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
               : "Connectez-vous pour vérifier votre compte et ouvrir votre espace.",
         );
       } else {
-        if (mode === "public") navigate("auth");
+        if (mode === "public") {
+          setAuthMode("confirm");
+          navigate("auth");
+        }
         setError(
-          "Ce lien de confirmation est expiré ou déjà utilisé. Demandez un nouveau lien depuis la connexion.",
+          "Ce lien de confirmation est expiré ou déjà utilisé. Si votre compte est confirmé, connectez-vous ; sinon, demandez un nouveau lien ci-dessous.",
         );
       }
       setReturnContext(null);
@@ -726,10 +748,13 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       if (mode === "public" && parsed.view === "auth" && parsed.param === "signup") setAuthMode("signup");
       const followFromAccount = mode === "live" && parsed.view === "auth" && parsed.param === "requests";
       const sitesFromAccount = mode === "live" && parsed.view === "auth" && parsed.param === "sites";
+      // The sign-in page of someone already signed in is their space (or the request waiting there).
+      const signedInOnAuth = mode === "live" && parsed.view === "auth" && !followFromAccount && !sitesFromAccount;
       const target = sitesFromAccount ? (role === "manager" ? "sites" : homeFor(role, mode))
         : followFromAccount ? (role === "client" ? "requests" : homeFor(role, mode))
+          : signedInOnAuth ? (role === "client" && pendingDraftRef.current ? "new" : homeFor(role, mode))
           : parsed.view ?? homeFor(mode === "public" ? null : role, mode);
-      setParam(followFromAccount || sitesFromAccount ? "" : parsed.param);
+      setParam(followFromAccount || sitesFromAccount || signedInOnAuth ? "" : parsed.param);
       setView(canAccess(target, mode === "public" ? null : role, mode) ? target : "forbidden");
     };
     onHash();
@@ -2927,9 +2952,16 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         ctx.when(setAuthMode)("login");
         ctx.notice(
           pendingDraft
-            ? "Votre compte est créé. Ouvrez le lien de confirmation reçu par e-mail, puis revenez dans CET onglet et connectez-vous : votre demande y est gardée 30 minutes. Rien n’a encore été envoyé."
-            : "Votre compte est créé. Ouvrez le lien de confirmation reçu par e-mail, puis connectez-vous.",
+            ? "Ouvrez le lien de confirmation reçu par e-mail, puis revenez dans CET onglet : votre demande y est gardée 30 minutes. Rien n’a encore été envoyé. Aucun e-mail ? Vous avez peut-être déjà un compte avec cette adresse : connectez-vous ou utilisez « Mot de passe oublié »."
+            : "Ouvrez le lien de confirmation reçu par e-mail, puis connectez-vous. Aucun e-mail ? Vous avez peut-être déjà un compte avec cette adresse : connectez-vous ou utilisez « Mot de passe oublié ».",
         );
+      });
+    },
+    async resendConfirmation(email) {
+      return run(async (ctx) => {
+        await api("/api/auth/resend-confirmation", { email });
+        ctx.when(setAuthMode)("login");
+        ctx.notice("Si un compte attend sa confirmation avec cette adresse, un nouveau lien vient d’être envoyé.");
       });
     },
     async resetPassword(email) {

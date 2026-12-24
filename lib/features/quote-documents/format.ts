@@ -32,6 +32,10 @@ export function formatDateTimeUtc(value: string | null | undefined): string {
   const pad = (n: number) => String(n).padStart(2, "0");
   return `${pad(d.getUTCDate())}/${pad(d.getUTCMonth() + 1)}/${d.getUTCFullYear()} ${pad(d.getUTCHours())}:${pad(d.getUTCMinutes())}${NBSP}UTC`;
 }
+/** Same instant and offset, without the zone: for the screens, where every other time is local. */
+export function formatDateTimeLocal(value: string | null | undefined): string {
+  return formatDateTimeMartinique(value).replace(" (heure de Martinique)", "");
+}
 /** ISO timestamp → "31/10/2026 19:59 (heure de Martinique)". The service area is Martinique only
  * (America/Martinique: UTC−4 all year, no daylight saving), so the offset is applied without Intl
  * and the printed time matches the one shown in the application. The zone is printed. */

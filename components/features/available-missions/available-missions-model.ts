@@ -182,7 +182,7 @@ export const MISSIONS_COPY = {
   empty: "Aucune offre ne correspond à vos zones et à vos compétences pour le moment.",
   capacityFull: (active: number, limit: number) =>
     `Aucune nouvelle offre ne vous est proposée : vous avez ${active} mission${active > 1 ? "s" : ""} en cours pour une limite de ${limit} missions simultanées. Les offres réapparaîtront dès qu’une mission sera terminée${limit === 3 ? " ; vous pouvez aussi passer votre préférence à 4 missions dans votre profil" : ""}.`,
-  gone: "Cette offre n’est plus disponible avec vos droits actuels.",
+  gone: "Cette offre n’est plus disponible : elle a été prise par un autre artisan, ou annulée.",
   moreFailed: "La suite des offres n’a pas pu être chargée. Réessayez.",
   anonymized: "Offres anonymisées : l’adresse, le contact et la description sont transmis après acceptation. Distance non calculée.",
   anonymizedNearest: "Offres anonymisées : l’adresse, le contact et la description sont transmis après acceptation.",
@@ -308,6 +308,28 @@ export function createMissionsController({ api, context = DEFAULT_MISSIONS_CONTE
   return {
     /** Page 1 (or reload): pages, cursor and selection are dropped. */
     load: first,
+    /** ART-05: silent re-read of the first page while the list is shown — a new offer appears and a
+     *  taken one leaves without any loader. Never while an answer is being sent or once further
+     *  pages were opened; a failed read keeps what is shown. An offer open on screen is re-checked. */
+    async refresh(): Promise<boolean> {
+      const s = get();
+      if (accepting || s.phase !== "ready" || s.loadingMore || s.captured.length > 1 || loadedFor !== identity()) return false;
+      const my = seq, gen = context.generation(), uid = context.userId();
+      const r = await call(() => api().list(null, order));
+      if (!same(gen, uid) || my !== seq || accepting) return false;
+      const current = get();
+      if (current.loadingMore || current.captured.length > 1) return false;
+      const next = applyFirst(current, r, order);
+      if (next.phase !== "ready" || (order === "nearest_first" && next.radiusVersion !== radiusVersion)) return false;
+      set({ ...next, point: current.point });
+      const open = current.point;
+      if (open?.phase !== "ready" || next.items.some((i) => i.id === open.id)) return true;
+      const mine = pointSeq;
+      const p = await call(() => api().point(open.id));
+      if (same(gen, uid) && mine === pointSeq && !accepting && p.status === 404)
+        set({ ...get(), point: { id: open.id, phase: "gone", offer: null } });
+      return true;
+    },
     async more(): Promise<boolean> {
       const s = get();
       if (accepting || s.phase !== "ready" || s.loadingMore || !s.page?.has_more || !s.page.next_cursor) return false;

@@ -363,7 +363,7 @@ test("fiche de site directe (Chromium, SiteSheet réelle hors cache) : historiqu
       // reads the « upcoming » records of the SAME site after the same proof.
       same([r.proven.direct, r.proven.records, r.proven.rows], [true, [`/api/sites/${SITE}/records?kind=open`, `/api/sites/${SITE}/records?kind=upcoming`], 1], "direct sheet: paginated history of THIS site, after proof");
       same([r.foreign.records, r.foreign.rows], [[], 0], "another organization ⇒ 0 records call");
-      same([r.archived.records, r.archived.rows, r.archived.writeActions, r.archived.areas], [[`/api/sites/${SITE}/records?kind=open`, `/api/sites/${SITE}/records?kind=upcoming`], 1, 0, false], "archived ⇒ history readable, no write action");
+      same([r.archived.records, r.archived.rows, r.archived.writeActions, r.archived.areas], [[`/api/sites/${SITE}/records?kind=open`, `/api/sites/${SITE}/records?kind=upcoming`], 1, 0, true], "archived ⇒ history and areas readable, no write action");
       same(errors, []);
     } finally {
       await context.close();

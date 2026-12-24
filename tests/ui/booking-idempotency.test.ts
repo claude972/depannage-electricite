@@ -131,6 +131,6 @@ test("controller: booking ⇒ POST /api/bookings (flat contract body, key proven
   // Legacy create is unchanged and keyless (no booking context any more).
   const create = src.slice(src.indexOf("async function createIntervention("), src.indexOf("const id = result.intervention?.id;"));
   assert.doesNotMatch(create, /ensureRequestId|request_id: keyed/, "legacy create sends no booking key");
-  assert.match(src, /revenez dans CET onglet et connectez-vous/);
+  assert.match(src, /revenez dans CET onglet : votre demande y est gardée 30 minutes/);
   assert.doesNotMatch(readFileSync("lib/shared/request-draft.ts", "utf8") + readFileSync("public/offline-request.js", "utf8"), /request_id/);
 });

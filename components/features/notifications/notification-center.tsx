@@ -214,7 +214,7 @@ function CenterBody({ state, unavailableMessage, scope, client, demo, onNavigate
           <ul className={styles.list}>
             {list.items.map((n) => (
               <li key={n.id}>
-                <NotificationItem notification={n} pending={pending === n.id} locked={pending !== null} writable={writable} error={itemError?.id === n.id ? itemError.message : null} onMark={(action) => mark({ action, ids: [n.id] }, n.id)} onOpen={onNavigate && n.intervention_id ? () => onNavigate("intervention", n.intervention_id!) : undefined} />
+                <NotificationItem notification={n} pending={pending === n.id} locked={pending !== null} writable={writable} error={itemError?.id === n.id ? itemError.message : null} onMark={(action) => mark({ action, ids: [n.id] }, n.id)} openLabel={n.kind === "mission_offered" ? "Voir les offres" : "Ouvrir le dossier"} onOpen={!onNavigate ? undefined : n.kind === "mission_offered" ? () => onNavigate("missions") : n.intervention_id ? () => onNavigate("intervention", n.intervention_id!) : undefined} />
               </li>
             ))}
           </ul>
@@ -230,7 +230,7 @@ function CenterBody({ state, unavailableMessage, scope, client, demo, onNavigate
     </div>
   );
 }
-function NotificationItem({ notification: n, pending, locked, writable, error, onMark, onOpen }: { notification: Notification; pending: boolean; locked: boolean; writable: boolean; error: string | null; onMark: (action: "mark_read" | "mark_unread") => void; onOpen?: () => void }) {
+function NotificationItem({ notification: n, pending, locked, writable, error, onMark, onOpen, openLabel }: { openLabel: string; notification: Notification; pending: boolean; locked: boolean; writable: boolean; error: string | null; onMark: (action: "mark_read" | "mark_unread") => void; onOpen?: () => void }) {
   const unread = !n.read_at;
   return (
     <article className={`${styles.item} ${unread ? styles.itemUnread : ""}`} aria-label={`${n.title}${unread ? ", non lue" : ""}`}>
@@ -240,7 +240,7 @@ function NotificationItem({ notification: n, pending, locked, writable, error, o
       <div className={styles.itemMeta}>
         <time dateTime={n.created_at}>{when(n.created_at)}</time>
         <span data-notification-label="">{notificationLabel(n)}</span>
-        {onOpen && <button type="button" className="text-button" onClick={onOpen}>Ouvrir le dossier</button>}
+        {onOpen && <button type="button" className="text-button" onClick={onOpen}>{openLabel}</button>}
         {writable && <button type="button" className="text-button" disabled={pending || locked} onClick={() => onMark(unread ? "mark_read" : "mark_unread")}>{pending ? "Marquage…" : unread ? "Marquer comme lue" : "Marquer comme non lue"}</button>}
       </div>
       {error && <p className={styles.itemError} role="alert">{error}</p>}

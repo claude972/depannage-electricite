@@ -49,7 +49,7 @@ import type {
   Workspace,
 } from "./types";
 
-export type AuthMode = "login" | "signup" | "reset";
+export type AuthMode = "login" | "signup" | "reset" | "confirm";
 /** Unauthenticated shell (landing, help, legal pages, account entry, request draft). */
 export interface PublicSession {
   view: View;
@@ -82,6 +82,8 @@ export interface PublicSession {
   /** POST /api/auth/signup: name, e-mail, +596/+590/+33 phone and password are checked by the server. */
   signUp(values: { email: string; password: string; full_name: string; first_name?: string; last_name?: string; phone?: string; role: Role }): Promise<boolean>;
   resetPassword(email: string): Promise<boolean>;
+  /** New confirmation link for an account not confirmed yet; the answer never says whether it exists. */
+  resendConfirmation(email: string): Promise<boolean>;
 }
 
 export interface Session {

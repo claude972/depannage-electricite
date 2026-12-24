@@ -126,6 +126,7 @@ export const STATUS_TEXT: Record<NonNullable<ReminderState["record"]>["status"],
   expired: "Rappel non envoyé : le créneau a commencé avant son traitement (aucun envoi tardif).",
   cancelled: "Rappel annulé par vous.",
 };
+export const CLOSED_SCHEDULED = "L’intervention a commencé ou le dossier est fermé : ce rappel ne sera pas envoyé.";
 export const STALE_SCHEDULED = "Intention enregistrée pour un ancien créneau : le rendez-vous a changé et ce rappel ne sera pas envoyé. Reprogrammez-le si besoin.";
 
 // ---- Controller (one command at a time, identity-fenced) --------------------------------------------

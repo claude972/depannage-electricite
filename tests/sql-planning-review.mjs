@@ -154,7 +154,13 @@ const mine=async(actor,where='',params=[])=>(await as(actor,`select kind,interve
 const kinds=async(actor,intervention)=>(await mine(actor,'where intervention_id=$1',[intervention])).map(x=>x.kind);
 await db.query('delete from public.notifications');
 const flow=(await as('client',"select * from public.create_intervention('panel','Tableau du couloir en panne.','12 rue du Test','97200','Fort-de-France','scheduled',null)")).rows[0].id;
-assert.equal(await superScalar('select count(*)::int v from public.notifications'),0);
+assert.equal(await superScalar("select count(*)::int v from public.notifications where kind<>'mission_offered'"),0);
+// Every artisan who may take the request is told once, without its address, description or dossier id.
+const offered=(await db.query("select recipient_id,intervention_id,body,payload from public.notifications where kind='mission_offered'")).rows;
+const takers=(await db.query('select user_id from public.artisan_profiles a where public.mission_eligible($1,a.user_id)',[flow])).rows.map(x=>x.user_id).sort();
+assert.deepEqual(offered.map(x=>x.recipient_id).sort(),takers);assert.ok(takers.includes(ids.artisan)&&!takers.includes(ids.client));
+for(const o of offered){assert.equal(o.intervention_id,null);assert.equal(o.payload.offer_id,flow);assert.doesNotMatch(o.body,/rue du Test|couloir/);}
+await db.query("delete from public.notifications where kind='mission_offered'");
 await as('artisan',"select public.intervention_action($1,'accept_mission')",[flow]);
 assert.deepEqual(await kinds('client',flow),['mission_assigned']);assert.deepEqual(await kinds('artisan',flow),[]);
 const lines=JSON.stringify([{label:'Travail QA',quantity:1,unit_price_cents:10000}]);
@@ -222,13 +228,13 @@ assert.equal(await superScalar('select count(*)::int v from public.notifications
 console.log('PASS: approval requests reach the organisation owner, decisions reach the requester, membership changes notify the right account, and removal hides site-bound lines without deleting history');
 // ---- account approval, support replies, preferences, read/unread -----------------------------
 await as('otherClient',"select public.intervention_action($1,'cancel')",[job4]);
-assert.deepEqual((await mine('freshArtisan')).map(x=>x.kind),['mission_cancelled']);
+assert.deepEqual((await mine('freshArtisan',"where kind<>'mission_offered'")).map(x=>x.kind).filter(k=>k!=='mission_offered'),['mission_cancelled']);
 await as('admin','select public.decide_artisan_application($1,\'suspend\',coalesce((select application_version from public.artisan_profiles where user_id=$1),0),gen_random_uuid())',[ids.freshArtisan]);
-assert.deepEqual((await mine('freshArtisan')).map(x=>x.kind),['mission_cancelled','account_suspended']);
+assert.deepEqual((await mine('freshArtisan',"where kind<>'mission_offered'")).map(x=>x.kind),['mission_cancelled','account_suspended']);
 await as('admin','select public.decide_artisan_application($1,\'reinstate\',coalesce((select application_version from public.artisan_profiles where user_id=$1),0),gen_random_uuid())',[ids.freshArtisan]);
-assert.deepEqual((await mine('freshArtisan')).map(x=>x.kind),['mission_cancelled','account_suspended','account_approved']);
+assert.deepEqual((await mine('freshArtisan',"where kind<>'mission_offered'")).map(x=>x.kind),['mission_cancelled','account_suspended','account_approved']);
 await as('freshArtisan',"select public.save_artisan_profile('Entreprise QA 2','12345678901234','EI',0,'12 rue du Test',array['97200'],array['panel'])");
-assert.equal((await mine('freshArtisan')).length,3);
+assert.equal((await mine('freshArtisan',"where kind<>'mission_offered'")).length,3);
 const ticket=(await scalar('client','select public.create_support_ticket($1,$2,$3,$4) as v',['80000000-0000-4000-8000-000000000001','Question planning','Je souhaite une précision sur mon rendez-vous.',null])).ticket;
 assert.equal(await scalar('client','select count(*)::int v from public.notifications where kind like $1',['support%']),0);
 await as('admin',"select public.mutate_support_ticket($1,'reply',1,'Nous vérifions.',null)",[ticket.id]);

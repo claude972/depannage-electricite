@@ -75,6 +75,7 @@ const fill = async (page: any) => { // eslint-disable-line @typescript-eslint/no
   await page.getByRole("button", { name: "Rédiger le compte rendu" }).click();
   await page.locator("form[data-report-form] textarea").first().fill("Remplacement du disjoncteur différentiel.");
   await page.getByLabel("Nom déclaré").fill("Jean Artisan");
+  for (const check of await page.getByLabel("Résultat").all()) await check.selectOption("pass");
 };
 
 test("E59 · nouvelle intervention : « Terminer » dit ce qui manque ; deux photos exigées avant tout POST ; clôture ensuite possible", { skip }, async () => {

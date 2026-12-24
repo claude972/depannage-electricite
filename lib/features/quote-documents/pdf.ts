@@ -9,7 +9,7 @@ import {
   QUOTE_STATUS_LABELS,
   URGENCY_LABELS,
   formatDate,
-  formatDateTimeUtc,
+  formatDateTimeMartinique,
   formatEuro,
   formatTaxRate,
   issuerFieldLabels,
@@ -153,7 +153,7 @@ export function renderQuoteDocumentPdf(snapshot: QuoteDocumentSnapshot, meta: Re
   const isAmendment = snapshot.kind === "amendment";
   const amendment = snapshot.amendment;
   const title = isAmendment && amendment ? `AVENANT N° ${amendment.version} AU DEVIS ${snapshot.quote.reference}` : "DEVIS";
-  const generated = formatDateTimeUtc(meta.generated_at);
+  const generated = formatDateTimeMartinique(meta.generated_at);
   const layout = new Layout(doc, (page, index) => {
     let y = doc.height - MARGIN;
     if (index === 0) {
@@ -196,14 +196,14 @@ export function renderQuoteDocumentPdf(snapshot: QuoteDocumentSnapshot, meta: Re
   const quote = snapshot.quote;
   if (!isAmendment) {
     const status = QUOTE_STATUS_LABELS[quote.status] ?? quote.status;
-    const statusLine = quote.status === "accepted" && quote.accepted_at ? `${status} le ${formatDateTimeUtc(quote.accepted_at)}` : status;
-    layout.paragraph(`Devis ${quote.reference} établi le ${formatDateTimeUtc(quote.created_at)} — état au moment de la génération : ${statusLine}.`, { size: 9.5 });
+    const statusLine = quote.status === "accepted" && quote.accepted_at ? `${status} le ${formatDateTimeMartinique(quote.accepted_at)}` : status;
+    layout.paragraph(`Devis ${quote.reference} établi le ${formatDateTimeMartinique(quote.created_at)} — état au moment de la génération : ${statusLine}.`, { size: 9.5 });
     layout.paragraph(`${validityLabel(quote.terms)} (état constaté à la génération).`, { size: 9.5, font: "bold", gap: 10 });
     linesTable(layout, quote);
   } else if (amendment) {
     const status = AMENDMENT_STATUS_LABELS[amendment.status];
-    const statusLine = amendment.decided_at ? `${status} le ${formatDateTimeUtc(amendment.decided_at)}` : status;
-    layout.paragraph(`Avenant proposé le ${formatDateTimeUtc(amendment.created_at)} — état au moment de la génération : ${statusLine}.`, { size: 9.5 });
+    const statusLine = amendment.decided_at ? `${status} le ${formatDateTimeMartinique(amendment.decided_at)}` : status;
+    layout.paragraph(`Avenant proposé le ${formatDateTimeMartinique(amendment.created_at)} — état au moment de la génération : ${statusLine}.`, { size: 9.5 });
     layout.paragraph(`${validityLabel(amendment.terms)} (état constaté à la génération).`, { size: 9.5, font: "bold" });
     layout.paragraph("Motif", { font: "bold", size: 9.5, color: NAVY });
     layout.paragraph(amendment.reason, { size: 9.5, gap: 4 });
@@ -212,7 +212,7 @@ export function renderQuoteDocumentPdf(snapshot: QuoteDocumentSnapshot, meta: Re
     linesTable(layout, amendment);
     layout.space(8);
     const previous = amendment.cumulative_total_cents - amendment.total_cents - quote.total_cents;
-    layout.paragraph(`Total TTC du devis accepté ${quote.reference}${quote.accepted_at ? ` le ${formatDateTimeUtc(quote.accepted_at)}` : ""} : ${formatEuro(quote.total_cents)}.`, { size: 9.5 });
+    layout.paragraph(`Total TTC du devis accepté ${quote.reference}${quote.accepted_at ? ` le ${formatDateTimeMartinique(quote.accepted_at)}` : ""} : ${formatEuro(quote.total_cents)}.`, { size: 9.5 });
     if (previous > 0) layout.paragraph(`Total TTC des avenants acceptés antérieurs : ${formatEuro(previous)}.`, { size: 9.5 });
     layout.paragraph(`Total cumulé TTC (devis + avenants acceptés + cet avenant) : ${formatEuro(amendment.cumulative_total_cents)}.`, { size: 10.5, font: "bold", color: NAVY, gap: 6 });
   }

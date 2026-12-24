@@ -25,6 +25,8 @@ export const KIND_LABELS: Record<NotificationKind, string> = {
   support_status_changed: "Suivi d’une demande d’assistance",
   member_joined: "Nouveau membre dans l’organisation",
   membership_removed: "Accès à une organisation retiré",
+  mission_offered: "Nouvelle demande disponible",
+  warranty_updated: "Réponse à une demande de garantie",
 };
 /** CLI-07 — quote amendments reuse the closest stored kind (the `notifications.kind` list has no
  *  amendment kind); `payload.subject = "quote_amendment"` and its event give the label shown, so an
@@ -79,16 +81,18 @@ export const KIND_ICONS: Record<NotificationKind, string> = {
   support_status_changed: "help",
   member_joined: "users",
   membership_removed: "users",
+  mission_offered: "briefcase",
+  warranty_updated: "shield",
 };
 
 // Kinds a role can actually receive (recipients of public.notify in the migrations). Display filter of
 // the preferences list only: stored muted kinds are never rewritten by it. An unknown role (or an
 // admin, who may hold any history) sees every kind.
-const REQUESTER: NotificationKind[] = ["mission_assigned", "quote_received", "work_started", "work_completed", "payment_confirmed", "payment_reminder", "appointment_saved", "appointment_reminder", "message_received", "support_replied", "support_status_changed"];
+const REQUESTER: NotificationKind[] = ["mission_assigned", "quote_received", "work_started", "work_completed", "payment_confirmed", "payment_reminder", "appointment_saved", "appointment_reminder", "message_received", "support_replied", "support_status_changed", "warranty_updated"];
 const ROLE_KINDS: Record<string, NotificationKind[]> = {
   client: REQUESTER,
   manager: [...REQUESTER, "compliance_reminder", "approval_requested", "approval_decided", "member_joined", "membership_removed"],
-  artisan: ["mission_received", "mission_reassigned", "quote_rejected", "quote_accepted", "approval_decided", "payment_confirmed", "mission_cancelled", "appointment_saved", "appointment_reminder", "credential_reminder", "message_received", "account_approved", "account_suspended", "support_replied", "support_status_changed"],
+  artisan: ["mission_offered", "mission_received", "mission_reassigned", "quote_rejected", "quote_accepted", "approval_decided", "payment_confirmed", "mission_cancelled", "appointment_saved", "appointment_reminder", "credential_reminder", "message_received", "account_approved", "account_suspended", "support_replied", "support_status_changed"],
 };
 export function kindsForRole(role: unknown): NotificationKind[] {
   const allowed = typeof role === "string" && Object.hasOwn(ROLE_KINDS, role) ? new Set(ROLE_KINDS[role]) : null;

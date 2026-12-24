@@ -43,7 +43,7 @@ test("artisan view: the rendered QR decodes to EXACTLY origin + /#detail/<UUID>,
     const html = view(ready(reason), "artisan");
     assert.equal(decodeRendered(html), URL_OK);
     assert.match(html, new RegExp(`aria-label="QR code du lien de suivi : ${URL_OK.replace(/[./]/g, "\\$&")}"`));
-    assert.match(html, new RegExp(`data-payment-link-url="">${URL_OK.replace(/[./]/g, "\\$&")}<`), "URL text visible next to the QR");
+    assert.match(html, new RegExp(`data-payment-link-url=""[^>]*>${URL_OK.replace(/[./]/g, "\\$&")}<`), "URL text visible next to the QR");
     assert.doesNotMatch(html, /<canvas|<img|href=|token|utm_|data:image/i);
     assert.doesNotMatch(html, /data-payment-pay|Payer |payé|réglé/i, "artisan read-only, never declared paid");
   }

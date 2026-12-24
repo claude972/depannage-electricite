@@ -208,7 +208,7 @@ export function TrackingMap({ position, destination, draft, snappedEnd, route, r
         <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">
           {OSM_CREDIT}
         </a>
-        {routeAttribution ? <> · Itinéraire : {routeAttribution}</> : null}
+        {routeAttribution ? <> · {routeAttribution}</> : null}
       </figcaption>
     </figure>
   );

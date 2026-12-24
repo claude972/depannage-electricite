@@ -7,7 +7,7 @@ import {
   AMENDMENT_STATUS_LABELS,
   QUOTE_STATUS_LABELS,
   formatDate,
-  formatDateTimeUtc,
+  formatDateTimeLocal,
   formatEuro,
   formatTaxRate,
   issuerFieldLabels,
@@ -300,7 +300,7 @@ export function QuoteDocumentsPanel(props: QuoteDocumentsPanelProps) {
           <ol>
             {overview.history.map((event) => (
               <li key={event.id}>
-                <time dateTime={event.created_at}>{formatDateTimeUtc(event.created_at)}</time>
+                <time dateTime={event.created_at}>{formatDateTimeLocal(event.created_at)}</time>
                 {EVENT_LABELS[event.action] ?? event.action}
                 {typeof event.details?.revision === "number" ? ` — révision ${event.details.revision}` : ""}
                 {typeof event.details?.version === "number" ? ` — avenant n° ${event.details.version}` : ""}
@@ -374,7 +374,7 @@ function DocumentLinks({ documents, demo, client }: { documents: QuoteDocumentSu
             {" · "}
             <span>{doc.revision === latest ? "version en vigueur" : `remplacée par la révision ${latest}`}</span>
             <br />
-            <span className={styles.meta}>Généré le {formatDateTimeUtc(doc.generated_at)}{doc.revision === latest ? "" : " · conservé dans l’historique"}</span>
+            <span className={styles.meta}>Généré le {formatDateTimeLocal(doc.generated_at)}{doc.revision === latest ? "" : " · conservé dans l’historique"}</span>
           </span>
           <span className={styles.links}>
             {demo ? (
@@ -428,7 +428,7 @@ function QuoteCard({
       <div className={styles.quoteHead}>
         <h3 id={`quote-${quote.id}`}>Devis {quote.reference}</h3>
         <span className={statusTone(quote.status)}>{QUOTE_STATUS_LABELS[quote.status] ?? quote.status}</span>
-        <span className={styles.meta}>Envoyé le {formatDateTimeUtc(quote.created_at)}</span>
+        <span className={styles.meta}>Envoyé le {formatDateTimeLocal(quote.created_at)}</span>
         <span className={styles.amount}>{formatEuro(quote.total_cents)} TTC</span>
       </div>
 
@@ -436,7 +436,7 @@ function QuoteCard({
         <h4>Validité</h4>
         <div className={styles.row}>
           <span className={validityTone(terms?.validity)}>{validityText}</span>
-          {terms?.updated_at && <span className={styles.meta}>Renseignée le {formatDateTimeUtc(terms.updated_at)}</span>}
+          {terms?.updated_at && <span className={styles.meta}>Renseignée le {formatDateTimeLocal(terms.updated_at)}</span>}
         </div>
         {terms?.validity === "expired" && quote.status === "sent" && (
           <p className={styles.meta}>Ce devis ne peut plus être accepté : sa validité est dépassée. L’artisan peut en envoyer une nouvelle version.</p>
@@ -579,7 +579,7 @@ function AmendmentCard({
           Avenant n° {amendment.version} — {amendment.reference}
         </strong>
         <span className={statusTone(amendment.status)}>{AMENDMENT_STATUS_LABELS[amendment.status]}</span>
-        <span className={styles.meta}>Proposé le {formatDateTimeUtc(amendment.created_at)}</span>
+        <span className={styles.meta}>Proposé le {formatDateTimeLocal(amendment.created_at)}</span>
         <span className={styles.amount}>{formatEuro(amendment.total_cents)} TTC</span>
       </header>
       <p className={styles.reason}>{amendment.reason}</p>
@@ -587,7 +587,7 @@ function AmendmentCard({
         <span className={validityTone(amendment.terms.validity)}>{validityLabel(amendment.terms)}</span>
         {amendment.decided_at && (
           <span className={styles.meta}>
-            Décision le {formatDateTimeUtc(amendment.decided_at)}
+            Décision le {formatDateTimeLocal(amendment.decided_at)}
             {amendment.decision_note ? ` — ${amendment.decision_note}` : ""}
           </span>
         )}

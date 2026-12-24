@@ -7,6 +7,7 @@ import { Action, Copy, Field, usePalette } from '@/components/ui';
 import { useSession } from '@/lib/session';
 import { configured } from '@/lib/config';
 import { accountEmail } from '@/lib/email-account';
+import { requestConfirmationLink } from '@/lib/confirmation-link';
 
 export default function Login() {
   const router = useRouter();
@@ -19,6 +20,7 @@ export default function Login() {
   const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [notice, setNotice] = useState<string | null>(null);
   const locked = useRef(false);
   const passwordField = useRef<ComponentRef<typeof TextInput>>(null);
 
@@ -49,6 +51,19 @@ export default function Login() {
     }
   }
 
+  async function resend() {
+    if (locked.current) return;
+    const address = accountEmail.safeParse(email);
+    if (!address.success) { setNotice(null); setError('Saisissez d’abord votre adresse e-mail.'); return; }
+    locked.current = true;
+    setBusy(true); setError(null); setNotice(null);
+    try {
+      await requestConfirmationLink(address.data);
+      setNotice('Si un compte attend sa confirmation avec cette adresse, un nouveau lien vient d’être envoyé.');
+    } catch (issue) { setError(issue instanceof Error ? issue.message : 'Envoi indisponible. Réessayez.'); }
+    finally { locked.current = false; setBusy(false); }
+  }
+
   return <AccountEntry title="Connectez-vous" description="Retrouvez vos interventions, vos devis et vos échanges.">
     <View style={styles.form}>
       <Field label="Adresse e-mail" value={email} onChangeText={value => { setEmail(value); setError(null); }}
@@ -69,6 +84,8 @@ export default function Login() {
         </View>
       </View>
       <PublicLink label="Mot de passe oublié ?" onPress={() => router.push('/mot-de-passe-oublie')} />
+      <PublicLink label="Lien de confirmation non reçu ?" onPress={() => void resend()} />
+      {notice && <Copy kind="muted">{notice}</Copy>}
       {(error || auth.error || !configured) && <Copy kind="error">{error ?? auth.error ?? 'L’environnement mobile n’est pas configuré.'}</Copy>}
       <Action label={busy ? 'Connexion…' : 'Se connecter'} disabled={busy || !configured} onPress={() => void submit()} />
     </View>

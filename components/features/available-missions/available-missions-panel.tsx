@@ -1,5 +1,6 @@
 "use client";
 import { useOnlineReadRetry } from "../../app/use-online-read-retry";
+import { useDossierPoll } from "../../app/dossier-poll";
 // Available missions (artisan): anonymized eligible offers from GET /api/artisan/missions, oldest
 // first, 50 per page with the opaque cursor sent unchanged (« Afficher plus »), deduplicated, no
 // total count claimed. An offer opens its anonymized summary (?id=) — never the private dossier
@@ -96,6 +97,11 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
     return () => ctrl.detach();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ctrl]);
+
+  const tick = useDossierPoll(!props.demo && !props.initial);
+  useEffect(() => {
+    if (tick) void ctrl.refresh();
+  }, [ctrl, tick]);
 
   const [decliningId, setDecliningId] = useState<string | null>(null);
   const point = state.point;

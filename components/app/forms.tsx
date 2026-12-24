@@ -9,6 +9,7 @@ import { CoverageNotice } from "../features/coverage/coverage-notice";
 import { useCallback, useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { api, ApiRequestError, PHOTO_TYPES, validateUpload } from "./api";
 import { classifyRefusal } from "./refusal";
+import { useOnlineReadRetry } from "./use-online-read-retry";
 import { AddressField, createAddressApi } from "./address-field";
 import { normalizePhone } from "./booking-draft";
 import { ACCOUNT_PHONE_MESSAGE, normalizeAccountPhone } from "../../shared/booking-contact";
@@ -833,6 +834,7 @@ function useMessageHistory(live: boolean, profileId: string, interventionId: str
       flight.current = null;
     };
   }, [key, enabled, load, update]);
+  useOnlineReadRetry(enabled && state.key === key && state.status === "error", async () => load());
   /** P1 (E42): rights may have changed — restart from the newest page (a 404/401 then purges). */
   const reread = useCallback(() => {
     if (!enabled) return;
@@ -1723,8 +1725,8 @@ export function AuthForm({
   initial,
   initialRole,
 }: {
-  mode: "login" | "signup" | "reset";
-  onMode: (mode: "login" | "signup" | "reset") => void;
+  mode: "login" | "signup" | "reset" | "confirm";
+  onMode: (mode: "login" | "signup" | "reset" | "confirm") => void;
   busy: boolean;
   onSubmit: (values: {
     email: string;
@@ -1802,14 +1804,18 @@ export function AuthForm({
             ? "Connexion"
             : mode === "signup"
               ? "Créer un compte"
-              : "Réinitialiser mon mot de passe"}
+              : mode === "confirm"
+                ? "Recevoir un nouveau lien"
+                : "Réinitialiser mon mot de passe"}
         </h2>
         <p>
           {mode === "login"
             ? "Ravi de vous retrouver."
             : mode === "signup"
               ? "Votre nom, votre adresse e-mail et votre téléphone sont nécessaires. Un lien envoyé par e-mail confirme le compte."
-              : "Recevez un lien pour choisir un nouveau mot de passe."}
+              : mode === "confirm"
+                ? "Indiquez l’adresse de votre compte : nous renvoyons le lien qui le confirme."
+                : "Recevez un lien pour choisir un nouveau mot de passe."}
         </p>
         {mode === "signup" && (
           <>
@@ -1877,7 +1883,7 @@ export function AuthForm({
             />
           </Field>
         )}
-        {mode !== "reset" && (
+        {(mode === "login" || mode === "signup") && (
           <Field
             label="Mot de passe"
             hint={mode === "signup" ? "Au moins 10 caractères." : undefined}
@@ -1904,6 +1910,11 @@ export function AuthForm({
             Mot de passe oublié ?
           </button>
         )}
+        {mode === "login" && (
+          <button type="button" className="forgot-link" onClick={() => onMode("confirm")}>
+            Lien de confirmation non reçu ?
+          </button>
+        )}
         <button className="button primary full" type="submit" disabled={busy}>
           {busy
             ? "Veuillez patienter…"
@@ -1918,7 +1929,9 @@ export function AuthForm({
             ? "Pas encore de compte ?"
             : mode === "signup"
               ? "Déjà un compte ?"
-              : "Vous vous souvenez du mot de passe ?"}{" "}
+              : mode === "confirm"
+                ? "Votre compte est déjà confirmé ?"
+                : "Vous vous souvenez du mot de passe ?"}{" "}
           <button
             type="button"
             onClick={() => onMode(mode === "login" ? "signup" : "login")}

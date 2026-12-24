@@ -53,7 +53,7 @@ export default function Interventions() {
       refreshing={state.loading&&Boolean(state.data)} onRefresh={refreshAll}
       keyboardShouldPersistTaps="handled" keyboardDismissMode="on-drag" automaticallyAdjustKeyboardInsets
       contentContainerStyle={styles.list}
-      ListHeaderComponent={<View style={styles.list}>
+      ListHeaderComponent={<View style={styles.header}>
         <Copy kind="title">{profile?.role==='artisan'?'Missions':profile?.role==='manager'?'Interventions':'Mes demandes'}</Copy>
         {profile?.role==='manager'&&<><Copy kind="subtitle">Recherche par organisation</Copy>{state.data?.organizations?.map(org=><Action key={org.id} secondary label={`Rechercher · ${org.name}`} onPress={()=>router.push({pathname:'/organisation/interventions',params:{organization_id:org.id}})}/>)}</>}
         {profile?.role==='client'&&<>
@@ -95,4 +95,4 @@ export default function Interventions() {
   </SafeAreaView>;
 }
 const plain=(value:string)=>value.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('fr');
-const styles=StyleSheet.create({fill:{flex:1},list:{gap:14,padding:14},footer:{paddingHorizontal:14,paddingBottom:14},segments:{flexDirection:'row',gap:8},segment:{flex:1,minWidth:0}});
+const styles=StyleSheet.create({fill:{flex:1},list:{gap:14,padding:14},header:{gap:14},footer:{paddingBottom:14},segments:{flexDirection:'row',gap:8},segment:{flex:1,minWidth:0}});

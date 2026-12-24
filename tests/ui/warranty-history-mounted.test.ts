@@ -233,7 +233,8 @@ window.seed = { data: { interventions: [], limits: { interventions: { limited: t
       await page.goto(url);
       await page.getByText("Ancien dossier").first().waitFor();
       await page.locator('[data-warranty-history="ready"]').waitFor();
-      const calls = (await page.evaluate("window.calls")) as string[];
+      // Only the warranty list: each case also reads its own /corrective link.
+      const calls = ((await page.evaluate("window.calls")) as string[]).filter((c) => c.split("?")[0] === "/api/warranty");
       assert.ok(calls.length >= 1 && calls.every((c) => c === "/api/warranty?intervention_id=d0000000-0000-4000-8000-000000000001"), "exact intervention_id");
       assert.equal(await page.locator("[data-warranty-case]").count(), 100);
       assert.equal(await page.getByRole("button", { name: FORM }).count(), 1, "proof ⇒ form");

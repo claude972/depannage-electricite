@@ -40,7 +40,7 @@ function refused(error: unknown): never {
   throw new ApiError(503, "La création de compte est momentanément indisponible. Réessayez.");
 }
 
-function statelessSignupClient() {
+export function statelessSignupClient() {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL;
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) throw new ApiError(503, "La création de compte est momentanément indisponible. Réessayez.");

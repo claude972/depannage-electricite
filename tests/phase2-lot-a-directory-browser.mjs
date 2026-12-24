@@ -51,7 +51,7 @@ test("E33 — Chromium searches an accent composed either way in the mounted cli
     await withNext(db, async http => {
       for (const [name, account] of [[canonical, requester], [decomposed, assignee]]) {
         const result = await http("/api/profile", { method: "PATCH", body: JSON.stringify({
-          first_name: name, last_name: family, full_name: `${name} ${family}`, phone: "",
+          first_name: name, last_name: family, full_name: `${name} ${family}`, phone: "+596696000001",
         }) }, account);
         assert.equal(result.status, 200);
         assert.equal((await result.json()).profile.first_name, name);

@@ -86,7 +86,7 @@ test("preferences expose defaults, honest channel availability and strict saves"
   assert.ok(artisanKinds.includes("mission_received") && artisanKinds.includes("account_suspended") && !artisanKinds.includes("quote_received") && !artisanKinds.includes("member_joined"));
   const managerKinds = await kindsOf("manager");
   assert.ok(managerKinds.includes("approval_requested") && managerKinds.includes("member_joined") && !managerKinds.includes("mission_received"));
-  assert.equal((await kindsOf("admin")).length, 24);
+  assert.equal((await kindsOf("admin")).length, 26);
   assert.match(body.channels_note, /Aucun e-mail, SMS ni notification push/);
   const saved = routes({ rpcData: { preferences: { user_id: me, muted_kinds: ["message_received"], email_enabled: true, sms_enabled: false, push_enabled: false, version: 1 } } });
   const save = await saved.save({ muted_kinds: ["message_received", "message_received"], email_enabled: true, sms_enabled: false, push_enabled: false, expected_version: 0 });

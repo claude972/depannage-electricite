@@ -241,7 +241,7 @@ export function PaymentLinkView({ load, viewer, amountCents, onPay, busy = false
       <p className={styles.muted}>{link.reason === "configuration_required" ? PAYMENT_LINK_COPY.artisanConfiguration : PAYMENT_LINK_COPY.artisanShare}</p>
       {url ? (
         <>
-          <p className={styles.text}><code data-payment-link-url="">{url}</code></p>
+          <p className={styles.text}><code data-payment-link-url="" style={{ overflowWrap: "anywhere" }}>{url}</code></p>
           <div className={styles.actions}>
             <button
               type="button"

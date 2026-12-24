@@ -45,6 +45,7 @@ test("E18 · réponse perdue ⇒ renvoi inchangé avec le même command_id ; nou
     await open();
     await page.getByLabel("Résumé des travaux réalisés").fill("Remplacement du disjoncteur différentiel 30 mA.");
     await page.getByLabel("Nom déclaré").fill("Jean Martin");
+    for (const check of await page.getByLabel("Résultat").all()) await check.selectOption("pass");
     await page.getByRole("button", { name: "Enregistrer le compte rendu" }).click();
     await page.waitForFunction("window.ops.length === 1");
     await page.locator('[data-report-form="idle"]').waitFor();
@@ -59,6 +60,7 @@ test("E18 · réponse perdue ⇒ renvoi inchangé avec le même command_id ; nou
     await open();
     await page.getByLabel("Résumé des travaux réalisés").fill("Deuxième passage : contrôle des prises du séjour.");
     await page.getByLabel("Nom déclaré").fill("Jean Martin");
+    for (const check of await page.getByLabel("Résultat").all()) await check.selectOption("pass");
     await page.getByRole("button", { name: "Enregistrer le compte rendu" }).click();
     await page.waitForFunction("window.ops.length === 3");
     const all = (await page.evaluate("window.ops")) as Array<Record<string, unknown>>;

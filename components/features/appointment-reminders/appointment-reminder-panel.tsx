@@ -5,7 +5,7 @@
 // expired, cancelled) and lets them cancel / reschedule. No external channel, no exact-minute
 // promise. Writes are identity-fenced commands (see ./model). Demo: no call. StrictMode-safe.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { COPY, STALE_SCHEDULED, STATUS_TEXT, VIEW_INITIAL, createReminderApi, createReminderController, localTimeZone, localToInstant, remindAtAllowed, tabStore, type ReminderApi, type ReminderContext, type Store, type View } from "./model";
+import { CLOSED_SCHEDULED, COPY, STALE_SCHEDULED, STATUS_TEXT, VIEW_INITIAL, createReminderApi, createReminderController, localTimeZone, localToInstant, remindAtAllowed, tabStore, type ReminderApi, type ReminderContext, type Store, type View } from "./model";
 import styles from "./appointment-reminder.module.css";
 
 const uuid = (): string | null => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
@@ -128,7 +128,7 @@ function Live({ interventionId, role, context, api, store = tabStore, newId = uu
                     {STATUS_TEXT.scheduled} {COPY.minute(hhmm(record.remind_at))}
                   </p>
                 ) : (
-                  <p>{STALE_SCHEDULED}</p>
+                  <p>{d.eligibility === "closed" ? CLOSED_SCHEDULED : STALE_SCHEDULED}</p>
                 )
               ) : (
                 <p>{STATUS_TEXT[record.status]}{record.processed_at ? ` (${dayTime(record.processed_at)})` : ""}</p>

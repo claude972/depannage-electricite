@@ -129,7 +129,7 @@ export function DestinationPicker({ snapshot, client, editable, readOnlyReason, 
                   ))}
                 </ul>
               )}
-              {attribution && <p className={styles.small}>Géocodage : {attribution}</p>}
+              {attribution && <p className={styles.small}>{attribution}</p>}
             </div>
           )}
 

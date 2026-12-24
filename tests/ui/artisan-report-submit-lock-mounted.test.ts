@@ -53,6 +53,7 @@ test("Chromium 390 : POST retenu ⇒ tout verrouillé, 2e envoi ⇒ aucun POST ;
     await page.getByRole("button", { name: "Ajouter un point de contrôle" }).click();
     await page.getByLabel("Contrôle 3", { exact: true }).fill("Test du différentiel");
     await signature().fill("Jean Martin");
+    for (const check of await page.getByLabel("Résultat").all()) await check.selectOption("pass");
     // Hold the POST ⇒ every field and control disabled; a second submit ⇒ no POST.
     await page.evaluate("window.hold = true; window.result = false");
     await page.getByRole("button", { name: "Enregistrer le compte rendu" }).click();
@@ -82,6 +83,7 @@ test("Chromium 390 : POST retenu ⇒ tout verrouillé, 2e envoi ⇒ aucun POST ;
     await open();
     await summary().fill("Compte rendu du dossier un en cours d’envoi.");
     await signature().fill("Jean Martin");
+    for (const check of await page.getByLabel("Résultat").all()) await check.selectOption("pass");
     await page.getByRole("button", { name: "Enregistrer le compte rendu" }).click();
     await page.waitForFunction("window.ops.length === 3");
     await page.evaluate("window.param = window.D(2); window.rerender()");

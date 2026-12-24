@@ -3,6 +3,7 @@
 // « Afficher plus » follows next_cursor with dedup by id; a filter change restarts at page 1).
 // The state is bound at render to identity + filter (no old frame) and replies to identity +
 // filter + sequence (late ones dropped). No cache fallback: rows come only from the route.
+import { useOnlineReadRetry } from "../../app/use-online-read-retry";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Tag } from "../../app/ui";
 import { ARTISAN_STATUS, category, dateTime, money, quoteRef } from "../../app/format";
@@ -70,6 +71,7 @@ export function ArtisanQuotesPanel({ context, onOpenDossier, rowAction, fetcher 
     return () => c.dispose();
     // The key carries identity + filter: any change restarts at page 1.
   }, [key, filter]);
+  useOnlineReadRetry(state.phase === "error" && state.key === key, async () => { await ctrl.current?.load(); });
   // Render fence: a state of another identity or filter is never shown.
   const s = key && state.key === key ? state : quotesInitial(key ?? "");
   const waiting = useUntil(s.retryAt);

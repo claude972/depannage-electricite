@@ -28,6 +28,7 @@ function Navigator() {
     <StatusBar style={palette.background === '#FFFFFF' ? 'dark' : 'light'}/>
     <Stack key={session?.user.id??'guest'} screenOptions={{headerBackButtonDisplayMode:'minimal',headerBackTitle:'Retour',headerTintColor:palette.blue,headerStyle:{backgroundColor:palette.surface},headerTitleStyle:{fontFamily:'JakartaMedium',fontSize:16},contentStyle:{backgroundColor:palette.background}}}>
       <Stack.Screen name="index" options={{headerShown:false}}/>
+      <Stack.Screen name="+not-found" options={{title:'Page introuvable'}}/>
       <Stack.Screen name="demande-client" options={{title:'Votre demande'}}/>
       <Stack.Screen name="retrouver" options={{headerShown:false}}/>
       <Stack.Screen name="aide-mobile" options={{title:'Aide'}}/>

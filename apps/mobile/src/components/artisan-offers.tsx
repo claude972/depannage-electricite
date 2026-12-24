@@ -9,12 +9,15 @@ import type { z } from 'zod';
 
 export function ArtisanOffers() {
   const session = useSession().session;
-  return session ? <Offers key={session.user.id} token={session.access_token} /> : null;
+  return session ? <Offers key={session.user.id} actor={session.user.id} token={session.access_token} /> : null;
 }
 
-function Offers({ token }: { token: string }) {
+function Offers({ actor, token }: { actor: string; token: string }) {
   const router = useRouter();
-  const first = useResource('/api/artisan/missions', offers, token);
+  const [extended, setExtended] = useState(false);
+  // Une nouvelle demande apparaît et une offre déjà prise disparaît sans changer d’écran ;
+  // la relecture s’arrête dès que d’autres pages sont ouvertes.
+  const first = useResource('/api/artisan/missions', offers, token, actor, extended ? 0 : 20_000);
   const refresh = first.reload;
   useFocusEffect(useCallback(() => { refresh(); }, [refresh]));
   const [page, setPage] = useState<{ base: z.infer<typeof offers>; items: z.infer<typeof offers>['items']; next: string | null }>();
@@ -34,10 +37,12 @@ function Offers({ token }: { token: string }) {
     try {
       const result = await api('/api/artisan/missions?cursor=' + encodeURIComponent(next), offers, { token, signal: controller.signal });
       if (!controller.signal.aborted)
+        setExtended(true);
         setPage({ base, items: [...new Map([...items, ...result.items].map(item => [item.id, item])).values()], next: result.page.next_cursor });
     } catch (issue) {
       if (!controller.signal.aborted) {
         setPage(undefined);
+        setExtended(false);
         setError(issue instanceof Error ? issue.message : 'Offres indisponibles.');
         first.reload();
       }

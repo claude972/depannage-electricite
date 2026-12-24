@@ -7,6 +7,7 @@ import { Action, Copy, Field } from '@/components/ui';
 import { api } from '@/lib/api';
 import { configured } from '@/lib/config';
 import { accountSignup, nativeSignupResult } from '@/lib/email-account';
+import { requestConfirmationLink } from '@/lib/confirmation-link';
 import { useSession } from '@/lib/session';
 
 export default function Signup() {
@@ -23,6 +24,7 @@ export default function Signup() {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<'confirmation_required' | 'sign_in_required' | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [resent, setResent] = useState(false);
   const lock = useRef(false);
   const login = () => router.replace({ pathname: '/connexion', params: retour === 'interventions' || retour === 'demande' ? { retour } : {} });
 
@@ -55,13 +57,35 @@ export default function Signup() {
     }
   }
 
+  async function resend() {
+    if (lock.current) return;
+    lock.current = true;
+    setBusy(true);
+    setError(null);
+    try {
+      await requestConfirmationLink(email);
+      setResent(true);
+    } catch (issue) {
+      setError(issue instanceof Error ? issue.message : 'Envoi indisponible. Réessayez.');
+    } finally {
+      lock.current = false;
+      setBusy(false);
+    }
+  }
+
   return <AccountEntry title={status === 'confirmation_required' ? 'Vérifiez votre boîte e-mail' : status ? 'Connectez-vous' : artisan ? 'Créer un compte artisan' : 'Créer un compte'}
     description={status === 'confirmation_required'
-      ? 'Ouvrez le lien de confirmation dans votre navigateur, puis revenez vous connecter dans l’application.'
+      ? 'Ouvrez le lien de confirmation dans votre navigateur, puis revenez vous connecter dans l’application. Aucun e-mail ? Vous avez peut-être déjà un compte avec cette adresse : connectez-vous ou utilisez « Mot de passe oublié ».'
       : status ? 'Votre accès est prêt. Connectez-vous dans l’application.'
       : artisan ? 'Après connexion, complétez votre candidature : elle est examinée avant toute mission.'
       : 'Inscrivez-vous avec votre adresse e-mail pour retrouver vos commandes.'}>
-    {status ? <Action label="Me connecter" onPress={login} /> : <>
+    {status ? <>
+      <Action label="Me connecter" onPress={login} />
+      {status === 'confirmation_required' && (resent
+        ? <Copy kind="muted">Si un compte attend sa confirmation avec cette adresse, un nouveau lien vient d’être envoyé.</Copy>
+        : <Action secondary label={busy ? 'Envoi…' : 'Renvoyer le lien'} disabled={busy} onPress={() => void resend()} />)}
+      {error && <Copy kind="error">{error}</Copy>}
+    </> : <>
       <Field label="Prénom" value={firstName} onChangeText={setFirstName} autoComplete="given-name" maxLength={60} editable={!busy} />
       <Field label="Nom" value={lastName} onChangeText={setLastName} autoComplete="family-name" maxLength={60} editable={!busy} />
       <Field label="Adresse e-mail" value={email} onChangeText={setEmail} autoComplete="email" keyboardType="email-address"

@@ -62,6 +62,11 @@ export async function POST(
     });
     if (error?.code === "P0001" && error.message === "report_photos_required")
       throw new ApiError(409, "Enregistrez le compte rendu avec les photos avant et après pour terminer l’intervention.");
+    if (error?.code === "P0001" && error.message === "amendment_pending")
+      throw new ApiError(409, "Un avenant attend encore la décision du client. Attendez sa réponse, ou retirez l’avenant, avant de terminer l’intervention.");
+    // Two artisans on the same offer: the second one is told what happened, not « no access ».
+    if (data.action === "accept_mission" && error?.code === "42501")
+      throw new ApiError(403, "Cette mission n’est plus disponible : un autre artisan l’a peut-être déjà acceptée.");
     // CLI-07: an expired quote is refused with its real reason, not a generic « state changed ».
     if (error?.code === "P0001" && error.message === "Quote validity expired")
       throw new ApiError(409, "Ce devis ne peut plus être accepté : sa validité est dépassée. L’artisan peut en envoyer une nouvelle version.");

@@ -52,6 +52,8 @@ const fetcher = async (url, init) => {
     const after = u.searchParams.get("after");
     return after ? json({ rows: [req(3, { state: "approved", version: 4 })], next_cursor: null }) : json({ rows: [req(1, { state: "in_review", version: 3 }), req(2)], next_cursor: U(2) });
   }
+  if (u.pathname.startsWith("/api/admin/data-requests/") && u.pathname.endsWith("/execution"))
+    return json({ request_state: S.detail?.request.state || "in_review", account: null, execution: null, can_execute: false, administrator: false, plan: null, confirmation_word: "EFFACER" });
   if (u.pathname.startsWith("/api/admin/data-requests/")) {
     const id = u.pathname.split("/").pop();
     if (method === "POST") {
