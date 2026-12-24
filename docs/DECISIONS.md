@@ -17,3 +17,7 @@ Vercel : projet brafas-projects/depannage-electricite créé et relié au dépô
 - Exploitant : **TTBM SARL**, SIREN 929 507 762, SIRET 929 507 762 00011, RCS Fort-de-France, Cité Eucalyptus 97240 Le François, gérant Brafa Claude Thierry.
 
 Mise en œuvre : `shared/commercial-facts.ts` porte ces valeurs pour les pages publiques web et l’aide mobile ; une valeur publiée depuis l’administration prévaut. Le profil opérateur est enregistré en **brouillon** : sa publication exige encore deux adresses e-mail (contact, données personnelles), l’hébergeur et le titulaire des droits, non fournis — aucune valeur n’a été inventée. Restent aussi à fournir : téléphone, numéro de TVA et taux de TVA sur commission, montant du barème horaire, frais de déplacement, délai de versement aux artisans, durée de garantie à afficher (le logiciel accepte une demande jusqu’à un an après la fin de l’intervention). La majoration d’urgence est affichée (page Tarifs, récapitulatif de demande) ; elle n’est pas appliquée automatiquement à la fourchette enregistrée, faute d’accès d’administration à la base pour modifier la fonction SQL.
+
+## Hébergement sur le VPS du propriétaire — 24 décembre 2026
+
+Décision du propriétaire : uniquement le VPS, ni Supabase hébergé ni Vercel. L'ancien projet Supabase de recette ne répond plus (nom de domaine absent). Installation privée faite sur `srv2081633` ; mode d'emploi dans `serveur/LISEZ-MOI.md`.
