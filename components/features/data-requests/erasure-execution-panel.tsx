@@ -9,7 +9,8 @@ import styles from "./data-requests.module.css";
 type Step = { key: string; label: string; status: "done" | "kept" | "failed" | "none"; count: number; detail?: string };
 type Execution = { request_id: string; executed_at: string; executed_by: string | null; steps: Step[] };
 type Plan = { account_role: string; eligible: boolean; blockers: string[]; counts: { addresses: number; interventions_open: number; interventions_kept: number; interventions_erasable: number } };
-type View = { request_state: string; execution: Execution | null; can_execute: boolean; administrator: boolean; plan: Plan | null; confirmation_word: string };
+type Account = { id: string; full_name: string; created_at: string };
+type View = { request_state: string; account?: Account | null; execution: Execution | null; can_execute: boolean; administrator: boolean; plan: Plan | null; confirmation_word: string };
 const STATUS: Record<Step["status"], string> = { done: "Effacé", none: "Rien à effacer", kept: "Conservé", failed: "Non effectué" };
 const when = (iso: string) => {
   const d = new Date(iso);
@@ -115,9 +116,14 @@ export function ErasureExecutionPanel({ id, requestState, fetcher, onExecuted }:
         <>
           <p className={styles.hint}>{ERASED_SCOPE}</p>
           <p className={styles.hint}>{KEPT_SCOPE}</p>
+          {view.account && (
+            <p data-erasure-account="">
+              <strong>Compte visé : {view.account.full_name || "nom non renseigné"}</strong> · inscrit le {when(view.account.created_at)} · identifiant {view.account.id.slice(0, 8).toUpperCase()}
+            </p>
+          )}
           {view.plan && (
             <p className={styles.meta} data-erasure-plan="">
-              Compte visé : {view.plan.counts.addresses} adresse(s) enregistrée(s), {view.plan.counts.interventions_erasable} dossier(s) sans paiement à rendre anonyme(s), {view.plan.counts.interventions_kept} dossier(s) conservé(s) pour obligation comptable.
+              Contenu du compte : {view.plan.counts.addresses} adresse(s) enregistrée(s), {view.plan.counts.interventions_erasable} dossier(s) sans paiement à rendre anonyme(s), {view.plan.counts.interventions_kept} dossier(s) conservé(s) pour obligation comptable.
             </p>
           )}
           {view.plan && !view.plan.eligible ? (
@@ -130,7 +136,7 @@ export function ErasureExecutionPanel({ id, requestState, fetcher, onExecuted }:
             <button type="button" className={styles.secondary} onClick={() => { setConfirming(true); setError(""); }} data-erasure-prepare="">Exécuter l’effacement…</button>
           ) : (
             <div className={styles.note} data-erasure-confirm="">
-              <p><strong>Action irréversible.</strong> Les données effacées ne pourront pas être rétablies et le titulaire ne pourra plus se connecter.</p>
+              <p><strong>Action irréversible.</strong> {view.account ? `Compte de ${view.account.full_name || "nom non renseigné"}. ` : ""}Les données effacées ne pourront pas être rétablies et le titulaire ne pourra plus se connecter.</p>
               <label className={styles.field} htmlFor={inputId}>
                 Pour confirmer, saisissez {view.confirmation_word}
                 <input id={inputId} type="text" autoComplete="off" value={word} onChange={(e) => { setWord(e.target.value); if (error) setError(""); }} disabled={busy} />

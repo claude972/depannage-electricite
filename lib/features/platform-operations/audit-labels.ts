@@ -101,11 +101,16 @@ export type AuditLabel = {
 };
 
 /** Label of one journal action. Never throws; never hides an unknown code. */
-export function auditActionLabel(action: string): AuditLabel {
+const APPLICATION_DECISIONS: Record<string, string> = {
+  approve: "Artisan approuvé", reinstate: "Artisan réactivé", request_changes: "Corrections demandées à l’artisan",
+  reject: "Candidature d’artisan refusée", suspend: "Artisan suspendu", reopen: "Candidature d’artisan rouverte",
+};
+export function auditActionLabel(action: string, decision?: string | null): AuditLabel {
   const raw = typeof action === "string" ? action : "";
   const [code = "", ...args] = raw.split(":");
   if (code === "artisan_approval") {
     const approved = args.at(-1) === "true";
+    if (decision && Object.hasOwn(APPLICATION_DECISIONS, decision)) return { label: APPLICATION_DECISIONS[decision], code, known: true };
     return { label: approved ? "Artisan approuvé ou réactivé" : "Artisan non approuvé (corrections demandées, refus ou suspension)", code, known: true };
   }
   if (code === "artisan_credential_review") {
@@ -132,6 +137,7 @@ const TARGET_LABELS: Record<string, string> = {
   public_callback: "Demande de rappel",
   support_ticket: "Ticket d’assistance",
   intervention: "Dossier",
+  artisan: "Artisan",
 };
 export function auditTargetLabel(kind: string): string {
   return TARGET_LABELS[kind] ?? "Objet";

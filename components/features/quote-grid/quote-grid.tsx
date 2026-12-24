@@ -88,6 +88,9 @@ function Access({ interventionId, context, attachBlockedReason, api, store = tab
       <p className={styles.text} data-quote-grid-current={d.grid_id ?? "none"}>
         {d.grid_id ? `${current ? `${current.label} (version ${current.version})` : `Grille ${d.grid_id.slice(0, 8)}`} · autorisation version ${d.version}` : COPY.accessNone}
       </p>
+      {d.grid_id && !current && !d.next_cursor && (
+        <p className={styles.error} role="alert" data-quote-grid-outdated="">La grille autorisée n’est plus en vigueur : une version plus récente a été publiée ou son contrat a pris fin. L’artisan ne la voit plus. Autorisez la version actuelle ci-dessous.</p>
+      )}
       <p className={styles.muted}>{COPY.accessNote}</p>
       {state.notice && <p className={styles.text} role="status" data-quote-grid-notice="">{state.notice}</p>}
       {state.error && (

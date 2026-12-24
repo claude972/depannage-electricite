@@ -1,3 +1,4 @@
 .env
 secrets-site.env
 sauvegardes/
+/local-autorite.crt

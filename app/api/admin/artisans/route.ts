@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { refusedApplications } from "@/lib/features/credential-reviews/refused-applications";
 import { authenticatedClient, adminClient, apiError, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
 import { stripeClient } from "@/lib/supabase/stripe";
 import { uuid, validated } from "@/lib/supabase/validation";
@@ -83,20 +84,7 @@ export async function GET(request: Request) {
     const byId = new Map(dossiers.data.map(p => [p.user_id, p]));
     // ADM-02: a dossier sent back whose latest recorded decision is a refusal is shown as refused. The
     // decision log is a convenience here: when it cannot be read the rows simply carry no `refused`.
-    const refused = new Set<string>();
-    const sentBack = dossiers.data.filter(p => p.application_status === "changes_requested").map(p => p.user_id);
-    if (sentBack.length) {
-      try {
-        const log = await adminClient().from("notifications").select("recipient_id,payload,created_at").in("recipient_id", sentBack).in("kind", ["account_approved", "account_suspended"])
-          .not("payload->>application_decision", "is", null).order("created_at", { ascending: false }).limit(1000);
-        const seen = new Set<string>();
-        for (const row of (log.error ? [] : log.data) ?? []) {
-          if (typeof row.recipient_id !== "string" || seen.has(row.recipient_id)) continue;
-          seen.add(row.recipient_id);
-          if ((row.payload as { definitive?: unknown } | null)?.definitive === true) refused.add(row.recipient_id);
-        }
-      } catch { refused.clear(); }
-    }
+    const refused = await refusedApplications(adminClient, dossiers.data.filter(p => p.application_status === "changes_requested").map(p => p.user_id));
     return Response.json({ artisans: rows.map(p => ({ ...p, application_status: byId.get(p.id)?.application_status ?? null, application_version: byId.get(p.id)?.application_version ?? 0, ...(refused.has(p.id) ? { refused: true } : {}) })), limit: 100, truncated: result.count! > 100 }, { headers: privateHeaders });
   } catch (error) { return failed(error); }
 }

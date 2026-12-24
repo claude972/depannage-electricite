@@ -7,6 +7,7 @@ import { EmptyState, Field, Notice, ReadOnly, Tag, Truncated, orNull, toInt, use
 import { z } from "zod";
 import styles from "./site-operations.module.css";
 
+const latestDay = () => new Date().toLocaleDateString("en-CA", { timeZone: "America/Martinique" });
 type Draft = { equipment_id: string; title: string; frequency_kind: FrequencyKind; frequency_value: string; next_due_on: string; last_done_on: string; status: PlanStatus; notes: string };
 const empty = (): Draft => ({ equipment_id: "", title: "", frequency_kind: "none", frequency_value: "", next_due_on: "", last_done_on: "", status: "active", notes: "" });
 const fromRow = (p: MaintenancePlan): Draft => ({ equipment_id: p.equipment_id ?? "", title: p.title, frequency_kind: p.frequency_kind, frequency_value: p.frequency_value === null ? "" : String(p.frequency_value), next_due_on: p.next_due_on ?? "", last_done_on: p.last_done_on ?? "", status: p.status, notes: p.notes });
@@ -20,7 +21,7 @@ const toPayload = (d: Draft): MaintenancePlanPayload => ({
   status: d.status,
   notes: d.notes.trim(),
 });
-const visitSchema = z.object({ done_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Indiquez la date de la visite."), summary: z.string().trim().max(4000) }).strict();
+const visitSchema = z.object({ done_on: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Indiquez la date de la visite.").refine((day) => day <= latestDay(), "Une visite réalisée ne peut pas être datée du futur."), summary: z.string().trim().max(4000) }).strict();
 
 export function MaintenancePanel({ context }: { context: PanelContext }) {
   const { report, canWrite } = context;
@@ -108,7 +109,7 @@ export function MaintenancePanel({ context }: { context: PanelContext }) {
               {(a) => <input {...a} type="date" value={draft.next_due_on} onChange={(e) => set("next_due_on", e.target.value)} />}
             </Field>
             <Field label="Dernière réalisation (facultatif)" error={form.errors.last_done_on}>
-              {(a) => <input {...a} type="date" value={draft.last_done_on} onChange={(e) => set("last_done_on", e.target.value)} />}
+              {(a) => <input {...a} type="date" max={latestDay()} value={draft.last_done_on} onChange={(e) => set("last_done_on", e.target.value)} />}
             </Field>
             <Field label="Statut" error={form.errors.status}>
               {(a) => (
@@ -183,7 +184,7 @@ export function MaintenancePanel({ context }: { context: PanelContext }) {
                     {visitForm.demoNotice}
           {visitForm.message && <Notice tone={visitForm.message.tone}>{visitForm.message.text}</Notice>}
                     <Field required label="Date de la visite" error={visitForm.errors.done_on}>
-                      {(a) => <input {...a} type="date" value={visit.done_on} onChange={(e) => setVisit((v) => ({ ...v, done_on: e.target.value }))} />}
+                      {(a) => <input {...a} type="date" max={latestDay()} value={visit.done_on} onChange={(e) => setVisit((v) => ({ ...v, done_on: e.target.value }))} />}
                     </Field>
                     <Field label="Compte rendu (facultatif)" hint={plan.frequency_kind === "none" ? "Sans périodicité, la prochaine échéance n’est pas recalculée." : "La prochaine échéance est recalculée à partir de cette date et de la périodicité."} error={visitForm.errors.summary}>
                       {(a) => <textarea {...a} value={visit.summary} maxLength={4000} onChange={(e) => setVisit((v) => ({ ...v, summary: e.target.value }))} />}

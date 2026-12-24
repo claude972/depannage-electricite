@@ -971,7 +971,8 @@ function DetailView({
   const photos = session.data.documents.filter(
     (d) => d.intervention_id === i.id && d.mime_type.startsWith("image/"),
   );
-  const reviewPhotos = photos.filter((d) => reviewImage(d.mime_type));
+  // The server only accepts a review requested by the owner of the photo.
+  const reviewPhotos = photos.filter((d) => reviewImage(d.mime_type) && (demo || d.owner_id === session.profileId));
   const stepIndex = currentStepIndex(i.status, i.paid_at);
   const canSchedule = ["assigned", "quoted", "accepted"].includes(i.status);
   const slotOrigin = appointmentOrigin({ updatedBy: ops?.appointment?.updated_by, viewerId: session.profileId, artisanId: i.artisan_id, editable: canSchedule });

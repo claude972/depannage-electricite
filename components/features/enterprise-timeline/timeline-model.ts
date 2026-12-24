@@ -17,6 +17,8 @@ export type TimelineInput = {
   /** undefined = operations not loaded yet; null = none stored. */
   appointment?: { starts_at: string } | null;
   report?: { updated_at?: string } | null;
+  /** Signed receipt of the report: undefined = not loaded, null = not signed yet. */
+  receipt?: object | null;
   payment?: { status: string; paid_at?: string | null } | null;
 };
 
@@ -75,7 +77,7 @@ export function buildTimeline(input: TimelineInput): TimelineStep[] {
         : step("works", "done", report ? "Travaux terminés, rapport enregistré." : "Travaux terminés.", stored(report?.updated_at));
 
   // Réception: the dossier marked completed.
-  const reception = rank < RANK.completed ? step("reception", "upcoming", "Clôture de l’intervention.") : step("reception", "done", "Intervention réceptionnée.", stored(i.completed_at));
+  const reception = rank < RANK.completed ? step("reception", "upcoming", "Clôture de l’intervention.") : step("reception", "done", input.receipt ? "Compte rendu réceptionné et signé." : input.receipt === null ? "Travaux clôturés par l’artisan ; accusé de réception du compte rendu à signer." : "Travaux clôturés.", stored(i.completed_at));
 
   // Règlement: paid only when the dossier says so; otherwise the stored payment state.
   let paymentStep: TimelineStep;

@@ -429,6 +429,7 @@ export type OrganizationCommand =
   | { action: "revoke_invitation"; organization_id: string; invitation_id: string }
   | { action: "change_member_role"; organization_id: string; user_id: string; role: "manager" | "viewer" }
   | { action: "remove_member"; organization_id: string; user_id: string }
+  | { action: "rename"; organization_id: string; name: string }
   | { action: "transfer_ownership"; organization_id: string; user_id: string };
 export type InvitationCreated = {
   invitation: OrganizationInvitation;

@@ -14,6 +14,9 @@ export default function BookingMapDom({ target, updatePoint, ready }: {
   useEffect(() => { void ready?.(); }, []);
   return <>
     <style>{"body{margin:0;color:#4b5563;font:14px system-ui,sans-serif}"}</style>
-    <BookingMap target={target} onMove={point => { void updatePoint(point); }} />
+    {/* Bloc en pleine largeur : la racine de la vue web aligne ses enfants en ligne, la carte s’y réduisait à un trait. */}
+    <div style={{ width: '100%', minWidth: '100%' }}>
+      <BookingMap target={target} onMove={point => { void updatePoint(point); }} />
+    </div>
   </>;
 }

@@ -157,7 +157,9 @@ export function MissionTracking({ id, actor, token, artisan, address }: {
       try {
         const accuracy = location.coords.accuracy;
         if (!foreground.current || controller.signal.aborted || current.current?.session_id !== owned) return;
-        if (accuracy != null && accuracy <= 250) {
+        // À l’arrêt, l’appareil peut rendre deux fois le même relevé : le serveur refuserait ce doublon et le partage s’arrêterait.
+        const previous = latest.position ? Date.parse(latest.position.sampled_at) : 0;
+        if (accuracy != null && accuracy <= 250 && location.timestamp > previous) {
           const updated = await command('point', latest.control_version, {
             session_id: owned, seq: latest.last_seq + 1, latitude: location.coords.latitude,
             longitude: location.coords.longitude, accuracy_m: Math.max(1, accuracy),

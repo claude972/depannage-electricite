@@ -2557,6 +2557,11 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
                 : m,
             ),
           });
+        } else if (body.action === "rename") {
+          ctx.when(setData)({
+            ...data,
+            organizations: data.organizations.map((o) => (o.id === body.organization_id ? { ...o, name: body.name } : o)),
+          });
         } else if (body.action === "transfer_ownership") {
           ctx.when(setData)({
             ...data,

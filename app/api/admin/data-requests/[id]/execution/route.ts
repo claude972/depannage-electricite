@@ -36,7 +36,14 @@ export async function GET(request: Request, ctx: Context) {
     const execution = (await readExecutions(admin, [row.ticket_id]).catch(() => { throw unavailable(); })).get(row.id) ?? null;
     // The plan (what blocks, what is kept) is only prepared for an administrator on an approved request.
     const plan = !execution && isAdmin && row.state === "approved" ? await erasurePlan(admin, row.account_id, user.id).catch(() => { throw unavailable(); }) : null;
-    return Response.json({ request_state: row.state, execution, can_execute: Boolean(plan?.eligible), administrator: isAdmin, plan, confirmation_word: CONFIRMATION_WORD }, { headers: privateHeaders });
+    // Irreversible action: the administrator must see whose account it is before confirming.
+    let account: { id: string; full_name: string; created_at: string } | null = null;
+    if (plan) {
+      const holder = await admin.from("profiles").select("id,full_name,created_at").eq("id", row.account_id).maybeSingle();
+      if (holder.error || !holder.data) throw unavailable();
+      account = holder.data;
+    }
+    return Response.json({ request_state: row.state, account, execution, can_execute: Boolean(plan?.eligible), administrator: isAdmin, plan, confirmation_word: CONFIRMATION_WORD }, { headers: privateHeaders });
   } catch (error) { return failed(error); }
 }
 export async function POST(request: Request, ctx: Context) {

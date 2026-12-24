@@ -59,7 +59,12 @@ export function PlatformMfaPanel({ userId, onVerified }: { userId: string; onVer
     setSelected(available[0]?.id ?? "");
   }, "Impossible de consulter vos moyens de vérification. Réessayez.");
 
-  const enroll = () => run(async (auth) => {
+  const enroll = () => run(async (auth, user) => {
+    // An abandoned setup leaves an unverified factor whose name blocks every later attempt.
+    for (const factor of (user.factors ?? []).filter((item) => item.factor_type === "totp" && item.status === "unverified")) {
+      const { error } = await auth.mfa.unenroll({ factorId: factor.id });
+      if (error) throw new Error("Configuration précédente non retirée.");
+    }
     const { data, error } = await auth.mfa.enroll({ factorType: "totp", issuer: "DomDépannage" });
     if (error || !data?.id || !data.totp.qr_code.startsWith("data:image/svg+xml;") || !data.totp.secret)
       throw new Error("Inscription TOTP indisponible.");

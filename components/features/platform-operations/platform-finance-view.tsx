@@ -219,6 +219,22 @@ function Overview({ ctx }: { ctx: Ctx }) {
 }
 const DISPUTE_LABEL: Record<Dispute["status"], string> = { open: "ouverts", under_review: "en examen", resolved: "résolus", closed: "clos" };
 
+/** Settled payments offered next to the identifier field: nobody has to know a payment id by heart. */
+function PaymentPicker({ ctx, value, disabled, onPick }: { ctx: Ctx; value: string; disabled?: boolean; onPick: (id: string) => void }) {
+  const demo = { entries: (ctx.demo?.ledger ?? []).filter((e) => e.entry_kind === "payment_settled"), page: demoPage(0) };
+  const list = useLoad(() => (ctx.demo ? Promise.resolve(demo) : ctx.client.load.ledger({ entry_kind: "payment_settled", cursor: null, limit: 100 })), [ctx.demo]);
+  const entries = list.data?.entries ?? [];
+  const current = value.trim().toLowerCase();
+  return (
+    <Field label="Choisir un paiement réglé" hint={list.error && !list.data ? "Liste indisponible : saisissez l’identifiant." : list.data && !entries.length ? "Aucun règlement au registre. Lancez un rapprochement si un paiement manque." : list.data?.page.has_more ? "Les 100 plus récents. Pour un autre, saisissez l’identifiant." : undefined}>
+      <select value={entries.some((e) => e.payment_id === current) ? current : ""} disabled={disabled || !entries.length} onChange={(e) => e.target.value && onPick(e.target.value)} data-payment-picker="">
+        <option value="">{list.loading && !list.data ? "Lecture des paiements…" : "Sélectionner…"}</option>
+        {entries.map((e) => <option key={e.id} value={e.payment_id}>{`${dateTime(e.created_at)} · ${money(e.amount_cents, e.currency)} · ${shortId(e.payment_id)}`}</option>)}
+      </select>
+    </Field>
+  );
+}
+
 // ---- Ledger ------------------------------------------------------------------------------
 function Ledger({ ctx }: { ctx: Ctx }) {
   const [kind, setKind] = useState("");
@@ -228,7 +244,7 @@ function Ledger({ ctx }: { ctx: Ctx }) {
       {list.loading && !list.data ? <Loading /> : list.error && !list.data ? <ErrorBox message={list.error} onRetry={list.reload} /> : !list.data?.entries.length ? <EmptyState title="Aucune écriture">Le rapprochement inscrit les paiements confirmés ; les commissions prélevées et remboursements n’apparaissent qu’après confirmation du fournisseur.</EmptyState> : (
         <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.srOnly}>Écritures du ledger</caption>
           <thead><tr><th>Date</th><th>Nature</th><th>Paiement</th><th className={styles.num}>Montant</th><th>Base</th></tr></thead>
-          <tbody>{list.data.entries.map((e) => <tr key={e.id}><td>{dateTime(e.created_at)}</td><td>{KIND_LABEL[e.entry_kind]}</td><td className={styles.mono}>{shortId(e.payment_id)}</td><td className={styles.num}>{e.direction === "debit" ? "−" : "+"}{money(e.amount_cents, e.currency)}</td><td className={styles.details}><LedgerBasis basis={e.basis} /></td></tr>)}</tbody></table></div>
+          <tbody>{list.data.entries.map((e) => <tr key={e.id}><td>{dateTime(e.created_at)}</td><td>{KIND_LABEL[e.entry_kind]}</td><td className={styles.mono}><span title={e.payment_id}>{shortId(e.payment_id)}</span></td><td className={styles.num}>{e.direction === "debit" ? "−" : "+"}{money(e.amount_cents, e.currency)}</td><td className={styles.details}><LedgerBasis basis={e.basis} /></td></tr>)}</tbody></table></div>
       )}
       {list.data && list.pager(list.data.page)}
     </Panel>
@@ -340,6 +356,7 @@ function IssueForm({ ctx, onIssued }: { ctx: Ctx; onIssued: () => void }) {
     <Panel title="Émettre une facture" intro="Vérifiez d’abord les conditions ; rien n’est substitué aux données manquantes.">
       <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); check(); }}>
         <Field label="Base"><select value={basis} disabled={ctx.busy} onChange={(e) => onInput({ basis: e.target.value as typeof basis })}><option value="service">Prestation (émetteur : artisan)</option><option value="platform_commission">Commission (émetteur : plateforme)</option></select></Field>
+        <PaymentPicker ctx={ctx} value={paymentId} disabled={ctx.busy} onPick={(id) => onInput({ paymentId: id })} />
         <Field label="Identifiant du paiement" error={error}><input value={paymentId} disabled={ctx.busy} onChange={(e) => onInput({ paymentId: e.target.value })} autoComplete="off" aria-invalid={Boolean(error)} /></Field>
         <div className={`${styles.actions} ${styles.full}`}><button type="submit" className={styles.button} disabled={ctx.busy}>{model.pending ? "Vérification…" : "Vérifier les conditions"}</button></div>
       </form>
@@ -461,6 +478,7 @@ function RefundForm({ ctx, onCreated }: { ctx: Ctx; onCreated: () => void }) {
   return (
     <Panel title="Nouvelle demande" intro="Créer une demande n’exécute aucun remboursement.">
       <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); const next: Record<string, string> = {}; if (!UUID_RE.test(paymentId.trim())) next.payment = "Identifiant de paiement invalide."; const cents = validateAmountCents(amount, 10000000); if ("error" in cents) next.amount = cents.error; const r = validateText(reason, 10, 2000, "Motif"); if (r) next.reason = r; setErrors(next); if (Object.keys(next).length || "error" in cents) return; void ctx.act(() => ctx.client.command.requestRefund({ request_id: requestId, payment_id: paymentId.trim().toLowerCase(), amount_cents: cents.cents, reason: reason.trim() }), "Demande enregistrée (statut : demandée).", () => { ctx.setRefundDraft({ paymentId, amount: "", reason: "", requestId: newRequestId() }); onCreated(); }); }}>
+        <PaymentPicker ctx={ctx} value={paymentId} onPick={(id) => patch({ paymentId: id })} />
         <Field label="Identifiant du paiement" error={errors.payment}><input value={paymentId} onChange={(e) => patch({ paymentId: e.target.value })} autoComplete="off" /></Field>
         <Field label="Montant (€)" error={errors.amount}><input value={amount} onChange={(e) => patch({ amount: e.target.value })} inputMode="decimal" /></Field>
         <Field label="Motif" error={errors.reason} full><textarea value={reason} onChange={(e) => patch({ reason: e.target.value })} maxLength={2000} /></Field>
@@ -507,6 +525,7 @@ function DisputeForm({ ctx, onCreated }: { ctx: Ctx; onCreated: () => void }) {
   return (
     <Panel title="Ouvrir un litige">
       <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); const next: Record<string, string> = {}; if (!UUID_RE.test(paymentId.trim())) next.payment = "Identifiant de paiement invalide."; const s = validateText(subject, 4, 160, "Objet"); if (s) next.subject = s; const d = validateText(description, 10, 4000, "Description"); if (d) next.description = d; setErrors(next); if (Object.keys(next).length) return; void ctx.act(() => ctx.client.command.openDispute({ request_id: requestId, payment_id: paymentId.trim().toLowerCase(), origin, subject: subject.trim(), description: description.trim() }), "Litige ouvert.", () => { setSubject(""); setDescription(""); setRequestId(newRequestId()); onCreated(); }); }}>
+        <PaymentPicker ctx={ctx} value={paymentId} onPick={setPaymentId} />
         <Field label="Identifiant du paiement" error={errors.payment}><input value={paymentId} onChange={(e) => setPaymentId(e.target.value)} autoComplete="off" /></Field>
         <Field label="Origine"><select value={origin} onChange={(e) => setOrigin(e.target.value as typeof origin)}><option value="client">Client</option><option value="artisan">Artisan</option><option value="platform">Plateforme</option></select></Field>
         <Field label="Objet" error={errors.subject} full><input value={subject} onChange={(e) => setSubject(e.target.value)} maxLength={160} /></Field>

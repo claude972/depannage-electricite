@@ -1,6 +1,7 @@
+import { refusedApplications } from "@/lib/features/credential-reviews/refused-applications";
 import { createHash } from "node:crypto";
 import { z } from "zod";
-import { authenticatedClient, apiError, ApiError, dbError } from "@/lib/supabase/server";
+import { adminClient, authenticatedClient, apiError, ApiError, dbError } from "@/lib/supabase/server";
 import { uuid } from "@/lib/supabase/validation";
 
 export const dynamic = "force-dynamic";
@@ -76,7 +77,8 @@ async function enrichArtisans(db: Database, items: { id: unknown; [key: string]:
   dbError(result.error);
   if (count(result.count) !== (result.data ?? []).length) throw new ApiError(503, "Les dossiers artisans n’ont pas tous été renvoyés. Réessayez.");
   const dossiers = new Map((result.data ?? []).map(row => [row.user_id, row]));
-  return items.map(row => ({ ...row, company_name: dossiers.get(row.id)?.company_name ?? null, application_status: dossiers.get(row.id)?.application_status ?? null }));
+  const refused = await refusedApplications(adminClient, (result.data ?? []).filter(row => row.application_status === "changes_requested").map(row => String(row.user_id)));
+  return items.map(row => ({ ...row, company_name: dossiers.get(row.id)?.company_name ?? null, application_status: dossiers.get(row.id)?.application_status ?? null, ...(refused.has(String(row.id)) ? { refused: true } : {}) }));
 }
 export async function GET(request: Request) {
   try {

@@ -8,7 +8,8 @@ import { withApp, skip } from "./real-app-harness";
 test("source : plus d’entrée « Territoire couvert » à définir ; l’éditeur de zone reste monté", () => {
   const src = readFileSync("components/role/admin-space.tsx", "utf8");
   assert.doesNotMatch(src, /"Territoire couvert"/);
-  assert.match(src, /term="Taux de commission" value=\{`\$\{PLATFORM_COMMISSION_PERCENT\} %/, "validated commission shown read-only (owner decision of 2026-11-21)");
+  assert.match(src, /term="Taux de commission" value=\{demo \? .+ : <CommissionRate \/>\}/, "live: the versioned Finance setting, never a figure written in the page");
+  assert.match(src, /config\.commission\.setting_bps/);
   assert.match(src, /term="TVA par défaut" value="À définir par l’exploitant"/);
   assert.match(src, /<CoverageEditor key=/);
 });

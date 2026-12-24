@@ -11,6 +11,7 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("revoke_invitation"), organization_id: uuid, invitation_id: uuid }).strict(),
   z.object({ action: z.literal("change_member_role"), organization_id: uuid, user_id: uuid, role: z.enum(["manager", "viewer"]) }).strict(),
   z.object({ action: z.literal("remove_member"), organization_id: uuid, user_id: uuid }).strict(),
+  z.object({ action: z.literal("rename"), organization_id: uuid, name: z.string().trim().min(1).max(160) }).strict(),
   z.object({ action: z.literal("transfer_ownership"), organization_id: uuid, user_id: uuid }).strict(),
 ]);
 export async function GET(request: Request) {
@@ -44,7 +45,9 @@ export async function POST(request: Request) {
         ? await db.rpc("change_organization_member_role", { ...common, p_user_id: data.user_id, p_role: data.role })
         : data.action === "remove_member"
           ? await db.rpc("remove_organization_member", { ...common, p_user_id: data.user_id })
-          : await db.rpc("transfer_organization_ownership", { ...common, p_user_id: data.user_id });
+          : data.action === "rename"
+            ? await db.rpc("rename_organization", { ...common, p_name: data.name })
+            : await db.rpc("transfer_organization_ownership", { ...common, p_user_id: data.user_id });
     dbError(result.error);
     return Response.json({ ok: true }, { headers: privateHeaders });
   } catch (error) { return apiError(error); }

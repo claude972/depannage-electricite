@@ -1,0 +1,17 @@
+# Copie locale complète pour les essais : mêmes briques que le serveur, en https sur ce Mac.
+# Le site tourne hors de Docker (local/site.sh). Rien n'est joignable depuis le réseau.
+services:
+  porte:
+    ports: !override
+      - "127.0.0.1:8443:8443"
+      - "127.0.0.1:8444:8444"
+    volumes: !override
+      - ./local/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../supabase/templates:/srv/gabarits:ro
+      - autorite:/data
+    extra_hosts: ["host.docker.internal:host-gateway"]
+  site: { profiles: [serveur] }
+  courriels:
+    ports: ["127.0.0.1:8025:8025"]
+volumes:
+  autorite:

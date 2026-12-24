@@ -1732,7 +1732,7 @@ function NextAction({ session, intervention: i, ops, pending }: { session: Sessi
   if (s === "assigned")
     body = <p>Prochaine étape : établir le devis ci-dessous et l’envoyer au client.</p>;
   else if (s === "quoted")
-    body = <p>Devis envoyé. L’intervention démarre après acceptation du devis par le client.</p>;
+    body = <p>Devis envoyé. L’intervention démarre après acceptation du devis par le client. Si le devis est refusé, ou n’est pas approuvé par l’organisation du client, une notification vous prévient et vous pouvez en envoyer un nouveau.</p>;
   else if (s === "accepted")
     body = (
       <>
@@ -3315,9 +3315,9 @@ function ApplicationForm({
       aria-describedby="application-status"
     >
       <div className={styles.appStatus} id="application-status">
-        <Tag tone={meta.tone}>{meta.label}</Tag>
+        <Tag tone={refused ? "red" : meta.tone}>{refused ? "Refusée" : meta.label}</Tag>
         <p>
-          {meta.text}
+          {refused ? "Votre candidature a été refusée par l’opérateur. Le motif figure ci-dessous ; elle ne peut être soumise à nouveau que si l’opérateur la rouvre." : meta.text}
           {profile?.submitted_at && status !== "draft" ? ` Soumise le ${dateTime(profile.submitted_at)}.` : ""}
         </p>
       </div>

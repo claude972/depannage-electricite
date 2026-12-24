@@ -13,12 +13,12 @@ const input=z.discriminatedUnion('action',[
 ]);
 const pmSchema=z.object({id:methodId,object:z.literal('payment_method'),type:z.literal('card'),customer:customerId.nullable(),livemode:z.boolean(),card:z.object({brand:z.string().min(1).max(80),last4:z.string().regex(/^\d{4}$/),exp_month:z.number().int().min(1).max(12),exp_year:z.number().int().min(2000).max(9999)})});
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'};
-class Failure extends Error {status:number;constructor(status:number){super('Saved payment methods unavailable');this.status=status}}
+class Failure extends Error {status:number;unconfigured:boolean;constructor(status:number,unconfigured=false){super('Saved payment methods unavailable');this.status=status;this.unconfigured=unconfigured}}
 function fail(status:number):never{throw new Failure(status)}
 async function rpc(db:Db,name:string,args?:Record<string,unknown>){const r=await db.rpc(name,args);if(r.error){const code=r.error.code;fail(code==='42501'?403:code==='P0001'||code==='23505'?409:['22023','23514','22P02','23502'].includes(code??'')?422:503)}return r.data}
 function parse<T>(schema:z.ZodType<T>,value:unknown):T{const r=schema.safeParse(value);if(!r.success)fail(503);return r.data}
 function configuration(env:Record<string,string|undefined>){
- const key=env.STRIPE_SECRET_KEY??'';if(!/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/.test(key))fail(503);
+ const key=env.STRIPE_SECRET_KEY??'';if(!key)throw new Failure(503,true);if(!/^(sk|rk)_(test|live)_[A-Za-z0-9]+$/.test(key))fail(503);
  const live=/^(sk|rk)_live_/.test(key);if(live&&env.STRIPE_LIVE_PAYMENTS_ENABLED!=='true')fail(503);
  let u:URL;try{u=new URL(env.NEXT_PUBLIC_APP_URL??'')}catch{fail(503)}
  if(u.username||u.password||u.hash||u.search||u.pathname!=='/'||!(u.protocol==='https:'||(u.protocol==='http:'&&['localhost','127.0.0.1'].includes(u.hostname))))fail(503);
@@ -46,7 +46,7 @@ export function createSavedMethodHandlers(deps:Dependencies){
   if(r.command.user_id!==actor||r.command.live!==live||r.command.command_id!==body.command_id||r.command.action!==body.action||r.command.method_id!==(body.action==='remove'?body.method_id:null)||r.customer.user_id!==actor||r.customer.live!==live||r.command.return_origin!==(body.action==='setup'?origin:null)||r.command.consent!==(body.action==='setup'?true:null))fail(503);return r;
  }
  async function proof(admin:Db,actor:string,live:boolean,c:Command,b:Binding,kind:string,session:string|null=null){await rpc(admin,'record_saved_method_proof',{p_actor:actor,p_live:live,p_command:c.command_id,p_customer:b.customer_id,p_kind:kind,p_session:session})}
- function error(e:unknown){const raw=e as {status?:number};const status=e instanceof Failure?e.status:[401,403].includes(raw?.status??0)?raw.status!:e instanceof SyntaxError?422:503;const messages:Record<number,string>={401:'Connectez-vous à votre compte personnel.',403:'Cette action est réservée au titulaire du compte client confirmé.',409:'Cette opération doit être vérifiée. Relisez vos moyens enregistrés avant de continuer.',422:'Vérifiez les informations de la demande.',503:'Les moyens de paiement sont indisponibles. Réessayez avec la même demande.'};return Response.json({error:messages[status]},{status,headers})}
+ function error(e:unknown){const raw=e as {status?:number};const status=e instanceof Failure?e.status:[401,403].includes(raw?.status??0)?raw.status!:e instanceof SyntaxError?422:503;const messages:Record<number,string>={401:'Connectez-vous à votre compte personnel.',403:'Cette action est réservée au titulaire du compte client confirmé.',409:'Cette opération doit être vérifiée. Relisez vos moyens enregistrés avant de continuer.',422:'Vérifiez les informations de la demande.',503:'Les moyens de paiement sont indisponibles. Réessayez avec la même demande.'};return Response.json({error:messages[status],...(e instanceof Failure&&e.unconfigured?{configured:false}:{})},{status,headers})}
  return {
   GET:async(request:Request)=>{try{
    const a=await session(),cfg=configuration(deps.env()),admin=deps.admin();

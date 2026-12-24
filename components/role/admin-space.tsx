@@ -199,8 +199,9 @@ const todayIso = () => {
   return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
 };
 
-function applicationTag(status: ArtisanApplicationStatus | null | undefined) {
+function applicationTag(status: ArtisanApplicationStatus | null | undefined, refused = false) {
   if (!status) return <Tag tone="neutral">Aucun dossier</Tag>;
+  if (refused && status === "changes_requested") return <Tag tone="red">Refusé</Tag>;
   const a = APPLICATION[status];
   return <Tag tone={a.tone}>{a.label}</Tag>;
 }
@@ -1025,7 +1026,7 @@ export function AdminSpace({ session }: { session: Session }) {
         <IndicativePricesAdmin key={`prices|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} demo={demo} context={session.mutationContext} />
         <Panel title="Paramètres de la plateforme" intro="Lecture seule ici : la commission et l’émetteur des factures se règlent dans Finance (paramètres versionnés).">
           <dl className={styles.definitions} style={{ padding: "12px 0 0" }}>
-            <FragmentPair term="Taux de commission" value={`${PLATFORM_COMMISSION_PERCENT} % (décision du propriétaire du 21 novembre 2026)`} />
+            <FragmentPair term="Taux de commission" value={demo ? `${PLATFORM_COMMISSION_PERCENT} %` : <CommissionRate />} />
             <FragmentPair term="Majoration d’urgence" value={`+${URGENCY_SURCHARGE_PERCENT} %`} />
             <FragmentPair term="TVA par défaut" value="À définir par l’exploitant" />
           </dl>
@@ -1423,7 +1424,7 @@ function ArtisanDossierPanel({
   onDossierRead: (state: { id: string; available: boolean }) => void;
   session: Session;
   userId: string;
-  summary: Pick<ArtisanRow, "company_name" | "application_status">;
+  summary: Pick<ArtisanRow, "company_name" | "application_status" | "refused">;
 }) {
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -1473,7 +1474,7 @@ function ArtisanDossierPanel({
           <dt>Société</dt>
           <dd>{summary.company_name || "Non renseignée"}</dd>
           <dt>État du dossier</dt>
-          <dd>{applicationTag(summary.application_status)}</dd>
+          <dd>{applicationTag(summary.application_status, summary.refused)}</dd>
         </dl>
         <Empty icon="document" title={session.mode === "demo" ? "Dossier non présenté en démonstration" : "Dossier non constitué"}>
           {session.mode === "demo" ? "Les informations et justificatifs de cet artisan ne sont pas fournis dans cette démonstration. Son approbation reste indisponible depuis cette fiche." : "L’artisan n’a pas encore enregistré son dossier (société, SIRET, adresse, zone, compétences). Rien n’est à examiner pour l’instant."}
@@ -1514,7 +1515,7 @@ function ArtisanDossierPanel({
           <dt>Disponibilité</dt>
           <dd>{profile.available ? <Tag tone="green">Disponible</Tag> : <Tag tone="neutral">Indisponible</Tag>}</dd>
           <dt>État du dossier</dt>
-          <dd>{applicationTag(profile.application_status)}</dd>
+          <dd>{applicationTag(profile.application_status, summary.refused)}</dd>
           <dt>Soumis le</dt>
           <dd>{profile.submitted_at ? dateTime(profile.submitted_at) : "Pas encore soumis"}</dd>
         </dl>
@@ -1562,7 +1563,20 @@ function ArtisanDossierPanel({
   }
   return <Panel title="Entreprise et dossier">{body}</Panel>;
 }
-function FragmentPair({ term, value }: { term: string; value: string }) {
+/** The rate in force is the versioned Finance setting, never a figure written in the page. */
+function CommissionRate() {
+  const [text, setText] = useState("Lecture du taux…");
+  useEffect(() => {
+    let active = true;
+    api<{ config: { commission: { setting_bps: number | null } } }>("/api/platform-operations/finance", undefined, "GET").then(
+      ({ config }) => active && setText(config.commission.setting_bps === null ? "Non configuré" : `${(config.commission.setting_bps / 100).toLocaleString("fr-FR")} %`),
+      () => active && setText("Consultable dans Finance, selon vos habilitations"),
+    );
+    return () => { active = false; };
+  }, []);
+  return <>{text}</>;
+}
+function FragmentPair({ term, value }: { term: string; value: ReactNode }) {
   return (
     <>
       <dt>{term}</dt>
@@ -1581,6 +1595,8 @@ type ArtisanRow = {
   created_at?: string | null;
   company_name?: string | null;
   application_status?: ArtisanApplicationStatus | null;
+  /** The latest recorded decision is a refusal (the dossier itself has no refused status). */
+  refused?: boolean;
 };
 type ApprovedFilter = "" | "true" | "false";
 
@@ -1593,7 +1609,7 @@ function ArtisanTable<T extends ArtisanRow>({ rows, caption, onOpen }: { rows: T
       columns={[
         { key: "name", label: "Artisan", wide: true, render: (a) => <Person name={a.full_name} sub={a.created_at ? `Inscrit le ${date(a.created_at)}` : undefined} /> },
         { key: "company", label: "Société", render: (a) => a.company_name || "—" },
-        { key: "status", label: "Dossier", render: (a) => applicationTag(a.application_status) },
+        { key: "status", label: "Dossier", render: (a) => applicationTag(a.application_status, a.refused) },
         {
           key: "approved",
           label: "Approuvé",
@@ -2001,7 +2017,7 @@ function ArtisanDetailView({
               <dt>Société</dt>
               <dd>{artisan.company_name || "Non renseignée"}</dd>
               <dt>État du dossier</dt>
-              <dd>{applicationTag(artisan.application_status)}</dd>
+              <dd>{applicationTag(artisan.application_status, artisan.refused)}</dd>
               <dt>Inscription</dt>
               <dd>{artisan.created_at ? date(artisan.created_at) : "Date non transmise"}</dd>
               <dt>Identifiant</dt>

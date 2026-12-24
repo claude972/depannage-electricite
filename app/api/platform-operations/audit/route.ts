@@ -28,6 +28,30 @@ export async function GET(request: Request) {
 const journalKind = z.enum(["all", "sensitive", "platform", "dossiers"]);
 const journalCursor = /^(\d{1,15})-(\d{1,15})$/;
 type UnifiedEntry = AuditEntry & { source: "platform" | "dossier"; intervention_id: string | null; actor_name: string | null; actor_role: string | null };
+const APPLICATION_ACTION = /^artisan_approval:([0-9a-f-]{36}):(?:true|false)$/i;
+/** The dossier journal stores only « approved or not » and the artisan's id. The artisan's name and the
+ *  exact decision (recorded in the same transaction) are added for the reader; unreadable, the entry
+ *  keeps its generic label. */
+async function nameApplicationDecisions(admin: ReturnType<typeof adminClient>, entries: UnifiedEntry[]) {
+  const rows = entries.flatMap(entry => { const id = entry.source === "dossier" ? APPLICATION_ACTION.exec(entry.action)?.[1] : undefined; return id ? [{ entry, id: id.toLowerCase() }] : []; });
+  if (!rows.length) return;
+  for (const { entry, id } of rows) { entry.target_kind = "artisan"; entry.target_id = id; }
+  const ids = [...new Set(rows.map(row => row.id))];
+  const [people, decisions] = await Promise.all([
+    admin.from("profiles").select("id,full_name").in("id", ids).limit(ids.length),
+    admin.from("notifications").select("recipient_id,payload,created_at").in("recipient_id", ids).in("kind", ["account_approved", "account_suspended"])
+      .not("payload->>application_decision", "is", null).order("created_at", { ascending: false }).limit(1000),
+  ]);
+  const names = new Map(((people.error ? [] : people.data) ?? []).map(person => [person.id as string, person.full_name as string | null]));
+  for (const { entry, id } of rows) {
+    entry.target_name = names.get(id) ?? null;
+    const at = Date.parse(entry.created_at);
+    const match = ((decisions.error ? [] : decisions.data) ?? []).filter(row => row.recipient_id === id)
+      .map(row => ({ payload: row.payload as { application_decision?: AuditEntry["decision"]; definitive?: boolean; reopened?: boolean }, gap: Math.abs(Date.parse(row.created_at as string) - at) }))
+      .sort((a, b) => a.gap - b.gap)[0];
+    if (match && match.gap < 3000) entry.decision = match.payload.reopened ? "reopen" : match.payload.definitive ? "reject" : match.payload.application_decision ?? null;
+  }
+}
 async function unifiedJournal(request: Request) {
   const params = new URL(request.url).searchParams;
   for (const key of params.keys()) if (!["journal", "limit", "cursor", "actor_id"].includes(key) || params.getAll(key).length !== 1) throw new ApiError(422, "Vérifiez les filtres ou rechargez la liste sans son ancien curseur.");
@@ -82,6 +106,7 @@ async function unifiedJournal(request: Request) {
     const operators = new Set(((grants.error ? [] : grants.data) ?? []).map(grant => grant.user_id as string));
     for (const e of entries) { const person = e.actor_id ? byId.get(e.actor_id) : undefined; if (person) { e.actor_name = typeof person.full_name === "string" ? person.full_name : null; e.actor_role = person.role !== "admin" && operators.has(e.actor_id!) ? "operator" : typeof person.role === "string" ? person.role : null; } }
   }
+  await nameApplicationDecisions(admin, entries);
   return {
     entries,
     journal: kind.data,

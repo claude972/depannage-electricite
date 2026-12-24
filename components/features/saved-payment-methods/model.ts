@@ -121,6 +121,7 @@ export const COPY = {
   loading: "Lecture de vos moyens de paiement…",
   loadFailed: "Vos moyens de paiement n’ont pas pu être lus. Réessayez.",
   unavailable: "Le service est momentanément indisponible. Réessayez dans un instant.",
+  notConfigured: "Le paiement par carte n’est pas encore ouvert sur ce service : aucune carte ne peut être enregistrée.",
   forbidden: "Votre compte, vérifié par le serveur, ne permet pas de gérer des moyens de paiement enregistrés.",
   demo: "En démonstration, aucun moyen de paiement n’est lu, ajouté ni supprimé, et aucune banque n’est contactée.",
   empty: "Aucun moyen de paiement enregistré.",
@@ -187,7 +188,7 @@ export function createPmController({ api, store, newId, context, get, set }: { a
     const r = await api().list(null);
     if (my !== seq || !same(who)) return;
     if (r.status === 401 || r.status === 403) return forbid();
-    if (r.status === 503 || r.status === PM_TIMEOUT || r.status === 0) return set({ ...get(), phase: "unavailable", error: COPY.unavailable });
+    if (r.status === 503 || r.status === PM_TIMEOUT || r.status === 0) return set({ ...get(), phase: "unavailable", error: (r.body as { configured?: unknown } | null)?.configured === false ? COPY.notConfigured : COPY.unavailable });
     const p = r.status === 200 ? parseMethods(r.body, null) : null;
     if (!p) return set({ ...get(), phase: "error", error: COPY.loadFailed });
     set({ ...get(), phase: "ready", methods: p.methods, hasMore: p.has_more, error: get().phase === "ready" ? get().error : "", notice: notice ?? get().notice });

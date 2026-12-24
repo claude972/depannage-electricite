@@ -5,6 +5,9 @@ import { martiniqueDate } from "./fact-dates";
 
 export const uuid = z.string().uuid();
 export const isoDate = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Date attendue au format AAAA-MM-JJ.");
+const observedDate = isoDate.refine(
+  value => value <= martiniqueDate(), "La date d’un fait constaté ne peut pas être dans le futur.",
+);
 export const isoInstant = z
   .string()
   .regex(/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})$/, "Horodatage ISO attendu.")
@@ -43,7 +46,7 @@ export const maintenancePlanPayload = z
     frequency_kind: z.enum(["none", "days", "weeks", "months"]),
     frequency_value: z.number().int().min(1).max(3650).nullable(),
     next_due_on: isoDate.nullable(),
-    last_done_on: isoDate.nullable(),
+    last_done_on: observedDate.nullable(),
     status: z.enum(["active", "paused", "archived"]),
     notes: text(4000),
   })
@@ -92,9 +95,6 @@ export const slaPolicyPayload = z
   .strict();
 const observedInstant = isoInstant.refine(
   value => Date.parse(value) <= Date.now(), "La date d’un fait constaté ne peut pas être dans le futur.",
-);
-const observedDate = isoDate.refine(
-  value => value <= martiniqueDate(), "La date d’un fait constaté ne peut pas être dans le futur.",
 );
 export const slaCasePayload = z
   .object({
@@ -162,7 +162,7 @@ export const commandSchema = z.discriminatedUnion("action", [
   withVersionRule(z.object({ action: z.literal("save_equipment"), site_id: uuid, payload: equipmentPayload, ...versioned }).strict()),
   withVersionRule(z.object({ action: z.literal("save_maintenance_plan"), site_id: uuid, payload: maintenancePlanPayload, ...versioned }).strict()),
   z
-    .object({ action: z.literal("record_maintenance_visit"), plan_id: uuid, done_on: isoDate, summary: text(4000), intervention_id: uuid.nullable() })
+    .object({ action: z.literal("record_maintenance_visit"), plan_id: uuid, done_on: observedDate, summary: text(4000), intervention_id: uuid.nullable() })
     .strict(),
   withVersionRule(z.object({ action: z.literal("save_fiscal_year"), organization_id: uuid, payload: fiscalYearPayload, ...versioned }).strict()),
   z

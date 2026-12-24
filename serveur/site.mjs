@@ -12,5 +12,5 @@ const server = createServer((request, response) => {
   request.headers["x-forwarded-proto"] = "https";
   void handle(request, response);
 });
-server.listen(3000, "0.0.0.0", () => console.log(`Site prêt : ${site.origin}`));
+server.listen(Number(process.env.PORT_ECOUTE) || 3000, process.env.ADRESSE_ECOUTE || "0.0.0.0", () => console.log(`Site prêt : ${site.origin}`));
 for (const signal of ["SIGTERM", "SIGINT"]) process.once(signal, () => server.close(() => process.exit(0)));

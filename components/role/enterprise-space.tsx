@@ -1216,7 +1216,7 @@ function InterventionsTable({
                       {i.urgency === "urgent" ? <Tag tone="amber">Urgent</Tag> : <Tag>Planifiée</Tag>}
                     </td>
                     <td className={styles.cellArtisan}>
-                      {i.assigned ? "Artisan attribué" : <span className={styles.muted}>Recherche en cours</span>}
+                      {i.assigned ? "Artisan attribué" : <span className={styles.muted}>{i.status === "cancelled" ? "Aucun artisan" : "Recherche en cours"}</span>}
                     </td>
                     <td className={styles.cellStatus}>
                       <Badge status={i.status} />
@@ -1354,6 +1354,19 @@ export function OverviewView({ c }: { c: Ctx }) {
     .filter((r) => r.status !== "completed")
     .sort((a, b) => a.due_on.localeCompare(b.due_on))
     .slice(0, 6);
+  // A new professional account has no organisation yet: nothing to count, one thing to do.
+  if (!c.demo && !c.organization)
+    return (
+      <>
+        <PageTitle title="Tableau de bord" subtitle="Votre espace professionnel est prêt" />
+        <Empty icon="building" title="Ajoutez votre premier site">
+          Il crée votre organisation et vous en fait le propriétaire. Vos demandes, budgets et échéances apparaîtront ensuite ici.
+        </Empty>
+        <button type="button" className="button primary" onClick={() => c.go("sites")} data-first-site="">
+          Ajouter un premier site
+        </button>
+      </>
+    );
   return (
     <>
       <PageTitle
@@ -1408,7 +1421,7 @@ export function OverviewView({ c }: { c: Ctx }) {
                   : `Aucun budget de référence · ${BASIS}`
           }
         />
-        <Stat icon="building" tone="green" label="Sites suivis" value={scope.sites.length} note={c.activeSite ? "Site filtré" : "Organisation active"} />
+        <Stat icon="building" tone="green" label="Sites suivis" value={c.activeSite ? 1 : scope.sites.filter((s) => !s.archived_at).length} note={c.activeSite ? "Site filtré" : "Organisation active"} />
       </div>
       {!c.demo && (pro.state.phase === "error" || pro.state.phase === "forbidden") && (
         <div role="alert" className={styles.muted} data-professional-overview-error="">
@@ -1884,6 +1897,7 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
     ruleApplies: c.scope.rules.some((r) => r.site_id === intervention.site_id && r.enabled) || Boolean(advanced?.required),
     appointment: opsLoading || !ops ? undefined : ops.appointment,
     report: opsLoading || !ops ? undefined : ops.report,
+    receipt: opsLoading || !ops ? undefined : ops.report_receipt ?? null,
     payment: payment ?? null,
   });
   const isPayer = Boolean(intervention.client_id) && session.profileId === intervention.client_id;
@@ -2145,7 +2159,9 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
                         ? "Le circuit d’approbation interne de ce devis n’est pas terminé (voir « Approbation interne du devis » ci-dessus)."
                         : acceptance.reason === "unknown"
                           ? "L’état de l’approbation interne de ce devis n’a pas encore pu être lu : l’acceptation reste suspendue tant qu’il n’est pas connu."
-                          : "Le devis affiché doit être approuvé dans « Devis & approbations » avant de pouvoir être accepté."
+                          : approval?.status === "rejected"
+                            ? "Ce devis a été refusé par l’approbateur de votre organisation : il ne peut pas être accepté. L’artisan peut envoyer un nouveau devis, ou vous pouvez refuser celui-ci."
+                            : "Le devis affiché doit être approuvé dans « Devis & approbations » avant de pouvoir être accepté."
                     }
                   />
                 )}
@@ -4880,6 +4896,7 @@ const MEMBERSHIP_EVENT: Record<string, string> = {
   // Event names written by the server journal (the keys above are the command names, kept for demo data).
   invitation_created: "Invitation créée",
   invitation_revoked: "Invitation révoquée",
+  organization_renamed: "Organisation renommée",
   invitation_accepted: "Invitation acceptée",
   member_joined: "Membre ajouté",
   member_role_changed: "Rôle modifié",
@@ -5175,6 +5192,24 @@ function MemberItem({
   );
 }
 
+/** The organisation is created with a generic name; its owner gives it the real one here. */
+function OrganizationNameForm({ name, busy, onSave }: { name: string; busy: boolean; onSave: (name: string) => Promise<unknown> }) {
+  const [value, setValue] = useState(name);
+  const next = value.trim();
+  return (
+    <section className="panel" aria-labelledby="organization-name-title">
+      <h2 id="organization-name-title">Nom de l’organisation</h2>
+      <form className={styles.rejectForm} onSubmit={(e) => { e.preventDefault(); if (next && next !== name) void onSave(next); }}>
+        <Field label="Nom affiché aux membres et dans vos rapports">
+          <input value={value} onChange={(e) => setValue(e.target.value)} required maxLength={160} autoComplete="organization" disabled={busy} data-organization-name="" />
+        </Field>
+        <div className={styles.actions}>
+          <button type="submit" className="button outline" disabled={busy || !next || next === name}>{busy ? "Enregistrement…" : "Enregistrer le nom"}</button>
+        </div>
+      </form>
+    </section>
+  );
+}
 function MembersView({ c }: { c: Ctx }) {
   const { session } = c;
   const orgId = c.organization?.id || "";
@@ -5315,6 +5350,7 @@ function MembersView({ c }: { c: Ctx }) {
         </Unavailable>
       ) : (
         <>
+          {isOwner && canManage && <OrganizationNameForm key={c.organization?.name} name={c.organization?.name || ""} busy={session.busy} onSave={(name) => command({ action: "rename", organization_id: orgId, name })} />}
           {!isOwner && (
             <section className={cx("panel", styles.accessSelf)} aria-labelledby="own-access-title">
               <h2 id="own-access-title">Votre accès</h2>
