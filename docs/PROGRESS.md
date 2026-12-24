@@ -78,3 +78,10 @@ Lecture intégrale et comparaison SHA-256 de la cinquième archive : 17 membres,
 - Recette web (Playwright), Android (émulateur Pixel 6 API 34, Expo Go) et iOS (simulateur iOS 27.2, Expo Go) ; sept paiements Stripe TEST à 10 % dont un sur Android et un sur iOS.
 - Douze commits de correction (`f36ce54e` à `bda85303`) ; suite unitaire 2 178 réussis, 0 échec.
 - Matrice : 118 PASS sur 228 cellules (web 56/76, Android 32, iOS 30 ; 53 cellules sans objet en natif). Objectif de 90 % non atteint ; reliquats et décisions attendues dans `docs/qa/RAPPORT_QUALIFICATION_2026-11-22.md`.
+
+## Préparation des stores — 23 et 24 décembre 2026
+
+- Branche `claude/livraison-stores-20261223` (base `ca70b6c9`), non fusionnée, non déployée : profil EAS `production`, paiement selon l’environnement, avis client, candidature artisan et compte de versement natifs, page publique `/suppression-compte`, notifications push natives, CSP et HSTS, tâche CI mobile.
+- Permissions iOS inutilisées retirées (Face ID, position permanente, mouvement, précision temporaire).
+- Contrôles locaux : 2 535 tests, 2 237 réussis, 298 ignorés, 0 échec ; 103 revues SQL vertes (14 à serveur HTTP rejouées une par une après un échec dû au lancement parallèle) ; builds Turbopack et webpack ; export mobile iOS et Android.
+- Migrations `20261123090000` à `20261127090000` et `20261223090000` non appliquées à la recette. Aucune notification push réelle envoyée, aucun paiement réel, aucun téléphone physique.
