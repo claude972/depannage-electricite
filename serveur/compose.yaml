@@ -1,0 +1,216 @@
+# DomDépannage autonome : le site et les briques libres de Supabase, sans service Supabase ni Vercel.
+# Seule `porte` publie un port, sur la machine elle-même. Le serveur web partagé (Caddy) tient
+# 80/443 et les certificats : voir ouvrir.sh.
+name: domdepannage
+
+x-commun: &commun
+  restart: unless-stopped
+  logging:
+    driver: json-file
+    options: { max-size: 10m, max-file: "3" }
+
+services:
+  porte:
+    <<: *commun
+    image: caddy:2.11.7
+    mem_limit: 128m
+    ports: ["127.0.0.1:${PORT_LOCAL:-8470}:80"]
+    environment:
+      HOTE_SITE: ${HOTE_SITE:?}
+      HOTE_API: ${HOTE_API:?}
+      CLE_PUBLIQUE: ${CLE_PUBLIQUE:?}
+      ANON_KEY: ${ANON_KEY:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../supabase/templates:/srv/gabarits:ro
+    networks:
+      default: {}
+      edge: { aliases: [domdepannage-porte] }
+
+  site:
+    <<: *commun
+    image: domdepannage-site:${VERSION_SITE:-local}
+    mem_limit: 1536m
+    build:
+      context: ..
+      dockerfile: serveur/Dockerfile
+      args:
+        NEXT_PUBLIC_SUPABASE_URL: https://${HOTE_API}
+        NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${CLE_PUBLIQUE}
+        NEXT_PUBLIC_APP_URL: https://${HOTE_SITE}
+        NEXT_PUBLIC_SUPPORT_WHATSAPP_PHONE: ${NEXT_PUBLIC_SUPPORT_WHATSAPP_PHONE:-}
+    # Stripe, envoi des notifications… : dans ce fichier, jamais dans le dépôt.
+    env_file: [{ path: ./secrets-site.env, required: false }]
+    environment:
+      SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?}
+      NOTIFICATION_DELIVERY_SECRET: ${NOTIFICATION_DELIVERY_SECRET:?}
+      # `porte` écrit elle-même l'adresse du visiteur dans X-Real-IP.
+      TRUSTED_PROXY: "1"
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-recette}
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/legal').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
+      interval: 10s
+      timeout: 5s
+      retries: 20
+
+  base:
+    <<: *commun
+    image: supabase/postgres:17.6.1.136
+    mem_limit: 3g
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+      POSTGRES_DB: postgres
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      PGPASSWORD: ${POSTGRES_PASSWORD}
+      JWT_EXP: "3600"
+    volumes:
+      - ./base/roles.sql:/docker-entrypoint-initdb.d/init-scripts/99-roles.sql:ro
+      - ./base/realtime.sql:/docker-entrypoint-initdb.d/migrations/99-realtime.sql:ro
+      - ./base/pg_hba.conf:/etc/postgresql/domdepannage_hba.conf:ro
+      - donnees:/var/lib/postgresql/data
+      # Porte la clé de chiffrement de Vault : à sauvegarder avec la base.
+      - reglages-base:/etc/postgresql-custom
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "hba_file=/etc/postgresql/domdepannage_hba.conf", "-c", "log_min_messages=warning"]
+
+  comptes:
+    <<: *commun
+    image: supabase/gotrue:v2.200.0
+    mem_limit: 256m
+    depends_on:
+      base: { condition: service_healthy }
+    environment:
+      GOTRUE_API_HOST: 0.0.0.0
+      GOTRUE_API_PORT: "9999"
+      API_EXTERNAL_URL: https://${HOTE_API}/auth/v1
+      GOTRUE_DB_DRIVER: postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@base:5432/postgres
+      GOTRUE_SITE_URL: https://${HOTE_SITE}
+      GOTRUE_URI_ALLOW_LIST: https://${HOTE_SITE}/auth/confirm,https://${HOTE_SITE}/auth/reset-password
+      GOTRUE_DISABLE_SIGNUP: "false"
+      GOTRUE_JWT_SECRET: ${JWT_SECRET:?}
+      GOTRUE_JWT_ADMIN_ROLES: service_role
+      GOTRUE_JWT_AUD: authenticated
+      GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
+      GOTRUE_JWT_ISSUER: https://${HOTE_API}/auth/v1
+      GOTRUE_JWT_EXP: "3600"
+      GOTRUE_PASSWORD_MIN_LENGTH: "8"
+      GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
+      GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
+      GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
+      GOTRUE_EXTERNAL_PHONE_ENABLED: "false"
+      GOTRUE_EXTERNAL_ANONYMOUS_USERS_ENABLED: "false"
+      GOTRUE_MAILER_AUTOCONFIRM: "false"
+      GOTRUE_MAILER_SUBJECTS_CONFIRMATION: Confirmez votre adresse e-mail
+      GOTRUE_MAILER_SUBJECTS_RECOVERY: Réinitialisez votre mot de passe
+      GOTRUE_MAILER_SUBJECTS_EMAIL_CHANGE: Confirmez votre nouvelle adresse e-mail
+      GOTRUE_MAILER_TEMPLATES_CONFIRMATION: http://porte:8081/confirmation.html
+      GOTRUE_MAILER_TEMPLATES_RECOVERY: http://porte:8081/recovery.html
+      GOTRUE_MAILER_TEMPLATES_EMAIL_CHANGE: http://porte:8081/email-change.html
+      # Par défaut, les e-mails restent dans la boîte de test `courriels`, sur ce serveur.
+      GOTRUE_SMTP_HOST: ${SMTP_HOST:-courriels}
+      GOTRUE_SMTP_PORT: ${SMTP_PORT:-1025}
+      GOTRUE_SMTP_USER: ${SMTP_USER:-}
+      GOTRUE_SMTP_PASS: ${SMTP_PASS:-}
+      GOTRUE_SMTP_ADMIN_EMAIL: ${SMTP_EXPEDITEUR:-recette@domdepannage.invalid}
+      GOTRUE_SMTP_SENDER_NAME: DomDépannage
+      GOTRUE_RATE_LIMIT_HEADER: X-Real-IP
+      GOTRUE_RATE_LIMIT_EMAIL_SENT: ${LIMITE_EMAILS_HEURE:-100}
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:9999/health"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  api:
+    <<: *commun
+    image: postgrest/postgrest:v14.18
+    mem_limit: 256m
+    depends_on:
+      base: { condition: service_healthy }
+    environment:
+      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@base:5432/postgres
+      PGRST_DB_SCHEMAS: public
+      PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
+      PGRST_DB_ANON_ROLE: anon
+      PGRST_DB_MAX_ROWS: "1000"
+      PGRST_OPENAPI_MODE: disabled
+      PGRST_JWT_SECRET: ${JWT_SECRET}
+
+  fichiers:
+    <<: *commun
+    image: supabase/storage-api:v1.112.8
+    mem_limit: 512m
+    depends_on:
+      base: { condition: service_healthy }
+    environment:
+      ANON_KEY: ${ANON_KEY}
+      SERVICE_KEY: ${SERVICE_ROLE_KEY}
+      AUTH_JWT_SECRET: ${JWT_SECRET}
+      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@base:5432/postgres
+      STORAGE_PUBLIC_URL: https://${HOTE_API}
+      REQUEST_ALLOW_X_FORWARDED_PATH: "true"
+      FILE_SIZE_LIMIT: "52428800"
+      STORAGE_BACKEND: file
+      FILE_STORAGE_BACKEND_PATH: /var/lib/storage
+      GLOBAL_S3_BUCKET: domdepannage
+      TENANT_ID: domdepannage
+      REGION: local
+      ENABLE_IMAGE_TRANSFORMATION: "false"
+    volumes:
+      - fichiers:/var/lib/storage
+    healthcheck:
+      test: ["CMD", "wget", "-q", "--spider", "http://127.0.0.1:5000/status"]
+      interval: 5s
+      timeout: 5s
+      retries: 20
+
+  direct:
+    <<: *commun
+    image: supabase/realtime:v2.190.20
+    mem_limit: 768m
+    depends_on:
+      base: { condition: service_healthy }
+    environment:
+      PORT: "4000"
+      DB_HOST: base
+      DB_PORT: "5432"
+      DB_USER: supabase_admin
+      DB_PASSWORD: ${POSTGRES_PASSWORD}
+      DB_NAME: postgres
+      DB_AFTER_CONNECT_QUERY: SET search_path TO _realtime
+      DB_ENC_KEY: ${REALTIME_ENC_KEY:?}
+      API_JWT_SECRET: ${JWT_SECRET}
+      METRICS_JWT_SECRET: ${JWT_SECRET}
+      SECRET_KEY_BASE: ${SECRET_KEY_BASE:?}
+      RELEASE_COOKIE: ${RELEASE_COOKIE:?}
+      ERL_AFLAGS: -proto_dist inet_tcp
+      GEN_RPC_SOCKET_IP: 127.0.0.1
+      CLUSTER_STRATEGIES: ""
+      RLIMIT_NOFILE: "10000"
+      APP_NAME: realtime
+      SEED_SELF_HOST: "true"
+      RUN_JANITOR: "true"
+      DISABLE_HEALTHCHECK_LOGGING: "true"
+    networks:
+      # Le service reconnaît son client au premier mot de cette adresse.
+      default: { aliases: [realtime-dev.temps-reel] }
+
+  courriels:
+    <<: *commun
+    image: axllent/mailpit:v1.31.6
+    mem_limit: 128m
+    environment:
+      MP_MAX_MESSAGES: "500"
+
+networks:
+  edge: { external: true }
+
+volumes:
+  donnees:
+  reglages-base:
+  fichiers:

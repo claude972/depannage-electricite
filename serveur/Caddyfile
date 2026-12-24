@@ -1,0 +1,87 @@
+{
+	admin off
+	auto_https off
+	# Le port n'est joignable que par la machine et par le Caddy partagé : on croit l'adresse
+	# du visiteur que ce dernier transmet, lue de droite à gauche.
+	servers {
+		trusted_proxies static private_ranges
+		trusted_proxies_strict
+	}
+}
+
+(vers) {
+	reverse_proxy {args[0]} {
+		header_up X-Real-IP {client_ip}
+	}
+}
+
+(cors) {
+	@preverification method OPTIONS
+	handle @preverification {
+		header Access-Control-Allow-Origin *
+		header Access-Control-Allow-Methods "GET, POST, PUT, PATCH, DELETE, HEAD, OPTIONS"
+		header Access-Control-Allow-Headers "{http.request.header.Access-Control-Request-Headers}"
+		header Access-Control-Max-Age 3600
+		respond 204
+	}
+	header >Access-Control-Allow-Origin *
+	header >Access-Control-Expose-Headers "Content-Range, Content-Location, Location, X-Total-Count, X-Supabase-Api-Version"
+}
+
+# Les applications portent la clé publique courte ; les services attendent le jeton anonyme.
+(cle) {
+	@cle header Authorization "Bearer {$CLE_PUBLIQUE}"
+	request_header @cle Authorization "Bearer {$ANON_KEY}"
+}
+
+http://{$HOTE_SITE} {
+	request_body {
+		max_size 60MB
+	}
+	header -Server
+	import vers site:3000
+}
+
+http://{$HOTE_API} {
+	request_body {
+		max_size 60MB
+	}
+	header -Server
+	header X-Content-Type-Options nosniff
+
+	handle_path /auth/v1/* {
+		import cors
+		import cle
+		import vers comptes:9999
+	}
+	handle_path /rest/v1/* {
+		import cors
+		import cle
+		import vers api:3000
+	}
+	handle_path /storage/v1/* {
+		import cors
+		import cle
+		reverse_proxy fichiers:5000 {
+			header_up X-Real-IP {client_ip}
+			header_up X-Forwarded-Path {http.request.orig_uri.path}
+		}
+	}
+	handle /realtime/v1/websocket {
+		@courte query apikey={$CLE_PUBLIQUE}
+		uri @courte query apikey {$ANON_KEY}
+		uri replace /realtime/v1/ /socket/
+		reverse_proxy realtime-dev.temps-reel:4000 {
+			header_up Host realtime-dev.temps-reel
+		}
+	}
+	handle {
+		respond "Introuvable" 404
+	}
+}
+
+# Réseau interne de Docker seulement : modèles d'e-mails.
+http://porte:8081 {
+	root * /srv/gabarits
+	file_server
+}

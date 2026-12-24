@@ -71,14 +71,14 @@ export async function GET(request: Request) {
     const checks = [database, storage, signIn, payment, webhook, outbound];
     return Response.json({
       checked_at: new Date().toISOString(),
-      environment: process.env.VERCEL_ENV ?? "local",
+      environment: process.env.VERCEL_ENV ?? process.env.APP_ENVIRONMENT ?? "local",
       checks,
       failing: checks.filter(check => check.state === "error").map(check => check.key),
       incidents,
       not_observable: [
-        { key: "backups", label: "Sauvegardes de la base", detail: "Gérées par l’hébergeur de la base (Supabase). L’application ne peut ni les lister ni les déclencher : leur existence et leur date se vérifient dans la console de l’hébergeur." },
+        { key: "backups", label: "Sauvegardes de la base", detail: "Faites sur le serveur, hors de l’application (serveur/sauvegarder.sh). L’application ne peut ni les lister ni les déclencher : leur existence et leur date se vérifient sur le serveur." },
         { key: "restore", label: "Test de restauration", detail: "Aucun test de restauration n’est enregistré par l’application. La procédure écrite est dans docs/EXPLOITATION_REPRISE.md ; elle doit être exécutée et datée par l’exploitant." },
-        { key: "alerting", label: "Alertes automatiques", detail: "Aucune alerte n’est émise par l’application. Les erreurs d’exécution du serveur se consultent dans les journaux de l’hébergeur web (Vercel) ; un destinataire d’alerte reste à désigner par l’exploitant." },
+        { key: "alerting", label: "Alertes automatiques", detail: "Aucune alerte n’est émise par l’application. Les erreurs d’exécution du serveur se consultent dans les journaux du serveur ; un destinataire d’alerte reste à désigner par l’exploitant." },
       ],
     }, { headers });
   } catch (error) { const response = apiError(error); response.headers.set("Cache-Control", "private, no-store"); return response; }

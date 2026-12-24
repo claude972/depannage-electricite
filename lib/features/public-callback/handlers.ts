@@ -26,8 +26,9 @@ function postRequest(request: Request) {
 function sourceKey(request: Request) {
   const secret = env.SUPABASE_SERVICE_ROLE_KEY;
   if (!secret) throw new ApiError(503, "Le service sécurisé est en cours de configuration.");
-  // Use the platform-provided address only when running behind Vercel's trusted edge.
-  const forwarded = env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for") : null;
+  // Use the address only from a proxy that overwrites it: Vercel's edge, or our own gate (serveur/Caddyfile).
+  const forwarded = env.VERCEL === "1" ? request.headers.get("x-vercel-forwarded-for")
+    : env.TRUSTED_PROXY === "1" ? request.headers.get("x-real-ip") : null;
   const version = forwarded && !forwarded.includes("%") ? isIP(forwarded) : 0;
   const address = version === 4 ? forwarded : version === 6 ? new URL(`http://[${forwarded}]`).hostname : "unknown";
   return createHmac("sha256", secret)
