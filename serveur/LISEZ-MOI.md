@@ -11,6 +11,7 @@ Le site et les briques libres de Supabase (base, comptes, API, fichiers, temps r
 | --- | --- |
 | Mettre à jour depuis le Mac | `serveur/envoyer.sh root@<serveur>` (envoie le dernier commit, applique les migrations manquantes) |
 | Ouvrir au public | `serveur/ouvrir.sh` sur le serveur (Caddy partagé, retour arrière automatique) |
+| Essayer une demande jusqu'au devis accepté | `serveur/essai-parcours.sh` sur le serveur (comptes fictifs, mots de passe dans `serveur/comptes-essai.env`) |
 | Sauvegarde chiffrée | `serveur/sauvegarder.sh` ; recopier `CLE_SAUVEGARDE` hors du serveur |
 
 - Secrets : `serveur/.env` (créé à l'installation) et `serveur/secrets-site.env` (Stripe et autres variables de `.env.example`, à créer), jamais versionnés.
