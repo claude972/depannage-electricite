@@ -8,5 +8,6 @@ apps
 docs
 references
 tests
-serveur
+serveur/*
+!serveur/site.mjs
 *.tsbuildinfo

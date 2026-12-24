@@ -3,9 +3,6 @@ import type { NextConfig } from "next";
 const config: NextConfig = {
   poweredByHeader: false,
   agentRules: false,
-  // Self-hosted behind serveur/Caddyfile, which only forwards our own host name: without this,
-  // request.url carries the listening address and every same-origin check refuses the real site.
-  ...(process.env.TRUSTED_PROXY === "1" ? { experimental: { trustHostHeader: true } } : {}),
   async headers() {
     return [
       {
