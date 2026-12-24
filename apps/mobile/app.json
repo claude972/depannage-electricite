@@ -139,7 +139,12 @@
     "plugins": [
       "expo-router",
       "./plugins/with-android-display-name",
-      "expo-secure-store",
+      [
+        "expo-secure-store",
+        {
+          "faceIDPermission": false
+        }
+      ],
       [
         "expo-splash-screen",
         {
@@ -159,7 +164,11 @@
       [
         "expo-location",
         {
-          "locationWhenInUsePermission": "Votre position sert à proposer l’adresse d’intervention et, si vous êtes artisan et l’activez, à partager votre trajet avec le client."
+          "locationWhenInUsePermission": "Votre position sert à proposer l’adresse d’intervention et, si vous êtes artisan et l’activez, à partager votre trajet avec le client.",
+          "locationAlwaysAndWhenInUsePermission": false,
+          "locationAlwaysPermission": false,
+          "motionUsagePermission": false,
+          "locationFullAccuracyPermission": false
         }
       ],
       [
