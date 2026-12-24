@@ -92,3 +92,5 @@ Lecture intégrale et comparaison SHA-256 de la cinquième archive : 17 membres,
 - Isolement contrôlé : la porte ne joint plus Odoo, Mailpit, Happy Îles ni Evolution, par nom ou par adresse ; le Caddy partagé ne joint pas la base ; le port 8470 est fermé à internet.
 - `serveur/essai-parcours.sh` vert par les adresses publiques : candidature et approbation d'un artisan fictif, demande, offre anonymisée, mission, devis de 86,80 €, acceptation, refus sans connexion. Aucun paiement, e-mail ni notification push réels.
 - Builds de recette de l'application reliés au VPS.
+- Android compilé en local (arm64) et ouvert dans l'émulateur Pixel 6 API 34 : accueil, services et compte affichés, connexion au VPS constatée. Permission `SYSTEM_ALERT_WINDOW` retirée. Parcours connecté non testé dans les applications.
+- Compilation Android locale : le cache Gradle déplacé sur le disque « Stockage » (sensible à la casse) est incohérent (`React` et `react` confondus) ; utiliser un `GRADLE_USER_HOME` neuf.
