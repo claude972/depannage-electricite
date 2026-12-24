@@ -85,3 +85,10 @@ Lecture intégrale et comparaison SHA-256 de la cinquième archive : 17 membres,
 - Permissions iOS inutilisées retirées (Face ID, position permanente, mouvement, précision temporaire).
 - Contrôles locaux : 2 535 tests, 2 237 réussis, 298 ignorés, 0 échec ; 103 revues SQL vertes (14 à serveur HTTP rejouées une par une après un échec dû au lancement parallèle) ; builds Turbopack et webpack ; export mobile iOS et Android.
 - Migrations `20261123090000` à `20261127090000` et `20261223090000` non appliquées à la recette. Aucune notification push réelle envoyée, aucun paiement réel, aucun téléphone physique.
+
+## VPS ouvert et isolé — 24 décembre 2026
+
+- Adresses publiques en HTTPS : `domdepannage.srv2081633.hstgr.cloud` et `domdepannage-api.srv2081633.hstgr.cloud`. Les 14 autres adresses du serveur répondent comme avant.
+- Isolement contrôlé : la porte ne joint plus Odoo, Mailpit, Happy Îles ni Evolution, par nom ou par adresse ; le Caddy partagé ne joint pas la base ; le port 8470 est fermé à internet.
+- `serveur/essai-parcours.sh` vert par les adresses publiques : candidature et approbation d'un artisan fictif, demande, offre anonymisée, mission, devis de 86,80 €, acceptation, refus sans connexion. Aucun paiement, e-mail ni notification push réels.
+- Builds de recette de l'application reliés au VPS.

@@ -9,7 +9,7 @@ npm run typecheck
 npx expo start
 ```
 
-Le profil EAS `preview` produit un APK Android et un build simulateur iOS. Les trois profils internes utilisent la même URL Web/API de recette, définie dans `preview.env.EXPO_PUBLIC_API_URL` et héritée par `simulator` et `device`. [Candidat Web/API](https://domdepannage-recette-20261112.vercel.app) Voir [le plan de livraison](../../docs/MOBILE_DELIVERY.md).
+Le profil EAS `preview` produit un APK Android et un build simulateur iOS. Les trois profils internes utilisent la même URL Web/API de recette, définie dans `preview.env.EXPO_PUBLIC_API_URL` et héritée par `simulator` et `device`. [Web/API de recette, sur le VPS](https://domdepannage.srv2081633.hstgr.cloud) Voir [le plan de livraison](../../docs/MOBILE_DELIVERY.md).
 
 ## Profils simulateur et appareil
 

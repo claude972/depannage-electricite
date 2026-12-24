@@ -45,7 +45,8 @@ test("build store : refusé sans identifiant définitif ou s’il vise la recett
   for (const wrong of [
     { APP_STORE_IDENTIFIER: undefined }, { APP_STORE_IDENTIFIER: expo.ios.bundleIdentifier },
     { EXPO_PUBLIC_API_URL: undefined }, { EXPO_PUBLIC_API_URL: json(`${MOBILE}/eas.json`).build.preview.env.EXPO_PUBLIC_API_URL },
-    { EXPO_PUBLIC_API_URL: "http://application.example" }, { EXPO_PUBLIC_SUPABASE_URL: undefined }, { EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: undefined },
+    { EXPO_PUBLIC_API_URL: "http://application.example" }, { EXPO_PUBLIC_SUPABASE_URL: undefined },
+    { EXPO_PUBLIC_SUPABASE_URL: json(`${MOBILE}/eas.json`).build.preview.env.EXPO_PUBLIC_SUPABASE_URL + "/" }, { EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: undefined },
   ]) assert.throws(() => withEnv({ ...STORE_ENV, ...wrong }, () => dynamicConfig({ config: expo })), JSON.stringify(wrong));
 });
 
@@ -111,7 +112,12 @@ test("profils EAS : même API de recette, simulateur et appareil distincts, prod
     preview: {
       distribution: "internal",
       environment: "preview",
-      env: { EXPO_PUBLIC_API_URL: "https://domdepannage-recette-20261112.vercel.app" },
+      // Clé publiable : publique par nature, lisible dans chaque application installée.
+      env: {
+        EXPO_PUBLIC_API_URL: "https://domdepannage.srv2081633.hstgr.cloud",
+        EXPO_PUBLIC_SUPABASE_URL: "https://domdepannage-api.srv2081633.hstgr.cloud",
+        EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY: "sb_publishable_55fa9e220b436190bbcfd3be58b48aa4",
+      },
       android: { buildType: "apk", credentialsSource: "local" },
       ios: { simulator: true, scheme: "DomDepannage" },
     },
