@@ -24,6 +24,12 @@ FIN
   )
   echo "✓ Secrets créés dans serveur/.env"
 fi
+# Adresse de la machine sur le réseau du Caddy partagé : on passe par elle au lieu de rejoindre ce réseau.
+if ! grep -q '^PASSERELLE_PARTAGEE=' "$ENV_FICHIER"; then
+  P="$(docker network inspect "${RESEAU_PARTAGE:-edge}" --format '{{(index .IPAM.Config 0).Gateway}}')"
+  [ -n "$P" ] || erreur "passerelle du réseau partagé introuvable"
+  echo "PASSERELLE_PARTAGEE=$P" >> "$ENV_FICHIER"
+fi
 dc up -d --wait base comptes fichiers
 "$ICI/schema.sh"
 dc build site

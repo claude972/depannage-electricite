@@ -1,10 +1,14 @@
 # DomDépannage autonome : le site et les briques libres de Supabase, sans service Supabase ni Vercel.
-# Seule `porte` publie un port, sur la machine elle-même. Le serveur web partagé (Caddy) tient
-# 80/443 et les certificats : voir ouvrir.sh.
+# Isolé des autres projets du serveur : réseau, volumes et secrets propres, aucun réseau commun.
+# Seule `porte` publie un port, sur des adresses internes à la machine. Le serveur web partagé
+# (Caddy) tient 80/443 et les certificats, et passe par ce port : voir ouvrir.sh.
 name: domdepannage
 
 x-commun: &commun
   restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  pids_limit: 512
+  cpus: 1
   logging:
     driver: json-file
     options: { max-size: 10m, max-file: "3" }
@@ -14,7 +18,10 @@ services:
     <<: *commun
     image: caddy:2.11.7
     mem_limit: 128m
-    ports: ["127.0.0.1:${PORT_LOCAL:-8470}:80"]
+    ports:
+      - "127.0.0.1:${PORT_LOCAL:-8470}:80"
+      # Adresse de la machine vue par le Caddy partagé ; fermée à internet.
+      - "${PASSERELLE_PARTAGEE:?}:${PORT_LOCAL:-8470}:80"
     environment:
       HOTE_SITE: ${HOTE_SITE:?}
       HOTE_API: ${HOTE_API:?}
@@ -23,14 +30,12 @@ services:
     volumes:
       - ./Caddyfile:/etc/caddy/Caddyfile:ro
       - ../supabase/templates:/srv/gabarits:ro
-    networks:
-      default: {}
-      edge: { aliases: [domdepannage-porte] }
 
   site:
     <<: *commun
     image: domdepannage-site:${VERSION_SITE:-local}
     mem_limit: 1536m
+    cpus: 2
     build:
       context: ..
       dockerfile: serveur/Dockerfile
@@ -57,6 +62,7 @@ services:
     <<: *commun
     image: supabase/postgres:17.6.1.136
     mem_limit: 3g
+    cpus: 2
     environment:
       POSTGRES_HOST: /var/run/postgresql
       POSTGRES_DB: postgres
@@ -206,9 +212,6 @@ services:
     mem_limit: 128m
     environment:
       MP_MAX_MESSAGES: "500"
-
-networks:
-  edge: { external: true }
 
 volumes:
   donnees:

@@ -4,6 +4,7 @@ Le site et les briques libres de Supabase (base, comptes, API, fichiers, temps r
 
 - Emplacement : `/opt/domdepannage/code` ; projet Docker `domdepannage` ; porte sur `127.0.0.1:8470`.
 - Adresses : `domdepannage.srv2081633.hstgr.cloud` (site) et `domdepannage-api.srv2081633.hstgr.cloud` (API).
+- Isolement : réseau, volumes, secrets et limites de ressources propres ; aucun réseau commun avec les autres projets. Le Caddy partagé (80/443) est le seul point de passage : il joint la porte par l'adresse interne de la machine (`PASSERELLE_PARTAGEE`), fermée à internet.
 - Le serveur porte d'autres projets en service : ne jamais agir hors du projet Docker `domdepannage`.
 
 | Besoin | Commande |

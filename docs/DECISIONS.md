@@ -21,3 +21,7 @@ Mise en œuvre : `shared/commercial-facts.ts` porte ces valeurs pour les pages p
 ## Hébergement sur le VPS du propriétaire — 24 décembre 2026
 
 Décision du propriétaire : uniquement le VPS, ni Supabase hébergé ni Vercel. L'ancien projet Supabase de recette ne répond plus (nom de domaine absent). Installation privée faite sur `srv2081633` ; mode d'emploi dans `serveur/LISEZ-MOI.md`.
+
+## Isolement sur le VPS — 24 décembre 2026
+
+Le propriétaire demande que DomDépannage soit sur le VPS mais isolé. La porte quitte le réseau Docker partagé `edge`, d'où elle pouvait joindre les autres projets ; le Caddy partagé l'atteint par l'adresse interne de la machine. Chaque conteneur reçoit des limites de processeur, de mémoire et de nombre de processus, et ne peut pas gagner de privilèges. Restent communs : la machine elle-même et le Caddy qui tient les ports 80 et 443.
