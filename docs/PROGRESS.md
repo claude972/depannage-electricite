@@ -105,5 +105,5 @@ Lecture intégrale et comparaison SHA-256 de la cinquième archive : 17 membres,
 
 - Invitations d'entreprise et d'équipe envoyées par e-mail (`lib/features/email/invitation.ts`), par les mêmes réglages `SMTP_*` que les e-mails de compte ; sans réglage ou en cas d'échec, le lien se transmet à la main comme avant. Au plus 20 envois par compte et par heure.
 - Joué sur la copie locale avec la boîte de test : invitation d'entreprise, invitation d'équipe (une relance n'envoie rien de plus), mot de passe oublié.
-- Aucun vrai e-mail n'est encore parti : il manque l'adresse d'envoi et son mot de passe, à saisir par le propriétaire avec `serveur/courriels.sh`.
+- Version `5551f02` en ligne sur le VPS le 25 décembre, après sauvegarde. Aucun vrai e-mail n’est encore parti : il manque l'adresse d'envoi et son mot de passe, à saisir par le propriétaire avec `serveur/courriels.sh`.
 - Les notifications de dossier par e-mail (Resend) restent inactives : elles demandent un nom de domaine.
