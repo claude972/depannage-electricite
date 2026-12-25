@@ -99,3 +99,4 @@ Lecture intégrale et comparaison SHA-256 de la cinquième archive : 17 membres,
 
 - Site, iPhone et Android essayés avec tous les rôles sur une copie locale ; détail, corrections et limites dans `docs/qa/RAPPORT_ESSAIS_2026-12-24.md`.
 - 150 migrations au dépôt ; les trois du 24 décembre (offres et garantie notifiées, avenant avant clôture, recherche sans accents) accompagnent ce lot.
+- 24 décembre 2026 au soir : version `3a1c8c8` mise en ligne sur le VPS après sauvegarde chiffrée relue ; 150 migrations, adresses publiques et écrans publics (site, iPhone, Android) contrôlés, autres conteneurs du serveur inchangés. Les parcours connectés ont été joués sur la copie locale, pas sur le site public.
