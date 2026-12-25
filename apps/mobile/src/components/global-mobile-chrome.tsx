@@ -17,6 +17,9 @@ export function GlobalMobileChrome(){
  // iOS : le clavier la recouvre. La retirer changerait la hauteur des écrans après le calcul de l’inset clavier
  // et laisserait le bouton principal sous le clavier.
  useEffect(()=>{if(Platform.OS==='ios')return;const show=Keyboard.addListener('keyboardDidShow',()=>setTyping(true));const hide=Keyboard.addListener('keyboardDidHide',()=>setTyping(false));return()=>{show.remove();hide.remove();};},[]);
+ // Après une coupure, le menu relit le rôle dès la navigation suivante au lieu de garder des onglets par défaut.
+ const failed=Boolean(state.error),reread=state.reload;
+ useEffect(()=>{if(!failed)return;const timer=setTimeout(reread,5000);return()=>clearTimeout(timer);},[failed,path,reread]);
  if(typing||!auth.ready)return null;
  const role=state.data?.profile.role;
  const active=auth.session ? (/^\/(dossier|offre|demande)(\/|$)/.test(path)?'/interventions':/^\/(site|organisation|contrat|approbation)(\/|$)/.test(path)?role==='admin'?'/annuaire':'/organisations':path.startsWith('/annuaire/')?'/annuaire':path) : (/^\/(connexion|inscription|aide-mobile|mot-de-passe-oublie)/.test(path)?'/compte':/^\/(prestation|demande-client)/.test(path)?'/catalogue':path);

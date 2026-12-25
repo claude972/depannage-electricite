@@ -1,4 +1,4 @@
-import { Platform, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, View } from 'react-native';
 import { GlobalMobileChrome } from '@/components/global-mobile-chrome';
 import { useEffect } from 'react';
 import { Stack, useRouter } from 'expo-router';
@@ -24,7 +24,9 @@ function Navigator() {
   const palette = usePalette();
   if (!ready) return <Screen><ReadState loading error={null} onRetry={() => {}}/></Screen>;
   return <View style={{flex:1,backgroundColor:palette.background}}>
-    <View style={{flex:1}}>
+    {/* Android affiche l’app bord à bord : la fenêtre ne rétrécit plus à l’ouverture du clavier, l’espace est donc réservé ici.
+        Le calcul part de la position réelle ; il vaut zéro si le système a déjà redimensionné la fenêtre. */}
+    <KeyboardAvoidingView style={{flex:1}} behavior="padding" enabled={Platform.OS === 'android'}>
     <StatusBar style={palette.background === '#FFFFFF' ? 'dark' : 'light'}/>
     <Stack key={session?.user.id??'guest'} screenOptions={{headerBackButtonDisplayMode:'minimal',headerBackTitle:'Retour',headerTintColor:palette.blue,headerStyle:{backgroundColor:palette.surface},headerTitleStyle:{fontFamily:'JakartaMedium',fontSize:16},contentStyle:{backgroundColor:palette.background}}}>
       <Stack.Screen name="index" options={{headerShown:false}}/>
@@ -69,7 +71,7 @@ function Navigator() {
         <Stack.Screen name="dossier/assistance-suivi" options={{title:"Assistance",headerTitleStyle:{fontFamily:"JakartaMedium",fontSize:16}}}/>
       </Stack.Protected>
     </Stack>
-    </View>
+    </KeyboardAvoidingView>
     {session && Platform.OS !== 'web' && <NotificationLink/>}
     <GlobalMobileChrome/>
     <KeyboardDoneBar/>

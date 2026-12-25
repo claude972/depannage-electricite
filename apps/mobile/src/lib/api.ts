@@ -46,7 +46,8 @@ export async function api<T>(path: string, schema: ZodType<T>, options: {
     return parsed.data;
   } catch (error) {
     if (error instanceof ApiFailure) throw error;
-    throw new ApiFailure('Connexion interrompue. Vérifiez l’état du dossier avant de réessayer.', 0);
+    throw new ApiFailure((options.method ?? 'GET') === 'GET' ? 'Connexion interrompue. Vérifiez votre réseau puis réessayez.'
+      : 'Connexion interrompue. Vérifiez l’état du dossier avant de réessayer.', 0);
   } finally {
     clearTimeout(timeout);
     options.signal?.removeEventListener('abort', abort);
