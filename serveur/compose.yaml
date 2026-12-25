@@ -52,6 +52,12 @@ services:
       # `porte` écrit elle-même l'adresse du visiteur dans X-Real-IP.
       TRUSTED_PROXY: "1"
       APP_ENVIRONMENT: ${APP_ENVIRONMENT:-recette}
+      # Invitations par e-mail : mêmes réglages que les e-mails de compte ; vides, le lien se transmet à la main.
+      SMTP_HOST: ${SMTP_HOST:-}
+      SMTP_PORT: ${SMTP_PORT:-587}
+      SMTP_USER: ${SMTP_USER:-}
+      SMTP_PASS: ${SMTP_PASS:-}
+      SMTP_EXPEDITEUR: ${SMTP_EXPEDITEUR:-}
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/legal').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 10s

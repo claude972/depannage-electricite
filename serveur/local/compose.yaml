@@ -12,6 +12,6 @@ services:
     extra_hosts: ["host.docker.internal:host-gateway"]
   site: { profiles: [serveur] }
   courriels:
-    ports: ["127.0.0.1:8025:8025"]
+    ports: ["127.0.0.1:8025:8025", "127.0.0.1:1025:1025"]
 volumes:
   autorite:

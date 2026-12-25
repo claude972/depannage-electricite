@@ -435,7 +435,7 @@ export type InvitationCreated = {
   invitation: OrganizationInvitation;
   invitation_code: string;
   invite_url: string;
-  delivery: "manual_share";
+  delivery: "email_sent" | "manual_share";
 };
 export type PaymentAttempt = {
   method?: "stripe" | "on_site_declared";

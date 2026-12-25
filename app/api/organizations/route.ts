@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { authenticatedClient, apiError, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
+import { deliver, organizationMessage } from "@/lib/features/email/invitation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -27,7 +28,7 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
-    const { db } = await authenticatedClient();
+    const { db, user } = await authenticatedClient();
     const data = await validated(request, schema);
     if (data.action === "create_invitation") {
       const token = randomBytes(32).toString("hex");
@@ -36,7 +37,11 @@ export async function POST(request: Request) {
       dbError(result.error);
       // A fragment is not sent as a request URL to the app, analytics or the server.
       // The code is revealed only in this no-store response, never listed later or logged here.
-      return Response.json({ invitation: result.data, invitation_code: token, invite_url: `${new URL(request.url).origin}/#join-organization/${token}`, delivery: "manual_share" }, { headers: privateHeaders });
+      // By e-mail it goes only to the invited address, which must also own the account that accepts.
+      const url = `${new URL(request.url).origin}/#join-organization/${token}`;
+      const organization = await db.from("organizations").select("name").eq("id", data.organization_id).maybeSingle();
+      const delivery = await deliver(user.id, organizationMessage({ to: data.email, organization: organization.data?.name, url, expiresAt: result.data.expires_at }));
+      return Response.json({ invitation: result.data, invitation_code: token, invite_url: url, delivery }, { headers: privateHeaders });
     }
     const common = { p_organization_id: data.organization_id };
     const result = data.action === "revoke_invitation"

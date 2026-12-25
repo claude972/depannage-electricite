@@ -5535,7 +5535,9 @@ function MembersView({ c }: { c: Ctx }) {
                 <div className={styles.inviteCode} role="status">
                   <strong>Invitation créée pour {created.invitation.email}</strong>
                   <p>
-                    Transmettez ce code ou ce lien vous-même ; il n’est affiché qu’une fois et expire le{" "}
+                    {created.delivery === "email_sent"
+                      ? "Un e-mail avec le lien vient de partir vers cette adresse. Vous pouvez aussi transmettre ce code ou ce lien vous-même ; il n’est affiché qu’une fois et expire le"
+                      : "Transmettez ce code ou ce lien vous-même ; il n’est affiché qu’une fois et expire le"}{" "}
                     {date(created.invitation.expires_at)}.
                   </p>
                   <code>{created.invitation_code}</code>

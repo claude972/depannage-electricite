@@ -15,5 +15,5 @@ Le site et les briques libres de Supabase (base, comptes, API, fichiers, temps r
 | Sauvegarde chiffrée | `serveur/sauvegarder.sh` ; recopier `CLE_SAUVEGARDE` hors du serveur |
 
 - Secrets : `serveur/.env` (créé à l'installation) et `serveur/secrets-site.env` (Stripe et autres variables de `.env.example`, à créer), jamais versionnés.
-- E-mails : sans `SMTP_*` dans `.env`, ils restent dans la boîte de test interne `courriels` et n'atteignent personne.
+- E-mails : sans `SMTP_*` dans `.env`, ils restent dans la boîte de test interne `courriels` et n'atteignent personne. Pour envoyer de vrais e-mails (compte, mot de passe, invitations) : `ssh -t root@serveur /opt/domdepannage/code/serveur/courriels.sh`, qui demande l'adresse et le mot de passe d'application, envoie un essai, puis n'enregistre que si l'essai passe.
 - Non fait : sauvegarde planifiée, copie hors du serveur, essai de restauration, surveillance.

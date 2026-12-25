@@ -100,3 +100,10 @@ Lecture intégrale et comparaison SHA-256 de la cinquième archive : 17 membres,
 - Site, iPhone et Android essayés avec tous les rôles sur une copie locale ; détail, corrections et limites dans `docs/qa/RAPPORT_ESSAIS_2026-12-24.md`.
 - 150 migrations au dépôt ; les trois du 24 décembre (offres et garantie notifiées, avenant avant clôture, recherche sans accents) accompagnent ce lot.
 - 24 décembre 2026 au soir : version `3a1c8c8` mise en ligne sur le VPS après sauvegarde chiffrée relue ; 150 migrations, adresses publiques et écrans publics (site, iPhone, Android) contrôlés, autres conteneurs du serveur inchangés. Les parcours connectés ont été joués sur la copie locale, pas sur le site public.
+
+## E-mails (25 décembre 2026)
+
+- Invitations d'entreprise et d'équipe envoyées par e-mail (`lib/features/email/invitation.ts`), par les mêmes réglages `SMTP_*` que les e-mails de compte ; sans réglage ou en cas d'échec, le lien se transmet à la main comme avant. Au plus 20 envois par compte et par heure.
+- Joué sur la copie locale avec la boîte de test : invitation d'entreprise, invitation d'équipe (une relance n'envoie rien de plus), mot de passe oublié.
+- Aucun vrai e-mail n'est encore parti : il manque l'adresse d'envoi et son mot de passe, à saisir par le propriétaire avec `serveur/courriels.sh`.
+- Les notifications de dossier par e-mail (Resend) restent inactives : elles demandent un nom de domaine.

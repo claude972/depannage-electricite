@@ -6,6 +6,7 @@ import {
   dbError,
 } from "@/lib/supabase/server";
 import { validated } from "@/lib/supabase/validation";
+import { deliver, teamMessage } from "@/lib/features/email/invitation";
 import {
   uuid,
   team,
@@ -157,7 +158,7 @@ export async function write(
 ) {
   try {
     assertOrigin(request);
-    const { db } = await authenticatedClient();
+    const { db, user } = await authenticatedClient();
     if (new URL(request.url).searchParams.size)
       throw new ApiError(422, "Paramètres inattendus.");
     const c =
@@ -224,6 +225,9 @@ export async function write(
       } else if (data.team_version !== c.expected_version + 1)
         throw Error("Unconfirmed team version");
     }
+    // Une relance de la même commande ne renvoie pas d'e-mail ; l'invitation reste visible dans l'espace de la personne.
+    if (c.action === "invite" && !data.replayed)
+      await deliver(user.id, teamMessage({ to: c.email, origin: new URL(request.url).origin, expiresAt: c.expires_at }));
     return Response.json(data, { headers });
   } catch (e) {
     return failed(e);
