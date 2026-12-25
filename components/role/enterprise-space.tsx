@@ -1303,7 +1303,7 @@ export function OverviewView({ c }: { c: Ctx }) {
   // professionnelles (échéances, approbations, budget) ne sont affichés que lorsque le contrat est
   // réellement chargé ; sinon leur état est dit (vérification / non vérifié), jamais un 0.
   const professionalState = c.session.capabilities.professional;
-  const figures = dashboardFigures(professionalState, scope, new Date().toISOString().slice(0, 10), (status) => OPEN_STATUSES.includes(status));
+  const figures = dashboardFigures(professionalState, scope, new Date().toLocaleDateString("en-CA", { timeZone: "America/Martinique" }), (status) => OPEN_STATUSES.includes(status));
   const open = figures.open;
   // Live : compteurs exacts du serveur pour la carte « Interventions en cours » (périmètre organisation
   // + site global, sans limite des 100 dossiers). Chargement / erreur ne valent jamais zéro. Démo inchangée.

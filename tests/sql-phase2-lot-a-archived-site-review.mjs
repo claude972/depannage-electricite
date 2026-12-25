@@ -21,7 +21,7 @@ test("E07 — a manager with retained access cannot write equipment or a visit o
     assert.equal(await asUser(db, requester, "select public.can_manage_site($1) v", [site.id]), true);
     const payload = { name: "Tableau QA", category: "panel", criticality: "medium", location: "", reference: "",
       installed_on: null, status: "in_service", notes: "" };
-    const day = new Date().toISOString().slice(0, 10);
+    const day = new Date().toLocaleDateString("en-CA", { timeZone: "America/Martinique" }); // jour local, comme le site
     await withNext(db, async http => {
       const post = body => http("/api/site-operations", { method: "POST", body: JSON.stringify(body) });
       const equipment = await post({ action: "save_equipment", site_id: site.id, payload });

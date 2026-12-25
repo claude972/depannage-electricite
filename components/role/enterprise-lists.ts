@@ -98,7 +98,7 @@ export function siteAlerts(
   compliance: ComplianceRecord[],
   interventions: Intervention[],
   quotes: Quote[],
-  today = new Date().toISOString().slice(0, 10),
+  today = new Date().toLocaleDateString("en-CA", { timeZone: "America/Martinique" }),
 ) {
   const siteInterventions = new Set(
     interventions.filter((i) => i.site_id === siteId).map((i) => i.id),
