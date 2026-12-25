@@ -1,5 +1,6 @@
 import { z } from "zod";
 import {
+  ApiError,
   authenticatedClient,
   apiError,
   assertOrigin,
@@ -13,6 +14,19 @@ const schema = z
     body: z.string().trim().max(2000),
   })
   .strict();
+// The author's own review of a dossier, so that the app stops offering a form already sent.
+export async function GET(request: Request) {
+  try {
+    const { db, user } = await authenticatedClient(request);
+    const id = uuid.safeParse(new URL(request.url).searchParams.get("intervention_id"));
+    if (!id.success) throw new ApiError(422, "Dossier invalide.");
+    const { data, error } = await db.from("reviews").select("rating,body,created_at").eq("intervention_id", id.data).eq("author_id", user.id).maybeSingle();
+    dbError(error);
+    return Response.json({ review: data }, { headers: { "Cache-Control": "private, no-store" } });
+  } catch (error) {
+    return apiError(error);
+  }
+}
 export async function POST(request: Request) {
   try {
     assertOrigin(request);

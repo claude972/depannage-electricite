@@ -30,7 +30,7 @@ export { GET } from '@/lib/features/warranty-history/handler';
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
-    const { db } = await authenticatedClient();
+    const { db } = await authenticatedClient(request);
     const input = await validated(request, schema);
     if (
       input.action === "request" &&

@@ -123,7 +123,7 @@ test("lecture ponctuelle ?id : résumé anonymisé ; 404 ⇒ « plus disponible 
   await h.ctrl.open(id(2));
   assert.equal(h.get().point?.phase, "gone");
   assert.deepEqual(h.get().items.map((o) => o.id), [id(1)], "404 removes the offer locally");
-  assert.match(html(createElement(p.AvailableMissionsPanel as never, { initial: h.get(), onAccept: async () => true, onOpenAccepted() {} } as never)), /Cette offre n’est plus disponible avec vos droits actuels\./);
+  assert.match(html(createElement(p.AvailableMissionsPanel as never, { initial: h.get(), onAccept: async () => true, onOpenAccepted() {} } as never)), /Cette offre n’est plus disponible : elle a été prise par un autre artisan, ou annulée\./);
   assert.ok(h.calls.every((c) => c === "list" || c.startsWith("list?cursor=") || c.startsWith("point?id=")), "only /api/artisan/missions is requested");
   const src = readFileSync("components/features/available-missions/available-missions-model.ts", "utf8") + readFileSync("components/features/available-missions/available-missions-panel.tsx", "utf8");
   assert.doesNotMatch(src, /\/api\/interventions|\/api\/workspace|openIntervention|session\./, "no private dossier route from the leaf");

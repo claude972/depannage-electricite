@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { openBrowserAsync } from 'expo-web-browser';
 import { z } from 'zod';
 import { Action, Card, Copy, ReadState } from './ui';
@@ -44,12 +44,19 @@ const validity = (value: z.infer<typeof terms>) => !value || value.validity === 
   : value.validity === 'expired' ? `Validité expirée depuis le ${day(value.valid_until)}` : `Valable jusqu’au ${day(value.valid_until)}`;
 const rate = (value: number) => Number.isFinite(value) ? ` ${value.toLocaleString('fr-FR')} %` : '';
 
-export function DossierDocuments({ id, token, actor, artisan, payments }: { id: string; token: string; actor: string; artisan: boolean; payments?: Payment[] }) {
+export function DossierDocuments({ id, token, actor, artisan, payments, version }: { version?: string; id: string; token: string; actor: string; artisan: boolean; payments?: Payment[] }) {
   const quotes = useResource(`/api/quote-documents?intervention_id=${id}`, overview, token, actor);
   // Factures lisibles par leur destinataire, son organisation ou l’artisan émetteur (droits décidés par le serveur).
   const bills = useResource(`/api/invoices?intervention_id=${id}&limit=50`, invoices, token, actor);
   const [pieceLimit, setPieceLimit] = useState(25);
   const files = useResource(`/api/documents/history?intervention_id=${id}&limit=${pieceLimit}`, pieces, token, actor);
+  // A quote sent, decided or invoiced on this very screen must not leave the lists below behind it.
+  const seen = useRef(version), { reload: rereadQuotes } = quotes, { reload: rereadBills } = bills, { reload: rereadFiles } = files;
+  useEffect(() => {
+    if (seen.current === version) return;
+    seen.current = version;
+    rereadQuotes(); rereadBills(); rereadFiles();
+  }, [version, rereadQuotes, rereadBills, rereadFiles]);
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
   async function run(key: string, work: () => Promise<void>) {

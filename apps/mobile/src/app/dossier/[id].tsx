@@ -26,6 +26,7 @@ import { useSession } from '@/lib/session';
 import { stripeMode, supabaseOrigin } from '@/lib/config';
 import { trustedCheckoutUrl } from '@/lib/checkout-url';
 import { ReviewForm } from '@/components/review-form';
+import { WarrantyCard } from '@/components/warranty-card';
 import { quoteDraftKey, reportDraftKey } from '@/lib/draft-store';
 import { orderReference } from '../../../../../shared/order-reference';
 
@@ -213,7 +214,7 @@ export default function Dossier() {
         {job.site_id && quote.status === 'sent' && <NativeApprovalWorkflow quoteId={quote.id}/>}
         {owner&&quote.status==='sent'&&job.status==='quoted'&&<>
           <Action label="Accepter ce devis" disabled={busy} onPress={()=>confirm('Accepter ce devis ?', `Le montant total est de ${euros(quote.total_cents)} TTC.`,()=>action({action:'accept_quote',quote_id:quote.id}))}/>
-          <Field label="Motif si vous refusez" value={reason} onChangeText={setReason} maxLength={2000}/>
+          <Field label="Motif du refus (obligatoire pour refuser)" value={reason} onChangeText={setReason} maxLength={2000}/>
           <Action secondary label="Refuser ce devis" disabled={busy||!reason.trim()} onPress={()=>confirm('Refuser ce devis ?', 'Le motif sera transmis à l’artisan.',()=>operation({action:'reject_quote',quote_id:quote.id,reason:reason.trim()}))}/>
         </>}
       </Card>)}
@@ -242,7 +243,8 @@ export default function Dossier() {
         </>}
       </Card>}
       </View>
-      {owner && job.status==='paid' && token && <ReviewForm id={id} token={token} />}
+      {owner && job.status==='paid' && token && auth && <ReviewForm key={'review:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} />}
+      {owner && job.status==='paid' && token && auth && <WarrantyCard key={'warranty:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} />}
       {!owner && !artisan && token && auth && <AdminDossierPanel id={id} token={token} actor={auth.user.id} status={job.status} artisanId={job.artisan_id ?? null} clientId={job.client_id ?? null} onChanged={data.reload} />}
       {owner && job.status==='requested' && token && data.data?.documents.status==='ok' && <OfferPhotoConsent id={id} token={token} documents={data.data.documents.items} onUploaded={data.reload} />}
       {data.data?.documents.status==='ok'&&data.data.documents.items.length>0&&<Card><Copy kind="subtitle">Pièces du dossier</Copy>
@@ -254,7 +256,7 @@ export default function Dossier() {
         </View>)}
         {data.data.documents.limited&&<Copy kind="muted">Les pièces les plus récentes sont affichées.</Copy>}
       </Card>}
-      {token && auth && <DossierDocuments key={'docs:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} artisan={artisan} payments={payments} />}
+      {token && auth && <DossierDocuments key={'docs:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} artisan={artisan} payments={payments} version={[job.status, ...(quotes ?? []).map(quote => `${quote.id}:${quote.status}`)].join('|')} />}
       {data.data?.payments.status === 'ok' && (data.data.payments.limited || data.data.payments.incomplete) && <Copy kind="muted">L’historique des règlements est partiel. Vérifiez le suivi du règlement avant toute nouvelle tentative.</Copy>}
       {data.data?.quotes.status === 'ok' && data.data.quotes.limited && <Copy kind="muted">Les devis affichés sont limités aux plus récents.</Copy>}
       {data.data?.payments.status === 'error' && <Copy kind="error">Les règlements n’ont pas pu être chargés. Actualisez le dossier pour vérifier leur état.</Copy>}

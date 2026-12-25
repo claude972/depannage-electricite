@@ -7,6 +7,7 @@ import { Action, BookingProgress, Card, Copy, Field, ReadState, Screen } from '@
 import { BookingPhotoPicker, BookingPhotoReceipt } from '@/components/booking-photo';
 import type { PendingPhoto } from '@/lib/intervention-drafts';
 import { BookingLocationField } from '@/components/booking-location-field';
+import { SavedAddressChoices } from '@/components/saved-address-choices';
 import type { BookingLocation } from '../../../../shared/booking-location';
 import { ApiFailure, api, useResource } from '@/lib/api';
 import { hasPrivateLocation, locationCapability } from '@/lib/booking-location';
@@ -47,6 +48,7 @@ function ClientRequest({ actor, token, profile }: { actor: string; token: string
   const [step, setStep] = useState(0);
   const [address, setAddress] = useState(''), [postal, setPostal] = useState(''), [city, setCity] = useState(typeof commune === 'string' ? commune.trim().slice(0, 120) : '');
   const [location, setLocation] = useState<BookingLocation>();
+  const [locationReset, setLocationReset] = useState(0);
   const [photo, setPhoto] = useState<PendingPhoto>();
   const [picking, setPicking] = useState(false);
   const [urgency, setUrgency] = useState<'urgent' | 'scheduled' | null>(() => urgence === 'urgent' || urgence === 'scheduled' ? urgence : null);
@@ -185,7 +187,10 @@ function ClientRequest({ actor, token, profile }: { actor: string; token: string
       {shownUrgency === 'urgent' && <Copy kind="muted">{URGENCY_NOTICE}</Copy>}
     </Card>}
     {progress === 1 && <Card>
-      <BookingLocationField value={{ address, postal_code: postal, city }} location={location} disabled={disabled} onChange={(value, nextLocation) => {
+      {!disabled && <SavedAddressChoices token={token} actor={actor} selected={{ address, postal_code: postal, city }} onChoose={saved => {
+        setAddress(saved.address); setPostal(saved.postal_code); setCity(saved.city); setLocation(undefined); setLocationReset(value => value + 1);
+      }} />}
+      <BookingLocationField key={locationReset} value={{ address, postal_code: postal, city }} location={location} disabled={disabled} onChange={(value, nextLocation) => {
         setAddress(value.address); setPostal(value.postal_code); setCity(value.city); setLocation(nextLocation);
       }} />
       {!profile.first_name?.trim() && <Field label="Prénom" value={firstName} onChangeText={setFirstName} autoComplete="given-name" maxLength={60} />}

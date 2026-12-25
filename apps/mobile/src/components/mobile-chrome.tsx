@@ -62,6 +62,6 @@ export function MobileTabBar({ items }: { items: { label: string; icon: Glyph; s
 const styles = StyleSheet.create({
   tabsArea: { paddingTop: 6, paddingHorizontal: 12 },
   tabs: { flexDirection: 'row', gap: 2, borderWidth: 1, borderRadius: 999, padding: 4, width: '100%', maxWidth: 370, alignSelf: 'center', boxShadow: '0 4px 18px #101b3c18' },
-  tab: { flex: 1, minWidth: 0, minHeight: 46, justifyContent: 'center', alignItems: 'center', gap: 3, borderRadius: 24, padding: 2 },
+  tab: { flex: 1, minWidth: 0, minHeight: 46, justifyContent: 'center', alignItems: 'center', gap: 3, borderRadius: 24, padding: 2, overflow: 'hidden' },
   tabLabel: { fontFamily: 'JakartaMedium', fontSize: 12, lineHeight: 18, textAlign: 'center', alignSelf: 'stretch' },
 });

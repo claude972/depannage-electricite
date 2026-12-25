@@ -17,7 +17,7 @@ const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-r
 
 export async function GET(request: Request) {
   try {
-    const { db, user } = await authenticatedClient();
+    const { db, user } = await authenticatedClient(request);
     const actor = uuid.parse(user.id), params = new URL(request.url).searchParams;
     const parsed = uuid.nullable().safeParse(params.get('intervention_id'));
     if (request.url.length > 2048 || !parsed.success || [...params.keys()].some(k => !['intervention_id', 'cursor'].includes(k) || params.getAll(k).length !== 1)) {
