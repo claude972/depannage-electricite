@@ -111,8 +111,9 @@ test("wiring : identity fence passed by every caller; out-of-cache paid dossier 
   // Owner proof: the requester id goes to every client / enterprise panel (normal and point-read detail).
   assert.match(client, /ownerId=\{i\.client_id\}/);
   assert.match(client, /ownerId=\{presence\.detail\.intervention\.client_id\}/);
-  assert.match(ent, /ownerId=\{intervention\.client_id\}/);
-  assert.match(ent, /ownerId=\{presence\.detail\.intervention\.client_id\}/);
+  // Organisation: whoever can write on the site of the dossier (server: owns_intervention).
+  assert.match(ent, /canManage=\{canOperate\}/);
+  assert.match(ent, /canManage=\{c\.authority\.canWriteSite\(presence\.detail\.intervention\.site_id\)\}/);
   const forms = readFileSync(path.join(ROOT, "components/app/forms.tsx"), "utf8");
   assert.match(forms, /: claimRole && isOwner && claimAllowed\(hs, interventionId\);/);
   assert.match(forms, /<WarrantyPanelBody key=\{`\$\{ctx\.userId\(\) \?\? "-"\}\|\$\{ctx\.generation\(\)\}\|\$\{props\.interventionId \?\? "\*"\}`\}/, "state isolated by identity + generation + dossier");

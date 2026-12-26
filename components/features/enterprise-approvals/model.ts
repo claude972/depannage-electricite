@@ -12,6 +12,7 @@
 // Bound at render to identity + organization + site (+ status filter / approval id); late replies
 // dropped; 401/403/404 ⇒ cleared + inaccessible; 422 on a next page ⇒ page 1. No decision right here.
 import { z } from "zod";
+import { approvalClosed } from "../../../lib/features/enterprise-approvals/state";
 
 export const APPROVALS_LIMIT = 50;
 export type StatusFilter = "all" | "pending" | "approved" | "rejected";
@@ -41,6 +42,8 @@ const row = z
   })
   .strict();
 export type ApprovalRow = z.infer<typeof row>;
+/** Status to show: "closed" when the stored « pending » no longer waits for anybody. */
+export const approvalState = (r: ApprovalRow) => (approvalClosed(r.status, r.quote.status, r.intervention.status) ? "closed" : r.status);
 const listSchema = z
   .object({ items: z.array(row).max(APPROVALS_LIMIT), page: z.object({ limit: z.literal(APPROVALS_LIMIT), has_more: z.boolean(), next_cursor: z.string().regex(/^[A-Za-z0-9_-]{1,700}$/).nullable() }).strict() })
   .strict();
@@ -106,7 +109,7 @@ export const APPROVALS_COPY = {
   pointInaccessible: "Cette approbation est introuvable ou inaccessible avec votre compte.",
   chooseOrg: "Choisissez une organisation pour voir ses approbations.",
   more: "Afficher plus",
-  noRule: "Aucune règle d’approbation pour ce site (vérifié par le serveur).",
+  noRule: "Aucune règle d’approbation pour ce site.",
 } as const;
 type Context = { generation(): number; userId(): string | null };
 const identityOf = (c: Context) => `${c.userId() ?? "-"}|${c.generation()}`;

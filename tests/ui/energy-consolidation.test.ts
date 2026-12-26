@@ -77,7 +77,7 @@ test("couverture incomplète ⇒ aucun total, avec les raisons ; complète ⇒ t
   assert.match(out, /Restaurant QA : aucun compteur déclaré\./);
   const complete = text(view(report()));
   assert.match(complete, /Total des relevés déclarés 1,5 kWh · 3,00 €/);
-  assert.match(complete, /ce n’est pas la consommation réelle exhaustive du site/);
+  assert.match(complete, /un relevé oublié n’est pas compté/);
 });
 
 test("comparaison seulement si le serveur la dit comparable (sinon la raison, aucun écart)", () => {

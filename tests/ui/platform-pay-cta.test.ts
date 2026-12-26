@@ -30,7 +30,7 @@ test("client and enterprise use the amount-free action; the base quote is never 
   assert.match(client, /<PlatformPayAction\s+demo=\{demo\}[\s\S]{0,200}?session\.checkout\(accepted\.id\)/);
   assert.match(ent, /<PlatformPayAction\s+demo=\{false\}[\s\S]{0,200}?session\.checkout\(acceptedQuote\.id\)/);
   // Enterprise: the server total (quote + amendments) when present; otherwise the base is labelled as such.
-  assert.match(ent, /acceptedQuote\.accepted_total_cents !== undefined \?[\s\S]{0,200}?Devis et avenants acceptés \(calcul serveur\)[\s\S]{0,200}?: \([\s\S]{0,120}?Devis initial accepté/);
+  assert.match(ent, /acceptedQuote\.accepted_total_cents !== undefined \?[\s\S]{0,200}?Devis et avenants acceptés<[\s\S]{0,200}?: \([\s\S]{0,120}?Devis initial accepté/);
   assert.doesNotMatch(ent, /<span>Montant à régler<\/span>\s*<strong>\{money\(acceptedCommittedCents\(acceptedQuote\)\)\}/);
   const art = readFileSync("components/role/artisan-space.tsx", "utf8");
   assert.match(art, /`Devis initial accepté : \$\{money\(accepted\.total_cents\)\}`/);

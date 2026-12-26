@@ -51,7 +51,8 @@
   flex-wrap: wrap;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: 12px 16px;
+  margin-bottom: 14px;
 }
 .sectionHead h3 {
   margin: 0 0 4px;

@@ -7,6 +7,7 @@ import {
   dbError,
 } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
+import { approvalClosed } from "@/lib/features/enterprise-approvals/state";
 const date = z.string().regex(/^\d{4}-\d{2}-\d{2}$/);
 const schema = z.discriminatedUnion("action", [
   z
@@ -59,6 +60,7 @@ const schema = z.discriminatedUnion("action", [
     })
     .strict(),
 ]);
+type ApprovalSource = { status: string; quote?: { status: string; intervention?: { status: string } | null } | null };
 export async function GET(request: Request) {
   try {
     // Session web (cookie) ou application mobile (Bearer) : mêmes droits, vérifiés par la base.
@@ -67,7 +69,7 @@ export async function GET(request: Request) {
       db.from("approval_rules").select("*").limit(200),
       db
         .from("approvals")
-        .select("*")
+        .select("*,quote:quotes!approvals_quote_id_fkey(status,intervention:interventions!quotes_intervention_id_fkey(status))")
         .order("created_at", { ascending: false })
         .limit(200),
       db
@@ -90,7 +92,11 @@ export async function GET(request: Request) {
     return Response.json(
       {
         approval_rules: results[0].data,
-        approvals: results[1].data,
+        // `closed`: stored as pending, but its quote or dossier no longer waits for a decision.
+        approvals: (results[1].data as unknown as ApprovalSource[] | null)?.map(({ quote, ...approval }) => ({
+          ...approval,
+          closed: !!quote?.intervention && approvalClosed(approval.status, quote.status, quote.intervention.status),
+        })) ?? [],
         contracts: results[2].data,
         compliance_records: results[3].data,
         audit: results[4].data,

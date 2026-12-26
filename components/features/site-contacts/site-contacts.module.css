@@ -1,6 +1,7 @@
 /* ENT-04 site contacts panel. --ui-* tokens only (palette B), light/dark, 44 px+ targets, focus. */
 .panel {
   display: grid;
+  align-content: start;
   gap: 14px;
   padding: 20px;
   border: 1px solid var(--ui-border);

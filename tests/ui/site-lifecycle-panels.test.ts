@@ -20,7 +20,7 @@ const AT = "2026-11-01T10:00:00.000Z";
 const site = (over: Record<string, unknown> = {}) => ({ id: SITE, organization_id: ORG, name: "Résidence Les Palmiers", address: "12 rue des Flamboyants, Fort-de-France", access_notes: "Badge au gardien", opening_hours: [{ day: 1, opens: "08:00", closes: "12:00" }], type: "syndic", budget_cents: 500000, settings_version: 3, archived_at: null, created_at: AT, ...over });
 const res = (status: number, body: unknown = null) => ({ status, body, retryAfter: null });
 const settings = (over: Record<string, unknown> = {}, canWrite = true) => res(200, { site: site(over), can_write: canWrite });
-const replyFor = (cmd: Model.SiteCommand) => res(200, { site: site({ settings_version: cmd.expected_version + 1, ...(cmd.action === "save" ? cmd.values : { archived_at: "2026-11-07T10:00:00.000Z" }) }) });
+const replyFor = (cmd: Model.SiteCommand) => res(200, { site: site({ settings_version: cmd.expected_version + 1, ...(cmd.action === "save" ? cmd.values : { archived_at: cmd.action === "restore" ? null : "2026-11-07T10:00:00.000Z" }) }) });
 function memStore() { const map = new Map<string, string>(); return { map, store: { get: (k: string) => map.get(k) ?? null, set: (k: string, v: string) => (map.set(k, v), true), remove: (k: string) => void map.delete(k) } }; }
 const api = (h: { calls: { kind: string; body?: unknown; stored?: string | null; after?: string | null; state?: string }[] }, reads: Model.SlResult[], posts: ((c: Model.SiteCommand) => Model.SlResult | Promise<Model.SlResult>)[], store: Model.SlStore, pages: Model.SlResult[] = []): Model.SlApi => ({
   settings: async () => (h.calls.push({ kind: "GET" }), reads.shift() ?? settings()),
@@ -108,15 +108,27 @@ test("réponse perdue / 503 / rechargement ⇒ même commande ; 409 ⇒ aucun re
   }
 });
 
-test("archivage : sens unique, confirmé, version attendue ; archivé ⇒ lecture seule sans formulaire", async () => {
+test("archivage : confirmé, version attendue ; archivé ⇒ lecture seule sans formulaire ; restauration réservée au propriétaire", async () => {
   const h = settingsHarness({ reads: [settings(), settings({ settings_version: 4, archived_at: "2026-11-07T10:00:00.000Z" }, false)], posts: [replyFor] });
   await h.c.load();
   await h.c.archive();
   same([(h.calls[1].body as Model.ArchiveCommand), h.get().site!.archived_at !== null, h.get().canWrite], [{ command_id: NEW(1), expected_version: 3, action: "archive" }, true, false]);
   const html = renderToString(createElement(ui.SiteSettingsPanel, { siteId: SITE, initial: h.get() }));
-  assert.match(text(html), /Site archivé : il reste consultable en lecture seule\. La restauration n’est pas proposée/);
-  assert.doesNotMatch(html, /data-sl-form|data-sl-archive=|Restaurer/);
-  assert.doesNotMatch(readFileSync("components/features/site-lifecycle/site-lifecycle-model.ts", "utf8"), /action: "restore"|"unarchive"/);
+  assert.match(text(html), /Site archivé : il reste consultable en lecture seule\. Seul le propriétaire de l’organisation peut le restaurer/);
+  assert.doesNotMatch(html, /data-sl-form|data-sl-archive=|data-sl-restore/);
+  assert.equal(await h.c.restore(), false, "no restoration without the server’s can_restore");
+  assert.equal(h.calls.filter((c) => c.kind === "POST").length, 1);
+  // Owner: the same versioned command, confirmed on screen; the site becomes writable again.
+  const archived = res(200, { site: site({ archived_at: AT }), can_write: false, can_restore: true });
+  const owner = settingsHarness({ reads: [archived, settings({ settings_version: 4 })], posts: [replyFor] });
+  await owner.c.load();
+  const panel = renderToString(createElement(ui.SiteSettingsPanel, { siteId: SITE, initial: owner.get() }));
+  assert.match(panel, /data-sl-restore=""/);
+  assert.match(text(panel), /Vous pouvez le restaurer/);
+  assert.equal(await owner.c.restore(), true);
+  same(owner.calls[1].body, { command_id: NEW(1), expected_version: 3, action: "restore" });
+  same([owner.get().site!.archived_at, owner.get().canWrite, owner.get().notice], [null, true, m.SL_COPY.restoredDone]);
+  assert.equal(m.parseSettings({ site: site(), can_write: true, can_restore: true }, SITE), null, "an active site has nothing to restore");
 });
 
 test("lecture seule (can_write faux) : aucun formulaire ni POST ; écriture : formulaire + archivage confirmé", async () => {
@@ -140,7 +152,7 @@ test("portefeuille : onglets actifs / archivés, pagination « after », jamais 
   let s: Model.ListState = { ...m.LIST_INITIAL };
   const c = m.createListController({ api: () => api({ calls }, [], [], memStore().store, pages), organizationId: ORG, context: { generation: () => 0, userId: () => USER }, get: () => s, set: (n) => (s = n) });
   await c.load("active");
-  assert.match(text(renderToString(createElement(ui.OrganizationSitesList, { organizationId: ORG, initial: s }))), /50 site\(s\) affiché\(s\)\. D’autres sites existent : affichez la suite\./);
+  assert.match(text(renderToString(createElement(ui.OrganizationSitesList, { organizationId: ORG, initial: s }))), /50 sites affichés\. D’autres sites existent : affichez la suite\./);
   await c.more();
   same([s.sites.length, s.nextAfter, calls.map((x) => [x.state, x.after])], [51, null, [["active", null], ["active", SID(59)]]]);
   assert.doesNotMatch(text(renderToString(createElement(ui.OrganizationSitesList, { organizationId: ORG, initial: s }))), /D’autres sites existent|data-sl-more/);

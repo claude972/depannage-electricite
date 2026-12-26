@@ -8,11 +8,11 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const HEADERS = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 const LIMIT = 1000;
+// Short headers for a spreadsheet; the « Rapports » screen says what each amount covers.
 const csvHeader = [
-  "Site", "Activité", "Budget déclaré EUR", "Devis acceptés avec avenants EUR", "Devis acceptés actifs EUR",
-  "Paiements Stripe enregistrés EUR (pas contrôle banque direct)", "Reçus sur place historiques déclarés EUR (pas banque)",
-  "Paiements non vérifiés EUR", "Remboursements confirmés enregistrés EUR", "Dépense client nette EUR (pas revenu artisan)",
-  "Engagement actif restant EUR (pas dette recalculée)", "Interventions", "Données financières complètes",
+  "Site", "État", "Activité", "Budget (€)", "Devis acceptés (€)", "Devis acceptés actifs (€)", "Payé en ligne (€)",
+  "Réglé sur place, déclaré (€)", "Paiements à vérifier (€)", "Remboursé (€)", "Dépense nette (€)", "Reste engagé (€)",
+  "Interventions", "Montants complets",
 ].map(csvCell).join(";");
 const pageSchema = z.array(reportRow).max(LIMIT);
 
@@ -33,6 +33,15 @@ async function readPage(db: Database, { site, organization }: Scope, after: stri
       return (site !== null && row.site_id !== site) || (previous !== null && row.site_id <= previous);
     })) throw new ApiError(503, "Le rapport est incomplet. Réessayez.");
   if (site && !rows.length) throw new ApiError(404, "Ce site est introuvable.");
+  // An archived site keeps its amounts in the report: it is named as such, on screen and in the file.
+  if (rows.length) {
+    const query = db.from("sites").select("id").not("archived_at", "is", null).gte("id", rows[0].site_id).lte("id", rows[rows.length - 1].site_id);
+    if (organization) query.eq("organization_id", organization);
+    const archived = await query.limit(LIMIT);
+    dbError(archived.error);
+    const ids = new Set(z.array(z.object({ id: z.uuid() })).max(LIMIT).parse(archived.data).map(item => item.id));
+    for (const row of rows) row.archived = ids.has(row.site_id);
+  }
   const remaining = count - rows.length;
   return { rows, remaining, next: remaining ? rows[rows.length - 1].site_id : null };
 }
@@ -40,7 +49,7 @@ async function readPage(db: Database, { site, organization }: Scope, after: stri
 function csvRow(row: FinancialSiteReport) {
   const cents = [row.budget_cents, row.accepted_cents, row.active_accepted_cents, row.paid_cents,
     row.declared_paid_cents, row.unverified_paid_cents, row.refunded_cents, row.net_paid_cents, row.committed_cents];
-  return [row.name, SITE_TYPE_LABELS[row.type], ...cents.map(value => (value / 100).toFixed(2)), row.interventions,
+  return [row.name, row.archived ? "Archivé" : "Actif", SITE_TYPE_LABELS[row.type], ...cents.map(value => (value / 100).toFixed(2).replace(".", ",")), row.interventions,
     row.financial_complete ? "oui" : "non"].map(csvCell).join(";");
 }
 

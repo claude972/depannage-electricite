@@ -381,6 +381,8 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
   // One workspace read, applied in place; the outcome is explicit so a caller can tell « loaded
   // and still absent » from « failed » (WEB-DEEPLINK-REFRESH-001). Only the refresh coordinator
   // calls it, so two reads are never in flight at once.
+  /** Organisations of the last read, per account: tells a lost access from an account without any. */
+  const knownOrgsRef = useRef<{ user: string; ids: string[] }>({ user: "", ids: [] });
   const readWorkspace = useCallback(
     (): Promise<ReadResult> =>
       createWorkspaceReader({
@@ -399,17 +401,20 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
           setRefreshedAt(Date.now());
           // An organisation or site that vanished from the authorised workspace is no longer a
           // valid context: drop it (and the professional data loaded for it) immediately.
+          const known = knownOrgsRef.current;
           const kept = validateContext(
             ws.organizations ?? [],
             ws.sites ?? [],
             activeOrgRef.current,
             activeSiteRef.current,
+            known.user === profileOfWs.id ? known.ids : [],
           );
+          knownOrgsRef.current = { user: profileOfWs.id, ids: (ws.organizations ?? []).map((o) => o.id) };
           if (kept.organizationDropped) {
             setActiveOrganizationId("");
             setActiveSiteId("");
             setProfessional(EMPTY_PROFESSIONAL);
-            setNotice("L’organisation active n’est plus accessible depuis votre compte. Le périmètre a été réinitialisé.");
+            setNotice("Vous n’avez plus accès à cette organisation. Ses informations ont été retirées de l’écran.");
           } else if (kept.siteId !== activeSiteRef.current) setActiveSiteId("");
         },
         signOut: (message) => {
@@ -446,7 +451,11 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     try {
       const result = await api<ProfessionalData>("/api/professional");
       if (my !== seq.current) return;
-      setProfessional({ ...EMPTY_PROFESSIONAL, ...result });
+      setProfessional({
+        ...EMPTY_PROFESSIONAL,
+        ...result,
+        approvals: (result.approvals ?? []).map((a) => (a.closed ? { ...a, status: "closed" } : a)),
+      });
       setCapabilities((c) => ({ ...c, professional: "available" }));
     } catch (e) {
       if (my !== seq.current) return;
@@ -2621,7 +2630,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         },
         permissions: {
           can_manage: me?.role === "owner",
-          site_scoped_roles: false,
+          site_scoped_roles: true,
           automated_invitation_email: false,
         },
       };

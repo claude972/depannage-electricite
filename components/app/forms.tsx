@@ -1560,7 +1560,12 @@ export function SiteForm({
     organization_name?: string;
   }) => Promise<void>;
 }) {
-  const [open, setOpen] = useState(false);
+  // First site: the form is what the person came for, so it is open with the cursor in it.
+  const [open, setOpen] = useState(firstSite);
+  const firstField = useRef<HTMLInputElement>(null);
+  useEffect(() => {
+    if (firstSite) firstField.current?.focus({ preventScroll: true });
+  }, [firstSite]);
   const [organizationName, setOrganizationName] = useState("");
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
@@ -1594,6 +1599,7 @@ export function SiteForm({
           {firstSite && (
             <Field label="Nom de votre entreprise ou syndic" hint="Il apparaît dans votre espace et dans les invitations de vos collaborateurs. Vous pourrez le modifier.">
               <input
+                ref={firstField}
                 required
                 pattern=".*\S.*"
                 maxLength={160}
@@ -1993,18 +1999,18 @@ export function AuthForm({
           </Field>
         )}
         {mode === "login" && (
-          <button
-            type="button"
-            className="forgot-link"
-            onClick={() => onMode("reset")}
-          >
-            Mot de passe oublié ?
-          </button>
-        )}
-        {mode === "login" && (
-          <button type="button" className="forgot-link" onClick={() => onMode("confirm")}>
-            Lien de confirmation non reçu ?
-          </button>
+          <div className="auth-links">
+            <button
+              type="button"
+              className="forgot-link"
+              onClick={() => onMode("reset")}
+            >
+              Mot de passe oublié ?
+            </button>
+            <button type="button" className="forgot-link" onClick={() => onMode("confirm")}>
+              Lien de confirmation non reçu ?
+            </button>
+          </div>
         )}
         <button className="button primary full" type="submit" disabled={busy}>
           {busy
@@ -2887,6 +2893,7 @@ export function ProfessionalOperations({
   onSave,
   canWriteOrganization = true,
   canWriteSite = () => true,
+  canDecide = () => true,
   readOnlyReason = null,
   contracts,
   initialTab = "approvals",
@@ -2904,6 +2911,8 @@ export function ProfessionalOperations({
   canWriteOrganization?: boolean;
   /** Operational writes for a site (approval rules, compliance records, decisions). */
   canWriteSite?: (siteId: string) => boolean;
+  /** Site rule reserving the decision to the owner: the server refuses anybody else. */
+  canDecide?: (siteId: string) => boolean;
   /** Shown instead of a form when the member cannot write. */
   readOnlyReason?: string | null;
   /** ENT-13 live contracts: active organisation + identity fence. Absent (or no organisation) ⇒
@@ -3000,7 +3009,8 @@ export function ProfessionalOperations({
         );
         return;
       }
-      const response = await fetch("/api/reports?format=csv", {
+      const scope = contracts?.organizationId ? `&organization_id=${contracts.organizationId}` : "";
+      const response = await fetch(`/api/reports?format=csv${scope}`, {
         cache: "no-store",
       });
       if (!response.ok) {
@@ -3016,6 +3026,41 @@ export function ProfessionalOperations({
       setError((e as Error).message);
     }
   }
+  // "closed": the quote was refused or replaced, or the request cancelled. Nobody has to decide any more.
+  const waiting = data.approvals.filter((a) => a.status === "pending");
+  const settled = data.approvals.filter((a) => a.status !== "pending");
+  const approvalList = (rows: ProfessionalData["approvals"]) => (
+    <div className="approval-list">
+      {rows.map((a) => {
+        const q = quotes.find((q) => q.id === a.quote_id);
+        return (
+          <div key={a.id}>
+            <section>
+              <strong>{q ? money(q.total_cents) : "Devis à approuver"}</strong>
+              <p>{a.site_id ? sites.find((s) => s.id === a.site_id)?.name : "Site de l’intervention"}</p>
+              <span
+                className={`badge ${a.status === "approved" ? "status-paid" : a.status === "rejected" ? "status-cancelled" : a.status === "pending" ? "status-quoted" : ""}`}
+              >
+                {a.status === "approved" ? "Approuvé" : a.status === "rejected" ? "Refusé" : a.status === "pending" ? "En attente" : "Sans suite"}
+              </span>
+              {a.note && <p>{a.note}</p>}
+              {a.status === "pending" && canWriteSite(a.site_id || "") && !canDecide(a.site_id || "") && (
+                <p>La décision est réservée au propriétaire de l’organisation.</p>
+              )}
+            </section>
+            {a.status === "pending" && canWriteSite(a.site_id || "") && canDecide(a.site_id || "") && (
+              <ApprovalDecision
+                busy={busy}
+                onDecision={(decision, note) =>
+                  onSave({ action: "decide_approval", approval_id: a.id, decision, note })
+                }
+              />
+            )}
+          </div>
+        );
+      })}
+    </div>
+  );
   return (
     <section className="panel professional-operations">
       <div className="section-heading">
@@ -3068,54 +3113,19 @@ export function ProfessionalOperations({
         <div className="operations-grid">
           <div>
             <h3>Décisions en attente</h3>
-            {data.approvals.length ? (
-              <div className="approval-list">
-                {data.approvals.map((a) => {
-                  const q = quotes.find((q) => q.id === a.quote_id);
-                  return (
-                    <div key={a.id}>
-                      <section>
-                        <strong>
-                          {q ? money(q.total_cents) : "Devis à approuver"}
-                        </strong>
-                        <p>
-                          {a.site_id
-                            ? sites.find((s) => s.id === a.site_id)?.name
-                            : "Site de l’intervention"}
-                        </p>
-                        <span
-                          className={`badge ${a.status === "approved" ? "status-paid" : a.status === "rejected" ? "status-cancelled" : "status-quoted"}`}
-                        >
-                          {a.status === "approved"
-                            ? "Approuvé"
-                            : a.status === "rejected"
-                              ? "Refusé"
-                              : "En attente"}
-                        </span>
-                        {a.note && <p>{a.note}</p>}
-                      </section>
-                      {a.status === "pending" && canWriteSite(a.site_id || "") && (
-                        <ApprovalDecision
-                          busy={busy}
-                          onDecision={(decision, note) =>
-                            onSave({
-                              action: "decide_approval",
-                              approval_id: a.id,
-                              decision,
-                              note,
-                            })
-                          }
-                        />
-                      )}
-                    </div>
-                  );
-                })}
-              </div>
+            {waiting.length ? (
+              approvalList(waiting)
             ) : (
               <div className="operation-empty">
                 <Icon name="check" />
                 <p>Aucun devis ne nécessite d’approbation pour le moment.</p>
               </div>
+            )}
+            {settled.length > 0 && (
+              <>
+                <h3>Décisions rendues</h3>
+                {approvalList(settled)}
+              </>
             )}
             <h3>Règles enregistrées</h3>
             {data.approval_rules.map((r) => (
@@ -3938,6 +3948,7 @@ export function ApprovalDecision({
           placeholder="Votre note de validation ou le motif du refus…"
         />
       </Field>
+      <small>L’artisan ne voit pas ce commentaire.</small>
       {error && (
         <p className="inline-validation" role="alert">
           {error}

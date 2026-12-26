@@ -207,7 +207,7 @@ export const AL_COPY = {
   empty: "Aucun équipement ni aucune zone rattaché à ce dossier.",
   readOnly: "Lecture seule : vos droits ne permettent pas de modifier ces liens.",
   archived: "Site archivé : les liens restent consultables, aucune modification n’est possible.",
-  explicit: "Chaque lien est une action explicite : rien n’est rattaché automatiquement.",
+  explicit: "Rien n’est rattaché automatiquement : ajoutez chaque lien vous-même.",
   partialAssets: "Liste d’équipements et de zones partielle : certains libellés peuvent manquer.",
   unknownAsset: "libellé non chargé",
   more: "Afficher la suite de l’historique",

@@ -4,7 +4,7 @@
 import { useEffect, useRef, useState } from "react";
 import { LIST_INITIAL, POINT_INITIAL, createApprovalsApi, createListController, createPointController, listKey, listView, pointKey, pointView, type ApprovalsApi, type ListState, type PointState, type StatusFilter } from "./model";
 
-export { APPROVALS_COPY } from "./model";
+export { APPROVALS_COPY, approvalState } from "./model";
 export type { ApprovalPoint, ApprovalRow, StatusFilter } from "./model";
 type Ctx = { generation(): number; userId(): string | null };
 

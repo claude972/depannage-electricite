@@ -1,6 +1,6 @@
 "use client";
 // Enterprise site lifecycle: settings of ONE site (name, address, access notes, opening hours,
-// one-way archive) and the organisation portfolio (active / archived, « after » paging).
+// archive, restoration by the owner) and the organisation portfolio (active / archived, « after » paging).
 // Writes only when the server says can_write; versioned commands persisted before the POST.
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import {
@@ -10,6 +10,7 @@ import {
   SETTINGS_INITIAL,
   SL_COPY,
   canEdit,
+  canRestore,
   createListController,
   createSettingsController,
   createSlApi,
@@ -85,6 +86,7 @@ function SettingsInner({ siteId, api, context = DEFAULT_SL_CONTEXT, demo = false
   const [form, setForm] = useState<SiteForm | null>(null);
   const [errors, setErrors] = useState<FormErrors>({});
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [confirmRestore, setConfirmRestore] = useState(false);
 
   if (state.phase === "demo") return <p className={styles.note} role="note" data-sl="demo">{SL_COPY.demo}</p>;
   if (state.phase === "loading") return <p className={styles.muted} role="status" data-sl="loading">{SL_COPY.loading}</p>;
@@ -99,6 +101,7 @@ function SettingsInner({ siteId, api, context = DEFAULT_SL_CONTEXT, demo = false
 
   const site = state.site;
   const editable = canEdit(demo, state);
+  const restorable = canRestore(demo, state);
   const f = form ?? formFromSite(site);
   const update = (patch: Partial<SiteForm>) => setForm({ ...f, ...patch });
   const submit = async (e: FormEvent) => {
@@ -115,7 +118,7 @@ function SettingsInner({ siteId, api, context = DEFAULT_SL_CONTEXT, demo = false
         <span className={styles.meta}>{TYPE_LABEL[site.type]} · version {site.settings_version}</span>
       </div>
       {site.archived_at ? (
-        <p className={styles.note} data-sl-archived-note="">{SL_COPY.archived}</p>
+        <p className={styles.note} data-sl-archived-note="">{state.canRestore ? SL_COPY.archivedOwner : SL_COPY.archived}</p>
       ) : (
         !state.canWrite && <p className={styles.muted} data-sl-readonly="">{SL_COPY.readOnly}</p>
       )}
@@ -199,6 +202,22 @@ function SettingsInner({ siteId, api, context = DEFAULT_SL_CONTEXT, demo = false
           <dd>{hoursText(site)}</dd>
         </dl>
       )}
+      {restorable && !confirmRestore && (
+        <div className={styles.actions}>
+          <button type="button" className={styles.button} onClick={() => setConfirmRestore(true)} data-sl-restore="">Restaurer le site…</button>
+        </div>
+      )}
+      {restorable && confirmRestore && (
+        <div className={styles.confirm} role="alertdialog" aria-labelledby={`${uid}-restore`} data-sl-restore-confirm="">
+          <p id={`${uid}-restore`}>{SL_COPY.restoreConfirm}</p>
+          <div className={styles.actions}>
+            <button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => void controller.current?.restore().then(() => setConfirmRestore(false))} data-sl-restore-execute="">
+              Confirmer la restauration
+            </button>
+            <button type="button" className={styles.button} autoFocus onClick={() => setConfirmRestore(false)}>Annuler</button>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
@@ -211,6 +230,8 @@ export type OrganizationSitesListProps = {
   demo?: boolean;
   /** Opens a site (e.g. the site sheet). */
   onOpen?: (siteId: string) => void;
+  /** The server no longer knows this organisation for this account. */
+  onRefused?: () => void;
   initialState?: SiteState;
   /** Tests only. */
   initial?: ListState;
@@ -219,7 +240,7 @@ export function OrganizationSitesList(props: OrganizationSitesListProps) {
   const ctx = props.context ?? DEFAULT_SL_CONTEXT;
   return <ListInner key={`${ctx.userId() ?? "-"}|${ctx.generation()}|${props.demo ? "demo" : "live"}|${props.organizationId}`} {...props} />;
 }
-function ListInner({ organizationId, api, context = DEFAULT_SL_CONTEXT, demo = false, onOpen, initialState = "active", initial }: OrganizationSitesListProps) {
+function ListInner({ organizationId, api, context = DEFAULT_SL_CONTEXT, demo = false, onOpen, onRefused, initialState = "active", initial }: OrganizationSitesListProps) {
   const uid = useId();
   const [state, setRaw] = useState<ListState>(initial ?? (demo ? { ...LIST_INITIAL, state: initialState, phase: "demo" } : { ...LIST_INITIAL, state: initialState }));
   const ref = useRef(state);
@@ -241,6 +262,10 @@ function ListInner({ organizationId, api, context = DEFAULT_SL_CONTEXT, demo = f
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (state.phase === "unavailable") onRefused?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.phase]);
   const tabs: [SiteState, string][] = [["active", "Sites actifs"], ["archived", "Sites archivés"]];
   return (
     <section className={styles.panel} aria-labelledby={`${uid}-title`} data-sl-list={state.phase}>
