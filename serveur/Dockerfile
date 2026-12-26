@@ -26,6 +26,8 @@ COPY --from=construction --chown=node:node /app/.next ./.next
 COPY --from=construction /app/node_modules ./node_modules
 COPY --from=construction /app/public ./public
 COPY --from=construction /app/package.json /app/next.config.ts ./
+# next.config.ts le lit au démarrage.
+COPY --from=construction /app/lib/security-headers.ts ./lib/security-headers.ts
 COPY --from=construction /app/serveur/site.mjs ./serveur/site.mjs
 USER node
 EXPOSE 3000

@@ -277,3 +277,13 @@ scenario("administrator: typed twice, never on a command line", b => {
   const r = b.run("administrateur.sh", { input: answer("phrase secrète 42") }); assert.equal(r.code, 0, r.out);
   assert.ok(b.inputs().startsWith("proprietaire@example.test\nphrase secrète 42\nPrénom\nNom\n")); assert.ok(!b.journal().includes("phrase secrète")); assert.ok(!r.out.includes("phrase secrète"));
 });
+
+test("l'image du site contient tous les fichiers que next.config.ts lit au démarrage", () => {
+  const lire = (chemin: string) => readFileSync(new URL(`../${chemin}`, import.meta.url), "utf8");
+  const importes = [...lire("next.config.ts").matchAll(/from "\.\/([^"]+)"/g)].map((m) => `${m[1]}.ts`);
+  assert.ok(importes.length > 0);
+  for (const fichier of importes) {
+    assert.match(lire("serveur/Dockerfile"), new RegExp(`COPY --from=construction .*/app/${fichier.replaceAll(".", "\\.")} `), fichier);
+    assert.doesNotMatch(lire(fichier), /from "(\.|@\/)/, `${fichier} : un import de plus serait à copier aussi`);
+  }
+});
