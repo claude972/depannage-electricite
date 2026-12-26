@@ -4,7 +4,7 @@ import { applicationActions,artisanApplication,calendarDate,contractPage,approva
 const id='10000000-0000-4000-8000-000000000001';
 test('native artisan decision availability follows current state, never absent/draft dossier',()=>{
  assert.deepEqual(applicationActions('draft'),[]);assert.deepEqual(applicationActions('changes_requested'),[]);
- assert.deepEqual(applicationActions('submitted'),['approve','request_changes']);assert.deepEqual(applicationActions('approved'),['suspend']);assert.deepEqual(applicationActions('suspended'),['reinstate']);
+ assert.deepEqual(applicationActions('submitted'),['approve','request_changes','reject']);assert.deepEqual(applicationActions('approved'),['suspend']);assert.deepEqual(applicationActions('suspended'),['reinstate']);
  assert.equal(artisanApplication.parse({artisan_profile:null,credentials:[]}).artisan_profile,null);
  assert.equal(artisanApplication.safeParse({artisan_profile:{user_id:id,application_status:'submitted'},credentials:[]}).success,false);
 });

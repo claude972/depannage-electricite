@@ -1,11 +1,13 @@
 import { useCallback } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Action, Card, Copy, ReadState, Screen } from '@/components/ui';
+import { AdminSecondFactor } from '@/components/admin-second-factor';
 import { useWorkspace } from '@/lib/use-workspace';
 import { categories, timestamp } from '@/lib/contracts';
 import { orderReference } from '../../../../../shared/order-reference';
 
-export default function Threads() {
+export default function Messages() { return <AdminSecondFactor><Threads/></AdminSecondFactor>; }
+function Threads() {
   const router=useRouter(), state=useWorkspace(true);
   const reload=state.reload;
   useFocusEffect(useCallback(()=>{reload();},[reload]));

@@ -5,10 +5,10 @@ import { randomUUID } from 'expo-crypto';
 import { Action,Card,Copy,Field,ReadState } from './ui';
 import { api,useResource } from '@/lib/api';
 import { useWorkspace } from '@/lib/use-workspace';
-import { adminDossier,adminTickets,directoryDetail,directoryPage,dossierAuditLabels,reassigned,supportStatusLabels,ticketTriage,triageReceipt } from '@/lib/management-contracts';
+import { adminDossier,adminTickets,directoryDetail,directoryPage,dossierAuditLabel,reassigned,supportStatusLabels,ticketTriage,triageReceipt } from '@/lib/management-contracts';
 import { commissionRate,euros,participantsView,statuses,timestamp,type Job } from '@/lib/contracts';
 
-const REASSIGNABLE=['requested','assigned','quoted'];
+const REASSIGNABLE=['requested','assigned','quoted','accepted'];
 const REASON_MIN=10;
 const roleNames:Record<string,string>={client:'Client',manager:'Client entreprise',artisan:'Artisan',admin:'Exploitant'};
 const shortId=(value:string)=>'compte '+value.slice(0,8);
@@ -56,7 +56,7 @@ function Panel({id,token,actor,status,artisanId,clientId,onChanged}:Props){
   <Card><Copy kind="subtitle">Journal du dossier</Copy><Copy kind="muted">Actions enregistrées, de la plus récente à la plus ancienne.</Copy>
    {audit?.status==='ok'?<>
     {audit.items.length===0&&<Copy>Aucune action enregistrée dans le journal de ce dossier.</Copy>}
-    {audit.items.map(event=><View key={event.id} style={{gap:2}}><Copy>{dossierAuditLabels[event.action]??'Événement du dossier'} · {actorLabel(event.actor_id)}</Copy><Copy kind="muted">{timestamp(event.created_at)}</Copy></View>)}
+    {audit.items.map(event=><View key={event.id} style={{gap:2}}><Copy>{dossierAuditLabel(event)} · {actorLabel(event.actor_id)}</Copy><Copy kind="muted">{timestamp(event.created_at)}</Copy></View>)}
     <Copy kind="muted">{audit.limited?`Affichage limité aux ${audit.limit} dernières actions.`:'Toutes les actions du journal sont affichées.'}</Copy>
    </>:dossier.data&&<><Copy kind="error">Le journal du dossier est momentanément indisponible.</Copy></>}
    <Action secondary label="Recharger le journal" onPress={dossier.reload}/>
@@ -70,7 +70,7 @@ function Reassign({id,token,status,artisanId,artisanName,onSaved}:{id:string;tok
  const lock=useRef(false);
  const params=new URLSearchParams({kind:'artisans',approved:'true',limit:'25'});if(query)params.set('q',query);
  const found=useResource(query===null?null:'/api/admin/directory?'+params,directoryPage,token);
- const motive=reason.trim();
+ const motive=reason.trim(),consequence=status==='accepted'?'Le devis accepté par le client sera annulé et le rendez-vous supprimé.':'Les devis envoyés seront refusés et le rendez-vous supprimé.';
  const issue=!target&&!pending?'Choisissez un artisan approuvé ou la remise en attente.'
   :target&&target.id===artisanId?'Cet artisan est déjà attribué au dossier.'
   :pending&&!artisanId?'Le dossier est déjà en attente d’attribution.'
@@ -78,7 +78,7 @@ function Reassign({id,token,status,artisanId,artisanName,onSaved}:{id:string;tok
  function search(){const value=text.trim();setError(null);if(value&&value.length<2){setError('Saisissez au moins deux caractères pour rechercher un artisan.');return;}setQuery(value);}
  function submit(){
   if(issue||lock.current)return;
-  Alert.alert('Confirmer la réaffectation ?',(target?`Réaffecter ce dossier à ${target.name} ?`:'Remettre ce dossier en attente d’attribution ?')+' Les devis envoyés seront refusés et le rendez-vous supprimé.',[{text:'Revenir',style:'cancel'},{text:'Confirmer',onPress:()=>{
+  Alert.alert('Confirmer la réaffectation ?',(target?`Réaffecter ce dossier à ${target.name} ?`:'Remettre ce dossier en attente d’attribution ?')+' '+consequence,[{text:'Revenir',style:'cancel'},{text:'Confirmer',onPress:()=>{
    if(lock.current)return;lock.current=true;setBusy(true);setError(null);setNotice(null);
    void api(`/api/interventions/${id}/operations`,reassigned,{token,method:'POST',body:{action:'reassign',artisan_id:target?.id??null,reason:motive}})
     .then(()=>{setNotice(target?`Dossier réaffecté à ${target.name}.`:'Dossier remis en attente d’attribution.');setTarget(null);setPending(false);setReason('');setQuery(null);setText('');},
@@ -87,7 +87,7 @@ function Reassign({id,token,status,artisanId,artisanName,onSaved}:{id:string;tok
   }}]);
  }
  return <Card><Copy kind="subtitle">Réaffectation</Copy>{notice&&<Copy>{notice}</Copy>}
-  {!REASSIGNABLE.includes(status)?<Copy>Réaffectation impossible à ce stade : elle n’est possible qu’avant l’acceptation du devis (« {statuses.requested} », « {statuses.assigned} », « {statuses.quoted} »). Statut actuel : {statuses[status]}.</Copy>:<>
+  {!REASSIGNABLE.includes(status)?<Copy>Réaffectation impossible à ce stade : elle n’est possible qu’avant le début de l’intervention. Statut actuel : {statuses[status]}.</Copy>:<>
    <Copy>Artisan actuel : {artisanId?artisanName??'attribué':'aucun'}</Copy>
    <Field label="Rechercher un artisan approuvé" value={text} onChangeText={setText} maxLength={80} editable={!busy} returnKeyType="search" onSubmitEditing={search}/>
    <Action secondary label="Rechercher un artisan" disabled={busy} onPress={search}/>
@@ -97,7 +97,7 @@ function Reassign({id,token,status,artisanId,artisanName,onSaved}:{id:string;tok
    <Action secondary selected={pending} disabled={busy} label="Remettre en attente d’attribution" onPress={()=>{setPending(true);setTarget(null);setNotice(null);}}/>
    {(target||pending)&&<Copy>Choix : {target?target.name:'remise en attente d’attribution'}</Copy>}
    <Field label="Motif de la réaffectation (obligatoire)" value={reason} onChangeText={setReason} maxLength={1000} multiline editable={!busy}/>
-   <Copy kind="muted">Les devis envoyés et non acceptés sont refusés, le rendez-vous éventuel est supprimé et le motif est partagé avec les participants du dossier.</Copy>
+   <Copy kind="muted">{consequence} Le motif est partagé avec les participants du dossier.</Copy>
    {issue&&(target||pending||motive.length>0)&&<Copy kind="muted">{issue}</Copy>}
    {error&&<Copy kind="error">{error}</Copy>}
    <Action label={busy?'Enregistrement…':target||!pending?'Réaffecter le dossier':'Remettre le dossier en attente'} disabled={busy||Boolean(issue)} onPress={submit}/>

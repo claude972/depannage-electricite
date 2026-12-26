@@ -8,6 +8,7 @@ import { api, useResource } from '@/lib/api';
 import { history, participantsView, sent, threadState, timestamp } from '@/lib/contracts';
 import { sentLabel } from '@/lib/messages-read';
 import { useMessagesRead } from '@/lib/use-messages-read';
+import { AdminSecondFactor } from '@/components/admin-second-factor';
 import { useWorkspace } from '@/lib/use-workspace';
 import { BlockedPeople, MessageSafetyMenu, useMessageSafety } from '@/components/message-safety';
 import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
@@ -21,7 +22,7 @@ export default function Conversation() {
   const token=session?.access_token;
   if(!id)return <Screen><Copy kind="error">Conversation introuvable.</Copy></Screen>;
   if(!token||!session)return <Screen><Copy kind="muted">Connectez-vous pour ouvrir cette conversation.</Copy></Screen>;
-  return <ConversationThread key={`${session.user.id}:${token}:${id}`} id={id} token={token} profileId={session.user.id}/>;
+  return <AdminSecondFactor><ConversationThread key={`${session.user.id}:${token}:${id}`} id={id} token={token} profileId={session.user.id}/></AdminSecondFactor>;
 }
 
 function ConversationThread({id,token,profileId}:{id:string;token:string;profileId:string}) {

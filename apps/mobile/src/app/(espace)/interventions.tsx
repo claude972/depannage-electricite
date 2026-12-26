@@ -8,6 +8,7 @@ import { SafeAreaView } from 'react-native-safe-area-context';
 import { Action, Card, Copy, Field, ReadState, usePalette } from '@/components/ui';
 import { ArtisanAvailability } from '@/components/artisan-availability';
 import { AdminNativeInterventions } from '@/components/admin-native-interventions';
+import { AdminSecondFactor } from '@/components/admin-second-factor';
 import { JobCard } from '@/components/job-card';
 import { useWorkspace } from '@/lib/use-workspace';
 import { ArtisanOffers } from '@/components/artisan-offers';
@@ -32,7 +33,7 @@ export default function Interventions() {
   const requests = useClientRequests(client ? auth.session?.access_token : undefined, client ? profile?.id : undefined, segment);
   const reloadRequests = requests.reload;
   useFocusEffect(useCallback(()=>{reloadRequests();},[reloadRequests]));
-  if (profile?.role === 'admin') return <AdminNativeInterventions />;
+  if (profile?.role === 'admin') return <AdminSecondFactor><AdminNativeInterventions /></AdminSecondFactor>;
   const searchable = profile?.role === 'artisan' || profile?.role === 'manager';
   const noun = profile?.role === 'artisan' ? 'mission' : 'intervention';
   const own = (state.data?.interventions??[]).filter(job => profile?.role !== 'artisan' || job.artisan_id === profile.id);

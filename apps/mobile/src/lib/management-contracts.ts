@@ -42,22 +42,26 @@ export const approvalDetail = z.object({approval:approvalRecord,rule:z.object({e
 export const approvalLabels = {pending:'En attente',approved:'Approuvée',rejected:'Refusée'};
 export const applicationStatus = z.enum(['draft','submitted','changes_requested','approved','suspended']);
 export const applicationLabels = {draft:'Brouillon',submitted:'Soumise',changes_requested:'Compléments demandés',approved:'Approuvée',suspended:'Suspendue'};
-export const artisanApplication = z.object({artisan_profile:z.object({user_id:id,company_name:z.string(),siret:z.string(),legal_status:z.string(),address:z.string(),postal_codes:z.array(z.string()),categories:z.array(category),application_status:applicationStatus,application_version:z.number().int().positive()}).nullable(),credentials:z.array(z.object({id,document_id:id,kind:z.enum(['registration','liability','qualification','other']),expires_on:z.iso.date().nullable()}))});
-export function applicationActions(status:z.infer<typeof applicationStatus>) {
- if(status==='submitted')return ['approve','request_changes'] as const;
+export const artisanApplication = z.object({artisan_profile:z.object({user_id:id,company_name:z.string(),siret:z.string(),legal_status:z.string(),address:z.string(),postal_codes:z.array(z.string()),categories:z.array(category),application_status:applicationStatus,application_version:z.number().int().positive(),refused_at:z.string().nullish()}).nullable(),application_blockers:z.object({approval:z.array(z.string())}).nullish().catch(null),credentials:z.array(z.object({id,document_id:id,kind:z.enum(['registration','liability','qualification','other']),expires_on:z.iso.date().nullable()}))});
+export function applicationActions(status:z.infer<typeof applicationStatus>,refused=false) {
+ if(refused)return ['reopen'] as const;
+ if(status==='submitted')return ['approve','request_changes','reject'] as const;
  if(status==='approved')return ['suspend'] as const;
  if(status==='suspended')return ['reinstate'] as const;
  return [];
 }
-export const applicationActionLabels = {approve:'Approuver la candidature',request_changes:'Demander des compléments',suspend:'Suspendre l’artisan',reinstate:'Réactiver l’artisan'};
+export const applicationActionLabels = {approve:'Approuver la candidature',request_changes:'Demander des compléments',reject:'Refuser la candidature',reopen:'Rouvrir la candidature',suspend:'Suspendre l’artisan',reinstate:'Réactiver l’artisan'};
+/** Un refus est une demande de compléments marquée définitive ; l’artisan ne peut plus renvoyer son dossier. */
+export const applicationCommand = (action:keyof typeof applicationActionLabels) => action==='reject'?{action:'request_changes',definitive:true}:{action};
 
 // Administration native (ADM-02/03/04) : décisions motivées, journal, réaffectation, escalades, fiches.
 const instant = z.iso.datetime({offset:true});
 export const applicationDecided = z.object({success:z.literal(true),reason_recorded:z.boolean().optional()});
 export const artisanFile = z.object({
  payment_account:z.object({linked:z.boolean(),transfers:z.enum(['active','inactive','unknown']).nullable()}),
- decisions:z.array(z.object({id,actor_id:id.nullable(),decided_at:instant,action:z.enum(['approve','request_changes','suspend','reinstate']),reason:z.string().nullable(),application_version:z.number().int().nonnegative()})),
+ decisions:z.array(z.object({id,actor_id:id.nullable(),decided_at:instant,action:z.enum(['approve','request_changes','suspend','reinstate']),reason:z.string().nullable(),application_version:z.number().int().nonnegative(),actor_name:z.string().nullish(),definitive:z.boolean().optional(),reopened:z.boolean().optional()})),
 });
+export const applicationDecisionLabel = (item:{action:keyof typeof applicationDecisionLabels;definitive?:boolean;reopened?:boolean}) => item.reopened?'Candidature rouverte':item.definitive?'Candidature refusée':applicationDecisionLabels[item.action];
 export const applicationDecisionLabels = {approve:'Candidature approuvée',request_changes:'Compléments demandés',suspend:'Artisan suspendu',reinstate:'Artisan réactivé'};
 export const credentialDecision = z.enum(['accepted','changes_requested','rejected']);
 export const credentialDecisionLabels = {accepted:'Pièce acceptée',changes_requested:'Modifications demandées',rejected:'Pièce refusée'};
@@ -67,10 +71,19 @@ export const credentialReviewed = z.object({review:credentialReview});
 const settlementCents = z.number().int().nonnegative();
 export const adminDossier = z.object({
  intervention:z.object({id,client_id:id.nullish(),artisan_id:id.nullish(),site_id:id.nullish(),status:job.shape.status}),
- audit:z.discriminatedUnion('status',[z.object({status:z.literal('ok'),items:z.array(z.object({id:z.string(),actor_id:id.nullable(),action:z.string(),created_at:z.string()})),limit:z.number().int(),limited:z.boolean()}),z.object({status:z.literal('error')})]),
+ audit:z.discriminatedUnion('status',[z.object({status:z.literal('ok'),items:z.array(z.object({id:z.string(),actor_id:id.nullable(),action:z.string(),created_at:z.string(),detail:z.object({change:z.enum(['assigned','reassigned','unassigned'])}).nullish().catch(null)})),limit:z.number().int(),limited:z.boolean()}),z.object({status:z.literal('error')})]),
  settlement:z.object({amount_cents:settlementCents,fee_bps:z.number().int().min(0).max(9999),fee_cents:settlementCents,net_cents:settlementCents,transfer:z.enum(['with_payment','confirmed'])}).refine(v=>v.fee_cents+v.net_cents===v.amount_cents).optional().catch(undefined),
 });
-export const dossierAuditLabels: Record<string,string> = {create:'Demande créée',created:'Demande créée',appointment_saved:'Rendez-vous enregistré',accept_mission:'Mission acceptée',admin_reassigned:'Artisan réaffecté',send_quote:'Devis envoyé',accept_quote:'Devis accepté',start:'Intervention démarrée',complete:'Intervention clôturée',cancel:'Demande annulée',payment_confirmed:'Paiement confirmé'};
+export const dossierAuditLabels: Record<string,string> = {
+ create:'Demande créée',created:'Demande créée',appointment_saved:'Rendez-vous enregistré',request_photo_deleted:'Photo de la demande supprimée',accept_mission:'Mission acceptée',
+ admin_reassigned:'Attribution modifiée par l’administration',admin_closed:'Dossier clôturé par l’administration',mission_released:'Mission rendue par l’artisan',admin_message:'Message de l’administration envoyé',
+ send_quote:'Devis envoyé',accept_quote:'Devis accepté',quote_rejected:'Devis refusé',amendment_proposed:'Avenant proposé',amendment_withdrawn:'Avenant retiré',amendment_accepted:'Avenant accepté',amendment_rejected:'Avenant refusé',
+ travel_en_route:'Artisan en route',travel_on_site:'Artisan arrivé sur place',start:'Intervention démarrée',report_saved:'Compte rendu enregistré',report_addendum_added:'Complément ajouté au compte rendu',report_receipt_signed:'Compte rendu signé par le client',
+ on_site_receipt_declared:'Encaissement sur place déclaré',complete:'Intervention clôturée',cancel:'Demande annulée',payment_confirmed:'Paiement confirmé',
+ warranty_requested:'Garantie demandée',warranty_reviewing:'Demande de garantie en cours d’examen',warranty_accepted:'Demande de garantie acceptée',warranty_rejected:'Demande de garantie refusée',warranty_resolved:'Demande de garantie résolue',warranty_closed:'Demande de garantie clôturée',
+};
+const attribution = {assigned:'Artisan attribué par l’administration',reassigned:'Artisan remplacé par l’administration',unassigned:'Dossier remis en attente d’attribution'};
+export const dossierAuditLabel = (event:{action:string;detail?:{change:keyof typeof attribution}|null}) => event.detail?attribution[event.detail.change]:dossierAuditLabels[event.action]??'Événement du dossier';
 export const reassigned = z.object({success:z.literal(true)});
 export const supportStatusLabels = {open:'Ouverte',in_progress:'En cours de traitement',awaiting_user:'En attente du demandeur',resolved:'Résolue'};
 export const adminTickets = z.object({tickets:z.array(z.object({id,subject:z.string(),status:z.enum(['open','in_progress','awaiting_user','resolved']),intervention_id:id.nullable(),created_at:z.string()})),page});

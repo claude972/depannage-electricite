@@ -14,6 +14,7 @@ import { OfferPhotoConsent } from '@/components/offer-photos';
 import { PaymentReturnStatus } from '@/components/payment-return-status';
 import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
 import { AdminDossierPanel } from '@/components/admin-dossier-panel';
+import { AdminSecondFactor } from '@/components/admin-second-factor';
 import { useWorkspace } from '@/lib/use-workspace';
 import { LabeledSwitch } from '@/components/labeled-switch';
 import { deviceDrafts } from '@/lib/device-drafts';
@@ -38,7 +39,8 @@ import { orderReference } from '../../../../../shared/order-reference';
 const uuid=z.uuid();
 const bookingPayment=z.object({payment:z.object({method:z.string()})});
 const bookingOptions=z.object({test_checkout_available:z.boolean().optional(),live_checkout_available:z.boolean().optional()});
-export default function Dossier() {
+export default function Dossier() { return <AdminSecondFactor><DossierScreen/></AdminSecondFactor>; }
+function DossierScreen() {
   const params=useLocalSearchParams<{id:string;retourPaiement?:string}>(), router=useRouter();
   const auth=useSession().session;
   const id=uuid.safeParse(params.id).data;
