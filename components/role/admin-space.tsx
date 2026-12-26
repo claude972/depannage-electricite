@@ -4359,7 +4359,7 @@ function AssistanceCentre({
     <Panel
       title="Demandes d’assistance"
       count={page?.page.total}
-      intro="Demandes privées envoyées par les utilisateurs depuis leur espace, traitées par l’administration. Les réponses se lisent en actualisant : aucun appel, e-mail ou notification n’est envoyé."
+      intro="Demandes privées envoyées par les utilisateurs depuis leur espace, traitées par l’administration. L’utilisateur est prévenu dans son espace ; aucun appel, e-mail ni SMS n’est envoyé."
     >
       <form className={styles.filters} onSubmit={list.submitSearch} noValidate>
         <DirectorySearch id="admin-support-search" label="Recherche sur le sujet" placeholder="Mot du sujet" directory={list} />

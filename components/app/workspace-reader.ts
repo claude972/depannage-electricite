@@ -75,6 +75,9 @@ export function validateWorkspace(raw: unknown): WorkspaceValidation {
 export const INVALID_WORKSPACE_MESSAGE =
   "Le service a répondu sans données exploitables. Vos dossiers n’ont pas été modifiés : réessayez dans un instant.";
 
+/** Banner text: the result of an action and the failure of a read are kept apart, shown together. */
+export const shownError = (action: string, read: string): string => (action && read && action !== read ? `${action} ${read}` : action || read);
+
 /** One retry for a transient first load. Other refresh causes retain their normal behavior. */
 export async function loadInitialWorkspace(
   ensureFresh: RefreshCoordinator["request"],
@@ -100,6 +103,7 @@ export type WorkspaceReaderDeps = {
   apply(workspace: Workspace): void;
   /** Real 401 or foreign identity: reset the session (optional message for the banner). */
   signOut(message?: string): void;
+  /** Failure of THIS read only; the error of an action is not the reader's to clear (p8.1). */
   setError(message: string): void;
 };
 

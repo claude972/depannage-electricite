@@ -34,7 +34,7 @@ function Host() {
     data: listData, professional: new Proxy({}, { get: () => [] }),
     capabilities: new Proxy({}, { get: () => "available" }),
     returnContext: null, view: window.view || "detail", param: window.param || "", selectedId: "", selectedQuoteId: "",
-    busy: false, loading: false, connection: "", error: "", notice: "", activeOrganizationId: "", activeSiteId: "", membershipRole: null, refreshedAt: 1,
+    busy: false, bookingUncertain: false, loading: false, connection: "", error: "", notice: "", activeOrganizationId: "", activeSiteId: "", membershipRole: null, refreshedAt: 1,
     go: (view, param) => { window.view = view; window.param = param || ""; window.gone = (window.gone || []).concat([[view, param || ""]]); window.rerender(); },
     openIntervention: (id, quoteId) => { window.opened = (window.opened || []).concat([[id, quoteId ?? null]]); },
     run: async (task) => { await task(); return true; },
