@@ -37,7 +37,7 @@ export function WarrantyCard({ id, token, actor, readOnly = false }: { id: strin
   if (readOnly && !data?.cases.length) return null;
   return <Card>
     <Copy kind="subtitle">Suivi après intervention</Copy>
-    <Copy kind="muted">{readOnly ? 'La plateforme examine la demande et répond au client. Vous n’avez rien à faire ici.' : WARRANTY_SUMMARY}</Copy>
+    <Copy kind="muted">{readOnly ? 'La plateforme examine la demande et répond au client.' : WARRANTY_SUMMARY}</Copy>
     <ReadState loading={read.loading && !data} error={read.error} onRetry={read.reload} />
     {data?.cases.map(item => <View key={item.id} style={{ gap: 4 }}>
       <Copy kind="label">{states[item.status]} · {day(item.created_at)}</Copy>

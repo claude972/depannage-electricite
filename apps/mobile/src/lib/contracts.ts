@@ -100,7 +100,7 @@ export const operations = z.object({
   // Compte rendu figé (signé, réglé ou en litige), compléments datés et versions déjà signées.
   report_lock: z.enum(['signed', 'paid', 'dispute']).nullish().catch(undefined),
   report_addenda: z.array(z.object({id, body: z.string(), created_at: z.string()})).optional().catch(undefined),
-  signed_reports: z.array(z.object({report_revision: id.nullable(), signed_at: z.string(), signature_name: z.string(), summary: z.string(), checks: z.array(z.object({label: z.string(), result: z.string()})).catch([])})).optional().catch(undefined),
+  signed_reports: z.array(z.object({report_revision: id.nullable(), signed_at: z.string(), signature_name: z.string(), summary: z.string().nullable().catch(null), checks: z.array(z.object({label: z.string(), result: z.string()})).catch([])})).optional().catch(undefined),
 });
 export type Operations = z.infer<typeof operations>;
 const range = z.object({min_cents: cents, max_cents: cents}).refine(item => item.min_cents <= item.max_cents);

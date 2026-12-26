@@ -21,6 +21,11 @@ export const unreadIds = (messages: readonly ReadMessage[], actor: string, known
 export const sentLabel = (message: ReadMessage, actor: string, known: Known) =>
   message.author_id !== actor || known[message.id] === undefined ? '' : known[message.id] ? ' · Lu' : ' · Envoyé';
 
+/** Ligne « dernier message » d’un dossier. La liste reçue est limitée : pleine, elle ne prouve pas qu’un dossier est sans message. */
+export const WORKSPACE_MESSAGE_WINDOW = 500;
+export const lastMessageLine = (last: string | undefined, received: number, format: (value: string) => string) =>
+  last ? 'Dernier message · ' + format(last) : received >= WORKSPACE_MESSAGE_WINDOW ? null : 'Aucun message pour le moment.';
+
 const listeners = new Set<() => void>();
 export const announceMessagesRead = () => listeners.forEach(listener => listener());
 export function onMessagesRead(listener: () => void) {

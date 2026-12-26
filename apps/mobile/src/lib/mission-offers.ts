@@ -16,3 +16,9 @@ export const offers = z.object({
   page: z.object({ next_cursor: z.string().max(300).nullable() }),
 });
 export const selectedOffer = offers.extend({ items: z.tuple([offer]), net_estimate: range.nullable() });
+
+/** Refus d’une acceptation : le serveur dit pourquoi (mission déjà prise, nombre de missions en cours atteint) ;
+ *  une offre retirée entre-temps n’a plus de dossier à nommer. */
+export const acceptRefusal = (status: number | undefined, message: string) => status === 404
+  ? 'Cette mission n’est plus disponible : elle a été retirée ou attribuée à un autre artisan. Aucune attribution n’a été enregistrée pour vous.'
+  : message;

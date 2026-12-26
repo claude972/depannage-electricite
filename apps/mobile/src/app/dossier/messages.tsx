@@ -22,7 +22,7 @@ export default function Conversation() {
   const token=session?.access_token;
   if(!id)return <Screen><Copy kind="error">Conversation introuvable.</Copy></Screen>;
   if(!token||!session)return <Screen><Copy kind="muted">Connectez-vous pour ouvrir cette conversation.</Copy></Screen>;
-  return <AdminSecondFactor><ConversationThread key={`${session.user.id}:${token}:${id}`} id={id} token={token} profileId={session.user.id}/></AdminSecondFactor>;
+  return <AdminSecondFactor><ConversationThread key={`${session.user.id}:${id}`} id={id} token={token} profileId={session.user.id}/></AdminSecondFactor>;
 }
 
 function ConversationThread({id,token,profileId}:{id:string;token:string;profileId:string}) {
@@ -82,7 +82,7 @@ function ConversationThread({id,token,profileId}:{id:string;token:string;profile
       await api('/api/messages',sent,{token,signal:controller.signal,method:'POST',body:{intervention_id:id,body:text,command_id:intent.current.id}});
       if(controller.signal.aborted)return;
       setBody('');intent.current=null;pinned.current=true;setCursor(null);
-    }catch(issue){if(controller.signal.aborted)return;setError(issue instanceof Error?issue.message:'Envoi indisponible.');}
+    }catch(issue){if(controller.signal.aborted)return;setError(issue instanceof Error?issue.message:'Envoi indisponible.');safety.reload();dossier.reload();}
     finally{if(!controller.signal.aborted){pending.current=null;lock.current=false;setBusy(false);state.reload();}}
   }
   return <Screen onRefresh={()=>{state.reload();safety.reload();dossier.reload();}} scrollRef={scroll} scrollProps={{onLayout:reading.onViewport,onScroll:reading.onScroll,scrollEventThrottle:100,onContentSizeChange:follow,onScrollBeginDrag:()=>{pinned.current=false;},onScrollEndDrag:settle,onMomentumScrollEnd:settle}}>

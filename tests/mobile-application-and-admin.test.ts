@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { applicationDossier, missingForSubmission, siretProblem } from '../apps/mobile/src/lib/artisan-application';
+import { addedDay, applicationDossier, missingForSubmission, siretProblem } from '../apps/mobile/src/lib/artisan-application';
 import { applicationActions, applicationCommand, applicationDecisionLabel, dossierAuditLabel } from '../apps/mobile/src/lib/management-contracts';
 
 const screen = (path: string) => readFileSync(new URL('../apps/mobile/src/' + path, import.meta.url), 'utf8');
@@ -49,4 +49,10 @@ test('second facteur : chaque écran d’administration demande le code avant de
   for (const path of ['components/management-access.tsx', 'app/(espace)/accueil.tsx', 'app/(espace)/interventions.tsx', 'app/(espace)/messages.tsx',
     'app/dossier/[id].tsx', 'app/dossier/messages.tsx', 'app/dossier/assistance-suivi.tsx']) assert.match(screen(path), /<AdminSecondFactor>/, path);
   assert.match(screen('lib/session.tsx'), /mfa\.challengeAndVerify\(\{ factorId, code \}\)/);
+});
+
+test('pièces : le jour d’ajout est celui de la Martinique', () => {
+  // 01:30 UTC le 27 = 21:30 la veille en Martinique.
+  assert.equal(addedDay('2026-12-27T01:30:00+00:00'), '26/12/2026');
+  assert.match(readFileSync(new URL('../apps/mobile/src/components/artisan-application.tsx', import.meta.url), 'utf8'), /ajouté le \{addedDay\(item\.created_at\)\}/);
 });

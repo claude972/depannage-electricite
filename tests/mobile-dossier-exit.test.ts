@@ -4,6 +4,7 @@ import { readFileSync } from 'node:fs';
 import test from 'node:test';
 import { cancellationBlocked, cancellationMessage, cancellationOutcome, cancellationWarning } from '../apps/mobile/src/lib/dossier-exit';
 import { operations } from '../apps/mobile/src/lib/contracts';
+import { acceptRefusal } from '../apps/mobile/src/lib/mission-offers';
 
 const screen = (path: string) => readFileSync(new URL('../apps/mobile/src/' + path, import.meta.url), 'utf8');
 
@@ -51,4 +52,22 @@ test('avis : l’artisan lit la décision par la même route que le site', () =>
   const source = screen('components/review-outcome.tsx');
   assert.match(source, /\/review-follow-up`, reviewFollowUpSchema/);
   assert.match(source, /Avis masqué, contestation retenue/);
+});
+
+test('compte rendu : une version signée sans résumé ne fait pas disparaître les autres', () => {
+  const base = { participants: null, travel_stage: 'planned', appointment: null, report_evidence_required: false, report: null, report_receipt: null };
+  const row = { report_revision: null, signed_at: '2026-12-26T10:00:00+00:00', signature_name: 'Alice', checks: [], declarant: null };
+  const parsed = operations.parse({ ...base, signed_reports: [{ ...row, summary: null }, { ...row, summary: 'Tableau remplacé.' }] });
+  assert.deepEqual(parsed.signed_reports?.map(item => item.summary), [null, 'Tableau remplacé.']);
+  assert.match(screen('components/report-follow-up.tsx'), /item\.summary \? <Copy selectable>/);
+});
+
+test('mission : le refus du serveur est montré tel quel, une offre retirée est expliquée', () => {
+  assert.equal(acceptRefusal(409, 'Vous avez déjà 3 missions en cours. Terminez-en une avant d’en accepter une nouvelle.'), 'Vous avez déjà 3 missions en cours. Terminez-en une avant d’en accepter une nouvelle.');
+  assert.match(acceptRefusal(404, 'Ce dossier est introuvable.'), /n’est plus disponible.*Aucune attribution/);
+  assert.match(screen('app/offre/[id].tsx'), /decline \? issue\.message : acceptRefusal\(/);
+});
+
+test('garantie lue par l’artisan : aucune consigne inventée', () => {
+  assert.doesNotMatch(screen('components/warranty-card.tsx'), /rien à faire/);
 });

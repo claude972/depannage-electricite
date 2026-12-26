@@ -62,3 +62,6 @@ export function missingForSubmission(dossier: z.infer<typeof applicationDossier>
   // Le SIRET corrigé dans le formulaire n’est plus un obstacle : il est enregistré juste avant l’envoi.
   return known.filter(code => code !== 'siret_key' || !isValidSiret(typed));
 }
+
+/** Jour d’ajout d’une pièce, en heure de Martinique (une pièce déposée le soir ne passe pas au lendemain). */
+export const addedDay = (instant: string) => new Date(instant).toLocaleDateString('fr-FR', { day: '2-digit', month: '2-digit', year: 'numeric', timeZone: 'America/Martinique' });

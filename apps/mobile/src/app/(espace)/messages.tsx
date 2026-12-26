@@ -4,6 +4,7 @@ import { Action, Card, Copy, ReadState, Screen } from '@/components/ui';
 import { AdminSecondFactor } from '@/components/admin-second-factor';
 import { useWorkspace } from '@/lib/use-workspace';
 import { categories, timestamp } from '@/lib/contracts';
+import { lastMessageLine } from '@/lib/messages-read';
 import { orderReference } from '../../../../../shared/order-reference';
 
 export default function Messages() { return <AdminSecondFactor><Threads/></AdminSecondFactor>; }
@@ -16,6 +17,7 @@ function Threads() {
   for(const item of state.data?.messages??[])if(!last.has(item.intervention_id)||Date.parse(last.get(item.intervention_id)!)<Date.parse(item.created_at))last.set(item.intervention_id,item.created_at);
   const at=(job:{id:string;created_at:string})=>Date.parse(last.get(job.id)??job.created_at);
   const jobs=(state.data?.interventions.filter(job=>job.artisan_id&&job.status!=='cancelled')??[]).sort((a,b)=>at(b)-at(a));
+  const line=(job:string)=>lastMessageLine(last.get(job),state.data?.messages?.length??0,timestamp);
   const unread=state.data?.client_counts?.unread_messages??0;
   return <Screen top onRefresh={reload}>
     <Copy kind="title">Messages</Copy>
@@ -24,7 +26,7 @@ function Threads() {
     {state.data&&jobs.length===0&&<Copy kind="muted">Les conversations apparaissent après l’attribution d’une intervention.</Copy>}
     {jobs.map(job=><Card key={job.id}>
       <Copy kind="subtitle">{categories[job.category]}</Copy><Copy kind="muted">{orderReference(job.id)} · {job.city}</Copy>
-      <Copy kind="muted">{last.has(job.id)?'Dernier message · '+timestamp(last.get(job.id)!):'Aucun message pour le moment.'}</Copy>
+      {line(job.id)&&<Copy kind="muted">{line(job.id)}</Copy>}
       <Action secondary label="Ouvrir la conversation" onPress={()=>router.push({pathname:'/dossier/messages',params:{id:job.id}})}/>
     </Card>)}
   </Screen>;

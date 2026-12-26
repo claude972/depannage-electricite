@@ -38,7 +38,7 @@ export function ReportFollowUp({ id, token, ops, artisan, onSaved }: { id: strin
     </View>)}
     {earlier.map(item => <View key={`${item.report_revision}|${item.signed_at}`} style={{ gap: 4 }}>
       <Copy kind="label">Version précédente, signée par {item.signature_name} le {timestamp(item.signed_at)}</Copy>
-      <Copy selectable>{item.summary}</Copy>
+      {item.summary ? <Copy selectable>{item.summary}</Copy> : null}
       {item.checks.map((check, index) => <Copy key={index} kind="muted">{check.label} : {CHECKS[check.result] ?? 'sans objet'}</Copy>)}
     </View>)}
     {artisan && frozen && <Copy kind="muted">{LOCK_TEXT[frozen]}</Copy>}

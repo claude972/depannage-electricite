@@ -3,7 +3,7 @@
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { endsInView, mergeRead, sentLabel, unreadIds } from '../apps/mobile/src/lib/messages-read';
+import { endsInView, lastMessageLine, mergeRead, sentLabel, unreadIds } from '../apps/mobile/src/lib/messages-read';
 import { fakeServerHelpers, loadModule } from './documents/harness';
 
 const ME = '10000000-0000-4000-8000-000000000001', OTHER = '10000000-0000-4000-8000-000000000002';
@@ -45,4 +45,17 @@ test('conversation : signaler, bloquer après confirmation, débloquer ; aucun e
   for (const action of ['report', 'block', 'unblock']) assert.ok(safety.includes(`action: '${action}'`), action);
   assert.match(conversation, /writable=!closed&&!waiting&&!refused/);
   assert.match(conversation, /member&&item\.author_id!==profileId&&<MessageSafetyMenu/);
+});
+
+test('liste : « aucun message » n’est dit que si la liste reçue peut le prouver', () => {
+  const format = (value: string) => '<' + value + '>';
+  assert.equal(lastMessageLine('2026-12-26T10:00:00Z', 500, format), 'Dernier message · <2026-12-26T10:00:00Z>');
+  assert.equal(lastMessageLine(undefined, 12, format), 'Aucun message pour le moment.');
+  assert.equal(lastMessageLine(undefined, 500, format), null);
+});
+
+test('conversation : le brouillon survit au renouvellement de la session, un envoi refusé relit le blocage', () => {
+  const conversation = screen('app/dossier/messages.tsx');
+  assert.match(conversation, /key=\{`\$\{session\.user\.id\}:\$\{id\}`\}/);
+  assert.match(conversation, /'Envoi indisponible\.'\);safety\.reload\(\);dossier\.reload\(\);/);
 });

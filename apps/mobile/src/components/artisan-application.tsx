@@ -5,7 +5,7 @@ import { File } from 'expo-file-system';
 import { z } from 'zod';
 import { Action, Card, Copy, Field, ReadState } from '@/components/ui';
 import { api, useResource } from '@/lib/api';
-import { applicationDossier, applicationForm, applicationHistory, credentialExpiry, credentialKinds, missingForSubmission, siretProblem, type ApplicationProfile } from '@/lib/artisan-application';
+import { addedDay, applicationDossier, applicationForm, applicationHistory, credentialExpiry, credentialKinds, missingForSubmission, siretProblem, type ApplicationProfile } from '@/lib/artisan-application';
 import { categories, fileSaved } from '@/lib/contracts';
 import { prepareJpeg, selectLibraryPhoto } from '@/lib/photo-preparation';
 import { createJpegUpload } from '@/lib/photo-upload';
@@ -107,7 +107,7 @@ export function ArtisanApplication({ token, actor }: { token: string; actor: str
       <Copy kind="subtitle">Justificatifs</Copy>
       <Copy>Extrait Kbis ou inscription au registre, assurance responsabilité civile professionnelle, diplôme ou qualification en électricité : ces trois pièces, en cours de validité, sont nécessaires pour envoyer votre candidature.</Copy>
       {!dossier.data.credentials.length && <Copy kind="muted">Aucun justificatif ajouté.</Copy>}
-      {dossier.data.credentials.map(item => <Copy key={item.id}>{credentialKinds[item.kind]} · ajouté le {day(item.created_at)}{item.expires_on ? ` · échéance ${day(item.expires_on)}` : ''}</Copy>)}
+      {dossier.data.credentials.map(item => <Copy key={item.id}>{credentialKinds[item.kind]} · ajouté le {addedDay(item.created_at)}{item.expires_on ? ` · échéance ${day(item.expires_on)}` : ''}</Copy>)}
       {(Object.keys(credentialKinds) as Kind[]).map(value => <Action key={value} secondary selected={kind === value} disabled={busy} label={credentialKinds[value]} onPress={() => setKind(value)} />)}
       <Field label="Échéance (JJ/MM/AAAA, facultatif)" value={expiry} onChangeText={setExpiry} maxLength={10} editable={!busy} />
       <Action secondary label="Photographier la pièce" disabled={busy} onPress={() => addCredential('camera')} />

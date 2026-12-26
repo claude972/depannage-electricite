@@ -5,7 +5,7 @@ import { z } from 'zod';
 import { Action, Card, Copy, Field, ReadState, Screen } from '@/components/ui';
 import { ApiFailure, api, useResource } from '@/lib/api';
 import { categories, creation, euros, success } from '@/lib/contracts';
-import { selectedOffer } from '@/lib/mission-offers';
+import { acceptRefusal, selectedOffer } from '@/lib/mission-offers';
 import { useSession } from '@/lib/session';
 import { OfferPhotoGallery } from '@/components/offer-photos';
 
@@ -33,7 +33,7 @@ export default function Offer() {
       }
     } catch (issue) {
       // Le serveur dit pourquoi : mission déjà prise, nombre de missions en cours atteint…
-      setError(issue instanceof Error ? issue.message : 'Action indisponible.');
+      setError(!(issue instanceof Error) ? 'Action indisponible.' : decline ? issue.message : acceptRefusal(issue instanceof ApiFailure ? issue.status : undefined, issue.message));
       if (issue instanceof ApiFailure && [401,403,404,409].includes(issue.status)) state.reload();
     } finally { lock.current = false; setBusy(false); }
   }
