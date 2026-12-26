@@ -95,5 +95,24 @@ try {
   eq((await q("select id from public.notifications where kind='approval_decided'")).length, 2, "l’artisan lit les siennes sous RLS");
   await as(null, null);
 
+  // ---- 6. p7.6: the assigned artisan reads the state of his current quote (20261226191010), nobody else.
+  const state = async (user, job) => { await as(user, "authenticated"); const v = await one("select public.artisan_quote_approval_state($1)v", [job]); await as(null, null); return v ?? null; };
+  eq(await state(ids.artisan, A.job), { quote_id: A.quote, state: "rejected" }, "refus du circuit simple lu par l’artisan");
+  eq(await state(ids.artisan, B.job), null, "devis approuvé en interne : rien à signaler");
+  eq(await state(ids.artisan, C.job), { quote_id: C.quote, state: "rejected" }, "refus du circuit avancé");
+  eq(await state(ids.artisan, D.job), { quote_id: D.quote, state: "rejected" }, "lisible même avec la notification coupée");
+  eq([await state(ids.owner, A.job), await state(ids.other, A.job)], [null, null], "ni le gestionnaire ni un tiers");
+  await q("update public.advanced_approval_workflows set state='changes_requested',version=6 where quote_id=$1", [C.quote]);
+  eq(await state(ids.artisan, C.job), { quote_id: C.quote, state: "pending" }, "une demande d’information reste interne : en attente");
+  const E = await quoted();
+  eq(await state(ids.artisan, E.job), null, "devis sans approbation");
+  await q("update public.quotes set status='rejected' where id=$1", [A.quote]);
+  const next = await one(`insert into public.quotes(intervention_id,artisan_id,lines,subtotal_cents,tax_rate,tax_cents,total_cents,status)values($1,$2,'[{"label":"QA","quantity":1,"unit_price_cents":80000}]',80000,0,0,80000,'sent')returning id v`, [A.job, ids.artisan]);
+  eq(await state(ids.artisan, A.job), null, "un nouveau devis efface le refus du précédent");
+  eq(typeof next, "string", "nouveau devis créé");
+  await as(null, "anon");
+  await assert.rejects(q("select public.artisan_quote_approval_state($1)", [A.job]), /permission denied/); checks++;
+  await as(null, null);
+
   console.log(`PASS: an internal refusal of the quote notifies the artisan once, without private content (${checks} checks, isolated PostgreSQL, not live Supabase)`);
 } finally { await db.close(); }

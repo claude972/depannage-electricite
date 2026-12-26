@@ -283,6 +283,8 @@ export type Operations = {
   report_addenda?: ReportAddendum[];
   /** Versions signed by the requester, most recent first. */
   signed_reports?: SignedReport[];
+  /** Artisan only: approval of his current sent quote by the client's organisation; null = nothing waiting. */
+  quote_approval?: { quote_id: string; state: "pending" | "rejected" } | null;
 };
 export type ReportAddendum = { id: string; body: string; created_at: string };
 export type SignedReport = {

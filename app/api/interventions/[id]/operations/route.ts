@@ -49,7 +49,7 @@ export async function GET(request: Request, context: Context) {
     const job = await db.from("interventions").select("id,travel_stage,report_evidence_required").eq("id", id).maybeSingle();
     dbError(job.error);
     if (!job.data) throw new ApiError(404, "Ce dossier est introuvable.");
-    const [participants, appointment, report, history, lock, addenda, signed] = await Promise.all([
+    const [participants, appointment, report, history, lock, addenda, signed, approval] = await Promise.all([
       db.rpc("intervention_participants", { p_id: id }),
       db.from("intervention_appointments").select("*").eq("intervention_id", id).maybeSingle(),
       db.from("intervention_reports").select("*").eq("intervention_id", id).maybeSingle(),
@@ -57,6 +57,7 @@ export async function GET(request: Request, context: Context) {
       db.rpc("intervention_report_lock", { p_id: id }),
       db.from("intervention_report_addenda").select("id,body,created_at").eq("intervention_id", id).order("created_at", { ascending: true }).limit(100),
       db.from("intervention_report_receipts").select("report_revision,signed_at,signature_name,report_snapshot").eq("intervention_id", id).order("signed_at", { ascending: false }).limit(20),
+      db.rpc("artisan_quote_approval_state", { p_intervention_id: id }),
     ]);
     dbError(participants.error); dbError(appointment.error); dbError(report.error); dbError(history.error);
     dbError(lock.error); dbError(addenda.error); dbError(signed.error);
@@ -76,6 +77,9 @@ export async function GET(request: Request, context: Context) {
       report_addenda: addenda.data ?? [],
       // The text the client signed, kept with each acknowledgement (latest first).
       signed_reports: (signed.data ?? []).map(row => ({ report_revision: row.report_revision, signed_at: row.signed_at, signature_name: row.signature_name, summary: (row.report_snapshot as { summary?: unknown } | null)?.summary ?? null, checks: (row.report_snapshot as { checks?: unknown } | null)?.checks ?? [], declarant: (row.report_snapshot as { signature_name?: unknown } | null)?.signature_name ?? null })),
+      // Assigned artisan only: { quote_id, state: "pending" | "rejected" } while the client's organisation has not
+      // approved the current quote; null otherwise. A failed read never blocks the dossier.
+      quote_approval: approval.error ? null : approval.data ?? null,
       history: history.data, history_limit: 100, travel_stage: job.data.travel_stage,
     }, { headers: privateHeaders });
   } catch (error) { return apiError(error); }
