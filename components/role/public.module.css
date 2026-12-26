@@ -463,9 +463,6 @@
   gap: 0;
   margin: 24px auto;
 }
-.authPage :global(.auth-copy) {
-  display: none;
-}
 .authPage :global(.auth-form) {
   width: 100%;
 }
@@ -1048,7 +1045,6 @@
 }
 .legalFields dd {
   margin: 0;
-  color: var(--amber);
 }
 
 /* Call to action band. */
@@ -1625,6 +1621,10 @@
   color: var(--ui-text);
 }
 :global(.ui-v2) .legalFields dd {
+  color: var(--ui-text);
+}
+:global(.ui-v2) .legalFields dd[data-pending],
+:global(.ui-v2) .footnote[data-pending] {
   color: var(--ui-warning);
 }
 :global(.ui-v2) .cta {

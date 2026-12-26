@@ -175,6 +175,12 @@ export const SERVICE_STEPS: { title: string; text: string }[] = [
 export function serviceBySlug(slug: string): ServiceEntry | null {
   return SERVICES.find((s) => s.slug === slug) ?? null;
 }
+/** Shared third question of the hero FAQ (each service brings its own two first). */
+const COMMON_FAQ = {
+  question: "Quand le prix est-il confirmé ?",
+  answer: "Après le diagnostic, dans le devis détaillé de l’artisan. Rien n’est engagé tant que vous ne l’avez pas accepté.",
+};
+export const serviceFaq = (service: ServiceEntry) => [...service.faq, COMMON_FAQ].slice(0, 3);
 /** Canonical indicative range of a business category (cents), from lib/domain.ts. */
 export function serviceEstimate(category: Category): { min: number; max: number; label: string } {
   const c = CATEGORIES.find((x) => x.id === category);

@@ -39,16 +39,16 @@ const published = (version = 3) => ({ phase: "ready", published: { version, prof
 test("pages publiques : valeurs PUBLIÉES uniquement, avec « publié le … (version N) »", () => {
   const legal = text(page("legal", published()));
   assert.match(legal, /Raison sociale et forme juridique : Exploitant QA SAS, SAS/);
-  assert.match(legal, /Numéro SIREN et numéro de TVA : 000000000/);
+  assert.match(legal, /Numéro SIREN : 000000000/);
   assert.match(legal, /Nom de l’hébergeur : Hébergeur QA/);
   assert.match(legal, /Contact pour l’exercice des droits : donnees@exploitant-qa\.invalid/);
   assert.match(legal, /Informations publiées par l’exploitant le 7 novembre 2026 \(version 3\)\./);
-  assert.doesNotMatch(legal, /Mentions légales à compléter/);
+  assert.ok(!legal.includes(PENDING));
   const about = page("about", published());
   assert.match(text(about), /Zone d’intervention couverte : Zone QA/);
   // WEB17 (PUB-09): the team text is an optional field of the contract; once a profile is published
   // its row is no longer listed as pending (the text has its own block when published).
-  assert.doesNotMatch(text(about), /Équipe : À renseigner par l’exploitant/);
+  assert.doesNotMatch(text(about), /équipe, |équipe\./);
   assert.match(about, /href="mailto:contact@exploitant-qa\.invalid"/);
   assert.match(about, /href="tel:\+596000000000"/);
   assert.match(text(page("privacy", published())), /Contact pour l’exercice des droits \(accès, rectification, suppression\) : donnees@exploitant-qa\.invalid/);
@@ -57,14 +57,13 @@ test("pages publiques : valeurs PUBLIÉES uniquement, avec « publié le … (ve
   for (const view of ["legal", "about", "privacy", "help"]) assert.doesNotMatch(page(view, published()), /BROUILLON|Texte de brouillon/);
 });
 
-test("rien de publié, erreur ou chargement ⇒ « À renseigner par l’exploitant », aucune valeur", async () => {
+test("rien de publié, erreur ou chargement ⇒ « Informations en cours de publication », aucune valeur", async () => {
   for (const state of [{ phase: "ready", published: null }, { phase: "error", published: null }, { phase: "loading", published: null }]) {
     const legal = text(page("legal", state));
     // Owner-validated identity (shared/commercial-facts.ts) stands in; nothing else is filled in.
     assert.ok(legal.includes(`Raison sociale et forme juridique : ${V.legal_name}, ${V.legal_form} `), state.phase);
-    assert.ok(legal.includes(`Numéro SIREN et numéro de TVA : ${V.siren} `), state.phase);
-    for (const f of ["Adresse de contact", "Nom de l’hébergeur", "Adresse", "Coordonnées de contact", "Titulaire des droits sur le nom, le logo et les contenus", "Contact pour l’exercice des droits"]) assert.match(legal, new RegExp(`${f} : ${PENDING}`), `${state.phase}: ${f}`);
-    assert.match(legal, /Mentions légales à compléter/);
+    assert.ok(legal.includes(`Numéro SIREN : ${V.siren} `), state.phase);
+    for (const f of ["adresse de contact", "nom de l’hébergeur, adresse, coordonnées de contact", "titulaire des droits sur le nom, le logo et les contenus", "contact pour l’exercice des droits"]) assert.ok(legal.includes(`${PENDING} : ${f}.`), `${state.phase}: ${f}`);
     assert.doesNotMatch(legal, /publiées par l’exploitant le/);
     assert.doesNotMatch(text(page("about", state)), /@|tel:/);
     // Field by field: validated facts only where the owner validated one, null otherwise.
@@ -131,7 +130,7 @@ test("éditeur : 409 ⇒ message honnête, aucune relance, commande oubliée", a
   assert.equal(h.posts.length, 1, "never replayed");
 });
 
-test("publication bloquée sans le minimum (liste affichée) ; retrait ⇒ public de nouveau « à renseigner »", async () => {
+test("publication bloquée sans le minimum (liste affichée) ; retrait ⇒ public de nouveau en attente", async () => {
   const h = harness([], { version: 1, draft: { legal_name: "Exploitant QA SAS" }, published: null });
   await h.ctrl.load();
   assert.equal(await h.ctrl.publish(), false);
@@ -149,8 +148,8 @@ test("publication bloquée sans le minimum (liste affichée) ; retrait ⇒ publi
   const withdrawn = text(page("legal", { phase: "ready", published: null }));
   assert.ok(withdrawn.includes(`Raison sociale et forme juridique : ${V.legal_name}, ${V.legal_form} `));
   assert.doesNotMatch(withdrawn, /Exploitant QA|Hébergeur QA|exploitant-qa\.invalid/);
-  assert.match(withdrawn, new RegExp(`Adresse de contact : ${PENDING}`));
-  assert.match(withdrawn, new RegExp(`Nom de l’hébergeur : ${PENDING}`));
+  assert.match(withdrawn, new RegExp(`${PENDING} : adresse de contact\\.`));
+  assert.match(withdrawn, new RegExp(`${PENDING} : nom de l’hébergeur, `));
   const src = readFileSync("components/features/public-operator-profile/operator-profile-editor.tsx", "utf8");
   assert.match(src, /data-operator-withdraw-confirm=""/, "withdraw asks for confirmation");
 });

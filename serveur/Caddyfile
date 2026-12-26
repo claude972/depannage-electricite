@@ -69,8 +69,14 @@
 }
 
 http://{$HOTE_SITE} {
-	request_body {
-		max_size 60MB
+	# Deux filtres exclusifs : seules les routes d'envoi de fichiers (4 Mo) dépassent 1 Mo.
+	@fichiers path /api/documents /api/sites/*/documents
+	request_body @fichiers {
+		max_size 6MB
+	}
+	@reste not path /api/documents /api/sites/*/documents
+	request_body @reste {
+		max_size 1MB
 	}
 	header -Server
 	import journal
@@ -78,8 +84,9 @@ http://{$HOTE_SITE} {
 }
 
 http://{$HOTE_API} {
+	# Le stockage refuse les fichiers de plus de 4 Mo.
 	request_body {
-		max_size 60MB
+		max_size 6MB
 	}
 	header -Server
 	import journal

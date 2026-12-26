@@ -40,6 +40,8 @@ Sans `SMTP_*`, les e-mails restent dans la boîte de test interne `courriels` et
 
 - Notifications par e-mail (devis, rendez-vous, messages…) : même compte d'envoi, une vérification par minute en base, seulement pour les personnes qui les ont activées dans leurs préférences. `serveur/notifications.sh` les ouvre après un essai réel, `serveur/notifications.sh fermer` les arrête. Au plus 40 par heure et 300 par jour ; pour changer, écrire `NOTIFICATIONS_EMAIL_MAX_HEURE` et `NOTIFICATIONS_EMAIL_MAX_JOUR` dans `.env`, puis relancer `serveur/installer.sh`. Un envoi douteux n'est jamais refait, pour éviter les doublons.
 
+- Moteurs de recherche : fermés par défaut. Pour ouvrir, mettre `SITE_INDEXABLE=true` dans `etat/.env`, puis reconstruire l'image du site (lu à la construction).
+
 ## Comptes d'essai
 
 `essai-parcours.sh` crée un client, un artisan et un administrateur fictifs ; l'artisan est masqué à la fin de chaque essai. `--nettoyer` retire l'artisan des recherches, annule les dossiers d'essai, puis, s'il existe un autre administrateur, ferme les trois comptes et passe le serveur en production. Les comptes sont bloqués, pas supprimés : des dossiers s'y rattachent.

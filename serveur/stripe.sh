@@ -4,7 +4,7 @@
 #   ./stripe.sh        brancher Stripe, ou changer de clé (test puis réel)
 #   ./stripe.sh etat   voir ce qui est branché, sans rien changer
 . "$(dirname "$0")/commun.sh"
-SECRETS="${SECRETS_SITE:-$ICI/secrets-site.env}"
+SECRETS="${SECRETS_SITE:-$FICHIER_SECRETS_SITE}"
 secret() { [ ! -f "$SECRETS" ] || { grep -E "^$1=" "$SECRETS" || true; } | tail -1 | cut -d= -f2-; }
 mode_de() { case "$1" in sk_test_*|rk_test_*) echo test ;; sk_live_*|rk_live_*) echo reel ;; *) echo aucun ;; esac; }
 nom_mode() { case "$1" in test|false) echo "test (aucun argent réel)" ;; reel|true) echo "réel" ;; *) echo "aucun" ;; esac; }

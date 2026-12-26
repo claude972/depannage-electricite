@@ -2,10 +2,12 @@
 // Session controller: identity, mode (public/demo/live), role guards, hash routing, data
 // loading with late-response protection, and every mutation (live contract or explicit demo
 // counterpart). Role spaces under components/role render the screens.
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { createClient } from "../lib/supabase/client";
 import { showsMobileAppReturn } from "./app/mobile-return";
+import { syncBootWait } from "./app/boot-cover";
+import { viewTitle } from "./app/view-titles";
 import { UNVERIFIED_RECEIPT, validSupportReceipt } from "./app/support-receipt";
 import { api, ApiRequestError, contractStateFromError, uploadDocument } from "./app/api";
 import { createGuard, createRunner, runForResult, type RunContext, type Runner } from "./app/guard";
@@ -457,6 +459,12 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     };
   }, [mode, revalidateNow]);
 
+  // Before the first paint: hides the server-rendered home when this page is not the one to show.
+  useLayoutEffect(syncBootWait, []);
+  useEffect(() => {
+    if (!booting) document.title = viewTitle(view, mode === "public" ? null : role, authMode);
+  }, [booting, view, mode, role, authMode]);
+
   // Boot: draft, return parameters, existing session, auth listener.
   useEffect(() => {
     let active = true;
@@ -781,7 +789,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         return;
       }
       // End of the service booking wizard: « Créer mon compte » opens the account form on creation.
-      if (mode === "public" && parsed.view === "auth" && parsed.param === "signup") setAuthMode("signup");
+      if (mode === "public" && parsed.view === "auth" && (parsed.param === "signup" || parsed.param === "signup-artisan")) setAuthMode("signup");
       if (mode === "live" && parsed.view === "auth" && parsed.param === "team") {
         const link = teamLink(role);
         window.history.replaceState(null, "", `#${buildHash(link.view, link.param)}`);
@@ -3329,7 +3337,9 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     reprobeFeature,
   };
 
-  if (booting) return <SpaceLoader />;
+  // The home page is rendered at once, by the server too; it stays the same mounted tree when the
+  // boot ends. Any other view waits: a signed-in link must not announce « Connectez-vous » first.
+  if (booting && !(mode === "public" && view === "home")) return <SpaceLoader />;
   const space = mode === "public" ? <PublicSite key="public" session={publicSession} supportWhatsAppPhone={supportWhatsAppPhone} showSupportPreview={showSupportPreview} /> :
     role === "artisan" ? <ArtisanSpace key={sessionKey} session={session} /> :
     role === "manager" ? <EnterpriseSpace key={sessionKey} session={session} /> :
@@ -3342,6 +3352,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     <button type="button" className="button" onClick={() => { setMobileReturnOnly(false); setError("Connectez-vous pour relire l’état de votre retour Stripe. Aucun statut n’est déduit du lien."); }}>J’ai payé depuis le site : me connecter</button>
   </main>;
   return <>
+    {booting && <div className="page-loader boot boot-cover" role="status"><span className="spinner" />Chargement…</div>}
     {mobileReturnId && <div className="notice" role="region" aria-label="Retour du paiement" style={{ padding: "10px 16px", textAlign: "center", overflowWrap: "anywhere", whiteSpace: "normal" }}>
       <a href={`depannageelectrique://dossier/${mobileReturnId}?retourPaiement=1`}>Revenir à mon dossier dans l’application mobile</a>
     </div>}

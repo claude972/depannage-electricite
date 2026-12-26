@@ -4,10 +4,11 @@
 // so every chrome action is a real navigation back to it (/#new/<category>, /#auth, /#help…).
 // The price is the canonical indicative estimate of the category, labelled as such.
 import { useEffect, useState } from "react";
+import { PublicPhoto } from "./public-photo";
 import { useRouter } from "next/navigation";
 import { category, money } from "../app/format";
 import { PublicChrome, serviceChromeHandlers } from "./public-chrome";
-import { SERVICE_STEPS, relatedServices, serviceEstimate, servicePath, type ServiceEntry } from "./public-service-catalog";
+import { SERVICE_STEPS, relatedServices, serviceEstimate, serviceFaq, servicePath, type ServiceEntry } from "./public-service-catalog";
 import { Icon } from "../app/icons";
 import { BookingBar, BookingWizard, resumeBooking, type BookingState } from "./public-booking";
 import { IndicativeRange, useIndicativeText } from "../features/indicative-prices/indicative-range";
@@ -16,12 +17,6 @@ import bookingStyles from "./public-booking.module.css";
 import styles from "./public-service.module.css";
 
 export { serviceChromeHref, serviceChromeHandlers } from "./public-chrome";
-
-/** Shared third question of the hero FAQ (each service brings its own two first). */
-const COMMON_FAQ = {
-  question: "Quand le prix est-il confirmé ?",
-  answer: "Après le diagnostic, dans le devis détaillé de l’artisan. Rien n’est engagé tant que vous ne l’avez pas accepté.",
-};
 
 export function RoutedPublicServicePage({ service }: { service: ServiceEntry }) {
   const router = useRouter();
@@ -93,7 +88,7 @@ export function PublicServicePage({ service, initialOpen = false, go }: { servic
             <p>{service.intro}</p>
           </div>
           <figure className={styles.heroMedia}>
-            <img src={service.photo.src} alt={service.alt} width={service.photo.width} height={service.photo.height} decoding="async" style={{ objectPosition: service.position }} />
+            <PublicPhoto src={service.photo.src} sizes="(max-width: 900px) 100vw, 620px" alt={service.alt} width={service.photo.width} height={service.photo.height} priority style={{ objectPosition: service.position }} />
           </figure>
           <div className={styles.price} data-service-price="">
             <span>Estimation indicative</span>
@@ -129,7 +124,7 @@ export function PublicServicePage({ service, initialOpen = false, go }: { servic
             </button>
           </div>
           <div className={styles.topFaq} data-service-faq="">
-            {[...service.faq, COMMON_FAQ].slice(0, 3).map((item) => (
+            {serviceFaq(service).map((item) => (
               <details key={item.question} className={styles.faqRow}>
                 <summary>{item.question}</summary>
                 <p>{item.answer}</p>
@@ -209,7 +204,7 @@ export function PublicServicePage({ service, initialOpen = false, go }: { servic
               return (
                 <li key={other.slug}>
                   <a className={styles.relatedCard} href={servicePath(other.slug)} data-related={other.slug}>
-                    <img src={other.photo.src} alt="" width={other.photo.width} height={other.photo.height} loading="lazy" decoding="async" style={{ objectPosition: other.position }} />
+                    <PublicPhoto src={other.photo.src} sizes="(max-width: 700px) 100vw, 360px" width={other.photo.width} height={other.photo.height} style={{ objectPosition: other.position }} />
                     <span className={styles.relatedBody}>
                       <strong>{other.title}</strong>
                       <IndicativeRange category={other.category} />

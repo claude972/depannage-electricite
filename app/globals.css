@@ -2140,20 +2140,6 @@ svg {
   gap: 100px;
   align-items: center;
 }
-.auth-copy h1 {
-  font-size: 38px;
-  line-height: 1.2;
-  margin: 25px 0 20px;
-  letter-spacing: -1.3px;
-}
-.auth-copy p {
-  font-size: 14px;
-  line-height: 1.9;
-}
-.auth-copy > .text-button {
-  font-size: 12px;
-  margin-top: 22px;
-}
 .auth-mark {
   display: flex;
   width: 80px;
@@ -2168,7 +2154,7 @@ svg {
   padding: 30px;
   margin: 0;
 }
-.auth-form > h2 {
+.auth-form > h1 {
   font-size: 24px;
 }
 .auth-form > p:first-of-type {
@@ -2494,9 +2480,6 @@ svg {
   .auth-layout {
     gap: 30px;
     margin: 35px 0;
-  }
-  .auth-copy h1 {
-    font-size: 30px;
   }
   .auth-form {
     padding: 25px;
@@ -3016,21 +2999,10 @@ svg {
     gap: 25px;
     max-width: 460px;
   }
-  .auth-copy h1 {
-    font-size: 29px;
-    margin: 15px 0;
-  }
-  .auth-copy p {
-    font-size: 12px;
-  }
   .auth-mark {
     display: none;
   }
-  .auth-copy > .text-button {
-    font-size: 11px;
-    margin: 10px 0 0;
-  }
-  .auth-form h2 {
+  .auth-form h1 {
     font-size: 22px;
   }
   .public-main > .form-page {
@@ -3868,12 +3840,6 @@ body {
   .public-footer > button {
     font-size: 12px;
   }
-  .auth-copy p {
-    font-size: 14px;
-  }
-  .auth-copy > .text-button {
-    font-size: 13px;
-  }
   .quote-editor-row {
     grid-template-columns: 1fr 1fr 25px;
   }
@@ -4592,6 +4558,12 @@ body {
 }
 .page-loader.boot {
   min-height: 100vh;
+}
+/* Server-rendered home (components/app/boot-cover.ts): the loader replaces it only when a session,
+   a link or a payment return is being loaded. The cover leaves the page at the end of the boot. */
+html:not([data-boot-wait]) .boot-cover,
+html[data-boot-wait] .boot-cover ~ * {
+  display: none !important;
 }
 .tabs > button[aria-pressed="true"] {
   color: var(--blue);

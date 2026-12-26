@@ -203,7 +203,7 @@ test("auth (SSR réel) : login / signup / reset dans le chrome thémé, classes 
     assert.match(html, /data-public-skin="auth"/);
     assert.match(html, /aria-current="page"[^>]*data-home-action="login"[^>]*>Compte/, mode);
     // SYS-08: the form title is focusable (it takes focus when the view opens).
-    assert.match(html, new RegExp(`<h2 tabindex="-1">${titles[mode]}</h2>`));
+    assert.match(html, new RegExp(`<h1 tabindex="-1">${titles[mode]}</h1>`));
     for (const cls of guards[mode]) assert.match(html, new RegExp(`class="${cls}`), `${mode}: ${cls}`);
     assert.equal(/type="password"/.test(html), mode !== "reset", mode);
     assert.equal(/<select/.test(html), mode === "signup", mode); // choix d’espace en inscription seulement
@@ -224,9 +224,8 @@ test("auth : props de l’AuthForm inchangées, chaque mode appelle son seul cal
     assert.equal(a.busy, true);
     await a.onSubmit(values);
     a.onMode("reset");
-    a.onDemo();
     // Switching mode first clears the previous session error/notice (no stale message under the new form).
-    assert.deepEqual(calls, [expected[mode], "setError()", "setNotice()", "setAuthMode(reset)", "startDemo(client)"], mode);
+    assert.deepEqual(calls, [expected[mode], "setError()", "setNotice()", "setAuthMode(reset)"], mode);
     assert.equal(captured.chrome.current, "auth");
     calls.length = 0;
     captured.chrome.onHome();

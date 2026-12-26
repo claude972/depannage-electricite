@@ -38,8 +38,8 @@ const published = (profile: object) => ({ phase: "ready", published: { version: 
 const UNPUBLISHED = { phase: "ready", published: null };
 
 test("PUB-08/09 · routes réelles : mêmes vues que les vues en ancre, navigation vers les routes réelles", () => {
-  assert.deepEqual({ ...site.INFO_ROUTES }, { about: "/a-propos", privacy: "/confidentialite", legal: "/mentions-legales" });
-  for (const view of ["legal", "about", "privacy"]) {
+  assert.deepEqual({ ...site.INFO_ROUTES }, { about: "/a-propos", privacy: "/confidentialite", legal: "/mentions-legales", help: "/aide", pricing: "/tarifs", join: "/rejoindre" });
+  for (const view of ["legal", "about", "privacy", "help", "pricing", "join"]) {
     for (const state of [UNPUBLISHED, published(FULL), published(MINIMUM)]) {
       const fromRoute = route(view, state);
       assert.match(fromRoute, new RegExp(`data-public-info-route="${view}"`));
@@ -51,13 +51,13 @@ test("PUB-08/09 · routes réelles : mêmes vues que les vues en ancre, navigati
   assert.equal(site.infoRouteHref("legal"), "/mentions-legales");
   assert.equal(site.infoRouteHref("about"), "/a-propos");
   assert.equal(site.infoRouteHref("privacy"), "/confidentialite");
-  assert.equal(site.infoRouteHref("pricing"), "/#pricing");
-  assert.equal(site.infoRouteHref("help"), "/#help");
-  const pages: [string, string, string][] = [["legal", "legal", "Mentions légales"], ["mentions-legales", "legal", "Mentions légales"], ["about", "about", "À propos"], ["a-propos", "about", "À propos"], ["privacy", "privacy", "Confidentialité"], ["confidentialite", "privacy", "Confidentialité"]];
+  assert.equal(site.infoRouteHref("pricing"), "/tarifs");
+  assert.equal(site.infoRouteHref("help"), "/aide");
+  const pages: [string, string, string][] = [["legal", "legal", "Mentions légales"], ["mentions-legales", "legal", "Mentions légales"], ["about", "about", "À propos"], ["a-propos", "about", "À propos"], ["privacy", "privacy", "Confidentialité"], ["confidentialite", "privacy", "Confidentialité"], ["aide", "help", "Aide"], ["tarifs", "pricing", "Tarifs indicatifs"], ["rejoindre", "join", "Rejoindre le réseau"]];
   for (const [dir, view, title] of pages) {
     const src = readFileSync(`app/${dir}/page.tsx`, "utf8");
     assert.match(src, new RegExp(`<PublicInfoPage view="${view}" />`), dir);
-    assert.match(src, new RegExp(`title: "${title} — Dépannage électrique"`), dir);
+    assert.match(src, new RegExp(`title: "${title}"`), dir);
   }
 });
 
@@ -73,7 +73,7 @@ test("PUB-08 · profil publié complet : aucune rubrique « à renseigner », TV
 test("PUB-08 · profil publié au minimum : rubriques facultatives absentes traitées sans « à renseigner »", () => {
   const legal = text(route("legal", published(MINIMUM)));
   assert.ok(!legal.includes(PENDING));
-  assert.ok(legal.includes("Numéro SIREN et numéro de TVA : 000000000 (aucun numéro de TVA publié par l’exploitant)"));
+  assert.ok(legal.includes("Numéro SIREN : 000000000 "));
   assert.ok(legal.includes("Responsable du traitement : Exploitant QA SAS, SAS "), "the publisher stands as controller when the optional field is absent");
   assert.doesNotMatch(legal, /SIRET|Immatriculation/);
   const privacy = text(route("privacy", published(MINIMUM)));
@@ -84,7 +84,7 @@ test("PUB-08 · profil publié au minimum : rubriques facultatives absentes trai
   // Unpublished: the pending wording is unchanged.
   const pending = text(route("privacy", UNPUBLISHED));
   assert.ok(pending.includes(`Durées de conservation hors position partagée ${PENDING}`));
-  assert.ok(text(route("legal", UNPUBLISHED)).includes(`Numéro SIREN et numéro de TVA : ${V.siren} Numéro SIRET`), "no « TVA non publiée » note while nothing is published");
+  assert.ok(text(route("legal", UNPUBLISHED)).includes(`Numéro SIREN : ${V.siren} Numéro SIRET`), "no VAT wording without a VAT number");
 });
 
 test("PUB-09 · profil publié : équipe et contact affichés, aucune ligne « à renseigner », aucun chiffre inventé", () => {
@@ -107,9 +107,9 @@ test("PUB-09 · profil publié : équipe et contact affichés, aucune ligne « �
   assert.match(min, /data-contact-channel="unpublished"/);
   // No figure other than the fixture values (phone / version / date) is rendered on the page.
   assert.deepEqual(t.replaceAll("+596000000000", "").replace(/7 novembre 2026 \(version 4\)/g, "").match(/\d{2,}/g) ?? [], []);
-  // Unpublished: both rows stay pending (owner data), nothing invented.
+  // Unpublished: both fields stay pending (owner data), nothing invented.
   const none = text(route("about", UNPUBLISHED));
-  for (const f of ["Équipe", "Coordonnées de contact"]) assert.ok(none.includes(`${f} : ${PENDING}`), f);
+  assert.ok(none.includes(`${PENDING} : équipe, coordonnées de contact.`));
 });
 
 test("CLI-03 · signal « aucun artisan disponible » : seulement sur une réponse vérifiée, 75001 reste « hors zone »", async () => {

@@ -1,11 +1,15 @@
 import { z } from "zod";
 import type { AddressCandidate, AddressSuggestions } from "./types";
+import { visitorBudget } from "../../shared/visitor-budget";
 import { nearbyBanUrl, parseNearbyBan } from "../../../shared/ban-nearby";
 
 // IGN geocoding: https://ignf.github.io/cartes.gouv.fr-documentation/fr/guides-utilisateur/utiliser-les-services-de-la-geoplateforme/geocodage/
-// Best-effort budget per warm instance, NOT a distributed/IP quota. IGN's 429 remains authoritative.
-// No address, position, IP, request payload or provider error is logged or retained here.
+// Best-effort budget per warm instance, NOT a distributed quota, after a budget per visitor address
+// (3 per second, 60 per minute) so that one visitor cannot use up the common one. IGN's 429 remains authoritative.
+// No address, position, request payload or provider error is logged or retained here; the visitor
+// address only stays in the memory of the budget.
 const state = { second: 0, calls: 0, active: 0 };
+const visitorAllowed = visitorBudget();
 const headers = { "Cache-Control": "private, no-store" };
 const text = z.string().trim().min(1).max(300);
 const geometry = z.object({ type: z.literal("Point"), coordinates: z.tuple([z.number().finite().min(-180).max(180), z.number().finite().min(-90).max(90)]) });
@@ -78,9 +82,10 @@ export async function addressResponse(request: Request, mode: "search" | "revers
     if (!coordinate(params.get("lat"), 90) || !coordinate(params.get("lon"), 180)) return failure(400, "La position fournie est invalide.");
     url.searchParams.set("lat", String(Number(params.get("lat")))); url.searchParams.set("lon", String(Number(params.get("lon"))));
   }
+  if (!visitorAllowed(request)) return failure(429, "Trop de recherches d’adresse en peu de temps. Réessayez dans un instant ou saisissez l’adresse manuellement.");
   const second = Math.floor(Date.now() / 1000);
   if (state.second !== second) { state.second = second; state.calls = 0; }
-  if (state.calls >= 10 || state.active >= 4) return failure(429, "La recherche est très sollicitée. Réessayez dans un instant ou saisissez l’adresse manuellement.");
+  if (state.calls >= 10 || state.active >= 8) return failure(429, "La recherche est très sollicitée. Réessayez dans un instant ou saisissez l’adresse manuellement.");
   state.calls++; state.active++;
   try {
     let candidates: AddressCandidate[];

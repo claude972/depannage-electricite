@@ -1,6 +1,7 @@
 "use client";
 
 import { category } from "../app/format";
+import { PublicPhoto } from "./public-photo";
 import { Icon } from "../app/icons";
 import { IndicativeRange } from "../features/indicative-prices/indicative-range";
 import { PublicChrome, serviceChromeHandlers } from "./public-chrome";
@@ -13,7 +14,7 @@ export function PublicServiceList({ services }: { services: ServiceEntry[] }) {
       {services.map((service) => (
         <li key={service.slug}>
           <a className={styles.ivc} href={servicePath(service.slug)} data-service-card={service.slug}>
-            <img src={service.photo.src} alt="" width={64} height={60} loading="lazy" decoding="async" style={{ objectPosition: service.position }} />
+            <PublicPhoto src={service.photo.src} sizes="96px" width={64} height={60} style={{ objectPosition: service.position }} />
             <span className={styles.ivcBody}>
               <span className={styles.eyebrow}>{category(service.category).label}</span>
               <strong>{service.title}</strong>

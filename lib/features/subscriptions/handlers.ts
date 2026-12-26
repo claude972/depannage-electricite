@@ -1,3 +1,4 @@
+import { boundedText } from '@/lib/shared/bounded-text';
 import {createHash} from 'node:crypto';
 import {z} from 'zod';
 import type Stripe from 'stripe';
@@ -163,7 +164,7 @@ export function createSubscriptionHandlers(deps:Dependencies){
   BILLING:async(request:Request)=>{try{
    const configuration=cfg(deps.env()),secret=deps.env()[configuration.live?'STRIPE_BILLING_WEBHOOK_SECRET_LIVE':'STRIPE_BILLING_WEBHOOK_SECRET_TEST'];if(!configuration.enabled||!secret?.startsWith('whsec_'))fail(503);
    const signature=request.headers.get('stripe-signature');if(!signature)fail(400);
-   if(Number(request.headers.get('content-length')??0)>262144)fail(413);const raw=await request.text();if(Buffer.byteLength(raw)>262144)fail(413);
+   const raw=await boundedText(request,262144);if(raw===null)fail(413);
    let verified:unknown;try{verified=deps.stripe().webhooks.constructEvent(raw,signature,secret)}catch{fail(400)}
    const event=parse(z.object({id:z.string().regex(/^evt_[A-Za-z0-9]{1,200}$/),livemode:z.boolean(),type:z.string(),account:z.string().nullish(),context:z.string().nullish(),data:z.object({object:z.object({id:z.string(),object:z.string()})})}),verified);
    if(event.account||event.context||event.livemode!==configuration.live)fail(400);

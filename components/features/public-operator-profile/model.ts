@@ -3,7 +3,7 @@
 //   Admin (super admin): GET /api/platform-operations/public-profile → { version, draft, published }
 //                        POST { action: save|publish|withdraw, command_id, expected_version, profile? } → { version, action }
 // Public pages read the PUBLISHED profile only (never the draft); anything missing stays
-// « À renseigner par l’exploitant ». The editor sends one command at a time; its command_id is
+// « Informations en cours de publication ». The editor sends one command at a time; its command_id is
 // stored in tab storage BEFORE the POST so a lost reply / 503 replays the same command.
 import { z } from "zod";
 import { validatedOperatorValue } from "../../../shared/commercial-facts";
@@ -91,7 +91,7 @@ export async function loadPublished(fetcher: typeof fetch = (...a) => fetch(...a
  * Value shown for a field. Once a profile is PUBLISHED from the administration it is the only
  * source (two legal entities are never mixed). While nothing is published, the owner-validated
  * commercial facts (shared/commercial-facts.ts) are shown; any other field stays null
- * (⇒ « À renseigner par l’exploitant »).
+ * (⇒ « Informations en cours de publication »).
  */
 export function publishedValue(state: PublicProfileState | null | undefined, field: OperatorField): string | null {
   if (state?.phase === "ready" && state.published) {

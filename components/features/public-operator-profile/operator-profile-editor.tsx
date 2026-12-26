@@ -150,7 +150,7 @@ function Editor({ api, store = tabStore, newId = uuid, context, initial }: Opera
                 </dl>
                 {withdrawing ? (
                   <div className={styles.confirm} role="alertdialog" aria-label="Confirmer le retrait" data-operator-withdraw-confirm="">
-                    <p>Retirer la publication ? Les pages publiques afficheront de nouveau « À renseigner par l’exploitant ».</p>
+                    <p>Retirer la publication ? Les pages publiques afficheront de nouveau « Informations en cours de publication ».</p>
                     <div className={styles.actions}>
                       <button type="button" className={styles.danger} disabled={view.busy} onClick={() => void c.withdraw().then(() => setWithdrawing(false))} data-operator-withdraw-yes="">Confirmer le retrait</button>
                       <button type="button" className={styles.secondary} disabled={view.busy} onClick={() => setWithdrawing(false)}>Annuler</button>
@@ -161,7 +161,7 @@ function Editor({ api, store = tabStore, newId = uuid, context, initial }: Opera
                 )}
               </>
             ) : (
-              <p className={styles.hint}>Les pages publiques affichent « À renseigner par l’exploitant ».</p>
+              <p className={styles.hint}>Les pages publiques affichent « Informations en cours de publication ».</p>
             )}
           </aside>
         </div>
