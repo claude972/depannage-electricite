@@ -17,7 +17,7 @@ type Status = {
 };
 const STATE: Record<Check["state"], string> = { ok: "Opérationnel", error: "En erreur", not_configured: "Non configuré", unknown: "Inconnu" };
 const ENVIRONMENTS: Record<string, string> = { production: "production", preview: "recette", development: "développement", local: "poste local" };
-const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "medium" }).format(new Date(iso));
+const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", dateStyle: "medium", timeStyle: "medium" }).format(new Date(iso));
 
 export function OperationsStatusPanel({ demo = false }: { demo?: boolean }) {
   const [status, setStatus] = useState<Status | null>(null);

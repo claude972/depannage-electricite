@@ -126,7 +126,7 @@ function Content({ scope, client, demo, onNavigate, siteId, interventionSearch }
           <div>
             <h2>{report.snapshot.site.name}</h2>
             <p className={styles.muted}>
-              Calculé le {new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(report.computed_at))}
+              Calculé le {new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", dateStyle: "medium", timeStyle: "short" }).format(new Date(report.computed_at))}
               {report.completeness.truncated.length > 0 && ` · ${report.completeness.truncated.length} liste${report.completeness.truncated.length > 1 ? "s" : ""} tronquée${report.completeness.truncated.length > 1 ? "s" : ""} : les totaux affichés sont partiels`}
             </p>
           </div>

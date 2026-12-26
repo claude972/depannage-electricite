@@ -50,7 +50,7 @@ test("client: pay action only for checkout_required with the server amount; hone
   assert.match(view(ready("checkout_required"), "client", { onPay: noop, busy: true }), /disabled=""[^>]*data-payment-pay=""[^>]*>Veuillez patienter/);
   // No quote callback ⇒ no dead button.
   assert.doesNotMatch(view(ready("checkout_required"), "client"), /<button/);
-  for (const [reason, text] of [["configuration_required", /pas encore activé sur ce service/], ["not_completed", /une fois l’intervention terminée/], ["already_settled", /est réglé sur la plateforme/]] as const) {
+  for (const [reason, text] of [["configuration_required", /n’est pas encore disponible : rien à payer pour l’instant\. Ne payez jamais l’artisan directement/], ["not_completed", /une fois l’intervention terminée/], ["already_settled", /est réglé sur la plateforme/]] as const) {
     const html = view(ready(reason), "client", { onPay: noop });
     assert.match(html, text);
     assert.doesNotMatch(html, /<button/, `${reason}: never a pay button`);

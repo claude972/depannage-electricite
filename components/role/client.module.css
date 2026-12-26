@@ -706,9 +706,15 @@
 }
 .addressCard {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: 12px;
 }
+.addressCard dd {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .addressCard address {
+  overflow-wrap: anywhere;
   font-style: normal;
   font-size: 15px;
   line-height: 1.6;
@@ -719,6 +725,7 @@
   line-height: 1.6;
   color: var(--text);
   white-space: pre-wrap;
+  overflow-wrap: anywhere;
 }
 .tagRow {
   display: flex;
@@ -1051,9 +1058,13 @@
   border-bottom: 0;
 }
 .quoteActions {
+  align-items: start;
   display: grid;
   gap: 10px;
   margin-top: 16px;
+}
+.quoteActions :global(.inline-confirmation) > button {
+  width: 100%;
 }
 .rejectForm {
   padding: 14px;
@@ -1940,10 +1951,10 @@
 /* Request stepper: five equal columns that never exceed the card (320 px phones). */
 .stepper { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stepper li { min-width: 0; }
-@media (max-width: 359px) {
-  .statusCard { padding-inline: 8px; }
-  .stepper { gap: 0; }
-  .stepper li { font-size: 11px; letter-spacing: -.2px; hyphens: auto; -webkit-hyphens: auto; }
+/* « Intervention » and « Règlement » used to touch on phones: a long label now takes two lines. */
+@media (max-width: 430px) {
+  .statusCard { padding-inline: 10px; }
+  .stepper li { hyphens: auto; -webkit-hyphens: auto; overflow-wrap: anywhere; }
 }
 
 /* Responsive (19/11) : le sélecteur de version de devis prenait la largeur de son libellé le plus

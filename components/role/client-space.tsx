@@ -25,6 +25,8 @@ import {
   money,
   quoteRef,
   shortId,
+  fromMartiniqueInput,
+  martiniqueInput,
 } from "../app/format";
 import { canAccess, pickQuote, quoteVersions } from "../app/session";
 import { Icon } from "../app/icons";
@@ -74,7 +76,9 @@ import { offerPhotosOpen, shareablePhotos } from "../features/offer-photos/model
 import theme from "./client-theme.module.css";
 import { ThemeSurface } from "../app/theme-provider";
 import { PublicContactActions } from "./public-contact-actions";
-import { CLIENT_STEPS, currentStepIndex, detailHistory, requestAmount, quoteDecisionState, quoteLineCells, acceptedQuoteSummary } from "./client-lists";
+import { CLIENT_STEPS, currentStepIndex, detailHistory, requestAmount, quoteDecisionState, quoteLineCells, acceptedQuoteSummary, photoOrigin } from "./client-lists";
+import { DossierPhoto } from "../app/dossier-photo";
+import photoStyles from "../app/dossier-photo.module.css";
 import type { OverviewAmendment } from "../../lib/features/quote-documents/types";
 import { HeaderBell, NotificationsPage } from "./notifications-anchor";
 import { PreferencesPanel } from "../features/notifications/notification-center";
@@ -101,7 +105,7 @@ import { CoverageNotice } from "../features/coverage/coverage-notice";
 import { AppointmentReminderPanel } from "../features/appointment-reminders/appointment-reminder-panel";
 import { ProviderTeamsPanel } from "../features/provider-teams/provider-teams-panel";
 import { ContractSourceLine } from "../features/quote-grid/quote-grid";
-import { PlatformPayAction } from "../app/platform-pay";
+import { PlatformPayAction, useOnlinePaymentReady } from "../app/platform-pay";
 import { SavedPaymentMethodsPanel } from "../features/saved-payment-methods/saved-payment-methods-panel";
 import { PhotoReviewPanel } from "../features/photo-review/photo-review-panel";
 import { reviewImage } from "../features/photo-review/model";
@@ -195,12 +199,6 @@ function mine(session: Session): Intervention[] {
     .filter((i) => !i.client_id || i.client_id === session.profileId)
     .sort((a, b) => Date.parse(b.created_at) - Date.parse(a.created_at));
 }
-function toLocalInput(iso: string) {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
 function quoteStatusLabel(q: Quote) {
   return q.status === "accepted"
     ? "Accepté"
@@ -257,6 +255,8 @@ export function ClientSpace({ session }: { session: Session }) {
   const received = demoIds
     ? session.data.messages.filter((m) => demoIds.has(m.intervention_id) && m.author_id !== session.profileId).length
     : unreadLeft(session.data.client_counts?.unread_messages, readSince.counts === session.data.client_counts ? readSince.count : 0);
+  // The demonstration keeps no read state: it says « reçus », never « non lus ».
+  const receivedLabel = `${received} message${received > 1 ? "s" : ""} ${demo ? "reçu" : "non lu"}${received > 1 ? "s" : ""}`;
   const goMessages = () => session.go("messages");
   // « Modifier » on the booking confirmation opens the regular form prefilled with the same draft.
   const [editBooking, setEditBooking] = useState(false);
@@ -450,13 +450,13 @@ export function ClientSpace({ session }: { session: Session }) {
                   {n.id === "requests" && activeCount > 0 && (
                     <span className={styles.sideCount}>
                       <span aria-hidden="true">{activeCount}</span>
-                      <span className="sr-only">{`${activeCount} demandes en cours`}</span>
+                      <span className="sr-only">{`${activeCount} demande${activeCount > 1 ? "s" : ""} en cours`}</span>
                     </span>
                   )}
                   {n.id === "messages" && received > 0 && (
                     <span className={styles.sideCount}>
                       <span aria-hidden="true">{received}</span>
-                      <span className="sr-only">{`${received} message${received > 1 ? "s" : ""} reçu${received > 1 ? "s" : ""}`}</span>
+                      <span className="sr-only">{receivedLabel}</span>
                     </span>
                   )}
                 </button>
@@ -559,7 +559,7 @@ export function ClientSpace({ session }: { session: Session }) {
             <button
               type="button"
               className={styles.bellButton}
-              aria-label={received ? `Messages (${received} ${demo ? "reçus" : received > 1 ? "non lus" : "non lu"})` : "Messages"}
+              aria-label={received ? `Messages (${receivedLabel})` : "Messages"}
               onClick={goMessages}
             >
               <Icon name="message" size={20} />
@@ -662,7 +662,7 @@ export function ClientSpace({ session }: { session: Session }) {
               {n.id === "messages" && received > 0 && (
                 <span className={styles.navCount}>
                   <span aria-hidden="true">{received}</span>
-                  <span className="sr-only">{`${received} message${received > 1 ? "s" : ""} reçu${received > 1 ? "s" : ""}`}</span>
+                  <span className="sr-only">{receivedLabel}</span>
                 </span>
               )}
             </button>
@@ -932,6 +932,10 @@ function DetailView({
     };
   }, [statusKey]);
   const currentBookingStatus = bookingStatus && bookingStatus.key === statusKey ? bookingStatus.value : null;
+  // « Payer sur la plateforme » is announced with its reserve while the platform cannot take a card.
+  const onlineReady = useOnlinePaymentReady(
+    Boolean(currentBookingStatus?.kind === "booking" && currentBookingStatus.payment.method === "on_site" && i && !["completed", "paid", "cancelled"].includes(i.status)),
+  );
   if (!i) {
     if (presence.decision === "loading") return <Loader label="Recherche du dossier…" />;
     if (presence.decision === "detail" || presence.decision === "detail_loading" || presence.decision === "detail_error")
@@ -999,6 +1003,14 @@ function DetailView({
   );
   // The server only accepts a review requested by the owner of the photo.
   const reviewPhotos = photos.filter((d) => reviewImage(d.mime_type) && (demo || d.owner_id === session.profileId));
+  // While the photos may still be shared with the artisans, each one is shown with its choices only.
+  const offerPhotos = offerPhotosOpen(i, { id: session.profileId, role: session.role, live: session.mode === "live" }) ? shareablePhotos(photos, session.profileId) : [];
+  const listedPhotos = photos.filter((d) => !offerPhotos.includes(d));
+  const messagePhotoIds = new Set(session.data.messages.flatMap((m) => (m.intervention_id === i.id && m.attachment_id ? [m.attachment_id] : [])));
+  const renderPhoto = (d: (typeof photos)[number]) => {
+    const origin = photoOrigin(d, { clientId: i.client_id, viewerId: session.profileId, artisanId: i.artisan_id, beforeId: ops?.report?.before_photo_id, afterId: ops?.report?.after_photo_id, messagePhotoIds });
+    return <DossierPhoto key={d.id} id={d.id} label={`${origin}, le ${dateTime(d.created_at)}`} caption={`${origin} · ${dateTime(d.created_at)}${demo ? ` · ${d.name}` : ""}`} context={demo ? undefined : session.mutationContext} />;
+  };
   const stepIndex = currentStepIndex(i.status, i.paid_at);
   const canSchedule = ["assigned", "quoted", "accepted"].includes(i.status);
   const slotOrigin = appointmentOrigin({ updatedBy: ops?.appointment?.updated_by, viewerId: session.profileId, artisanId: i.artisan_id, editable: canSchedule });
@@ -1007,7 +1019,8 @@ function DetailView({
 
   const history = detailHistory(
     i,
-    { quoteReceivedAt: shown?.created_at, quoteAcceptedAt: accepted?.accepted_at, appointmentStartsAt: ops?.appointment?.starts_at },
+    { quoteReceivedAt: shown?.created_at, quoteAcceptedAt: accepted?.accepted_at, appointmentStartsAt: ops?.appointment?.starts_at,
+      assignedAt: ops?.milestones?.assigned_at, startedAt: ops?.milestones?.started_at, cancelledAt: ops?.milestones?.cancelled_at },
     dateTime,
   );
 
@@ -1099,8 +1112,9 @@ function DetailView({
       {!demo && i.status === "requested" && !i.artisan_id && <CoverageNotice key={i.id} postalCode={i.postal_code} />}
       {primary && <div className={styles.actionBar}>{primary}</div>}
       {/* On-site booking, completed or paid: the cash widget carries the state (planned / declared);
-          the generic « aucun encaissement » line would contradict a declaration, so it is not shown. */}
-      {currentBookingStatus?.kind === "booking" && currentBookingStatus.payment.method === "on_site" && (i.status === "completed" || i.status === "paid") && (
+          the generic « aucun encaissement » line would contradict a declaration, so it is not shown.
+          Once the payment itself is known, the settlement line below is the only one (p6.13). */}
+      {currentBookingStatus?.kind === "booking" && currentBookingStatus.payment.method === "on_site" && (i.status === "completed" || (i.status === "paid" && payment?.status !== "paid")) && (
         <OnsiteSettlement
           key={`${session.profileId}|${i.id}`}
           interventionId={i.id}
@@ -1116,7 +1130,7 @@ function DetailView({
       {!(currentBookingStatus?.kind === "booking" && currentBookingStatus.payment.method === "card_hold" && i.status === "paid") && currentBookingStatus?.kind === "booking" && !(currentBookingStatus.payment.method === "on_site" && (i.status === "completed" || i.status === "paid")) && (
         <p className={styles.paymentLine} role="status" data-booking-payment-status={currentBookingStatus.payment.method}>
           <Icon name={currentBookingStatus.payment.method === "on_site" ? "clock" : "lock"} size={16} />
-          <span>{bookingPaymentText(currentBookingStatus.payment, dateTime, i.status === "cancelled")}</span>
+          <span>{bookingPaymentText(currentBookingStatus.payment, dateTime, i.status === "cancelled", onlineReady)}</span>
         </p>
       )}
       {/* Final settlement of a card hold: only a completed booking dossier with an accepted quote.
@@ -1186,6 +1200,8 @@ function DetailView({
               {demo && <DemoNote>Artisan de démonstration, coordonnées fictives.</DemoNote>}
             </div>
           </div>
+        ) : !i.artisan_id && i.status === "cancelled" ? (
+          <p className={styles.description}>Aucun artisan n’a été attribué : cette demande est annulée.</p>
         ) : !i.artisan_id ? (
           <p className={styles.description}>
             Coordonnées disponibles après attribution. Votre demande attend qu’un artisan
@@ -1225,6 +1241,7 @@ function DetailView({
           // The « Suivi de l’artisan » card below renders the map for accepted / in_progress dossiers
           // (same condition as its TrackingAnchor): no second map and no second tracking read here.
           trackingCardShown={["accepted", "in_progress"].includes(i.status)}
+          trackingAhead={["requested", "assigned", "quoted"].includes(i.status)}
           tracking={null}
           trackingState={session.capabilities.tracking}
         />
@@ -1241,11 +1258,14 @@ function DetailView({
         <div className={styles.tagRow}>
           <Tag tone="blue">Catégorie : {category(i.category).label}</Tag>
           <Tag tone={i.urgency === "urgent" ? "amber" : "neutral"}>
-            {i.urgency === "urgent" ? "Demande urgente" : "Intervention à planifier"}
+            {i.urgency === "urgent" ? "Demande urgente" : "Demande non urgente"}
           </Tag>
-          <Tag>
-            Estimation indicative : {money(i.estimate_min_cents)} – {money(i.estimate_max_cents)}
-          </Tag>
+          {/* Once a quote is accepted its amount alone counts: the first range would only confuse. */}
+          {!accepted && (
+            <Tag>
+              Estimation indicative : {money(i.estimate_min_cents)} – {money(i.estimate_max_cents)}
+            </Tag>
+          )}
         </div>
       </section>
       <DossierHelpLink session={session} interventionId={i.id} />
@@ -1260,35 +1280,28 @@ function DetailView({
         </button>
       </div>
       <section className={styles.card}>
-        {photos.length ? (
-          <ul className={styles.fileList}>
-            {photos.map((d) => (
-              <li key={d.id}>
-                <Icon name="camera" size={18} />
-                <span>
-                  {d.name} <span className="subtle">— {date(d.created_at)}</span>
-                </span>
-              </li>
-            ))}
+        {!photos.length && <p className={styles.description}>Aucune photo jointe.</p>}
+        {listedPhotos.length > 0 && (
+          <ul className={photoStyles.grid} data-dossier-photos="">
+            {listedPhotos.map((d) => <li key={d.id}>{renderPhoto(d)}</li>)}
           </ul>
-        ) : (
-          <p className={styles.description}>Aucune photo jointe.</p>
         )}
-        <p className="form-note">
-          Le téléchargement sécurisé des pièces se fait depuis la page Documents.
-        </p>
         {/* CLI-02: share / withdraw request photos with the eligible artisans before assignment
             (same server command as the mobile app), or delete one for good while no artisan is assigned. */}
-        {offerPhotosOpen(i, { id: session.profileId, role: session.role, live: session.mode === "live" }) && (
+        {offerPhotos.length > 0 && (
           <OfferPhotosPanel
             interventionId={i.id}
-            photos={shareablePhotos(photos, session.profileId).map((d) => ({ id: d.id, name: d.name }))}
+            photos={offerPhotos.map((d) => ({ id: d.id, name: d.name }))}
+            renderPhoto={({ id: photoId }) => {
+              const photo = photos.find((d) => d.id === photoId);
+              return photo ? renderPhoto(photo) : null;
+            }}
             context={session.mutationContext}
             onDeleted={() => void session.refresh()}
           />
         )}
         {/* SYS-10: photo review (consent, request / withdraw; result only after the artisan's validation). */}
-        {reviewPhotos.length > 0 && i.artisan_id && !i.site_id && i.status !== "cancelled" && (
+        {reviewPhotos.length > 0 && i.artisan_id && !i.site_id && !["completed", "paid", "cancelled"].includes(i.status) && (
           <PhotoReviewPanel key={`${i.id}|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} interventionId={i.id} role="client" photos={reviewPhotos.map((d) => ({ id: d.id, name: d.name }))} context={session.mutationContext} demo={session.mode === "demo"} />
         )}
         {photos.length > 0 && i.artisan_id && i.status !== "cancelled" && (
@@ -1515,7 +1528,7 @@ function DetailView({
             </p>
           </section>
           <div id="client-dossier-tracking" tabIndex={-1}>
-            <TrackingAnchor session={session} variant="viewer" interventionId={i.id} authority={{ canWrite: true }} />
+            <TrackingAnchor session={session} variant="viewer" interventionId={i.id} authority={{ canWrite: true }} stage={travelStage} suggestedAddress={`${i.address}, ${i.postal_code} ${i.city}`} />
           </div>
         </>
       )}
@@ -1554,7 +1567,14 @@ function DetailView({
               {reportDeclarant(ops.report.signature_name, ops.report.updated_at ? dateTime(ops.report.updated_at) : undefined)}
             </p>
             {/* E59/E60: before/after photos and the requester's acknowledgement of this revision. */}
-            <ReportEvidenceSummary ops={ops} report={ops.report} photos={dossierPhotos(session.data.documents, i.id, i.artisan_id)} declarant={false} receiptVisible={i.client_id === session.profileId} openContext={demo ? undefined : session.mutationContext} />
+            <ReportEvidenceSummary ops={ops} report={ops.report} photos={dossierPhotos(session.data.documents, i.id, i.artisan_id)} declarant={false} receiptVisible={i.client_id === session.profileId} openContext={demo ? undefined : session.mutationContext}
+              renderPhoto={demo ? undefined : (photoId, title) => <DossierPhoto key={photoId} id={photoId} label={`Photo de l’artisan, ${title.toLowerCase()}`} caption={title} context={session.mutationContext} />} />
+            {((ops as Operations & { report_addenda?: { id: string; body: string; created_at: string }[] }).report_addenda ?? []).map((addendum) => (
+              <div key={addendum.id} data-report-addendum="">
+                <h3>Complément du {dateTime(addendum.created_at)}</h3>
+                <p className={styles.description}>{addendum.body}</p>
+              </div>
+            ))}
             {!demo && canSignReport(ops, i.status, i.client_id === session.profileId) && (
               <ReportReceiptForm
                 key={`${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}|${i.id}|${ops.report.report_revision}`}
@@ -1592,7 +1612,7 @@ function DetailView({
               </span>
               <div>
                 <strong>{h.label}</strong>
-                <small>{h.when}</small>
+                {h.state !== "upcoming" && h.when !== "—" && <small>{h.when}</small>}
               </div>
               <span>
                 {h.state === "done" ? "Terminé" : h.state === "current" ? i.status === "accepted" ? "À préparer" : i.status === "completed" ? "À régler" : "En cours" : "À venir"}
@@ -1601,8 +1621,7 @@ function DetailView({
           ))}
         </ol>
         <p className="form-note">
-          Seules les dates enregistrées sur la plateforme sont affichées ; « — » signifie qu’aucun
-          horodatage n’existe pour cette étape.
+          Les dates s’affichent à mesure que les étapes sont franchies.
         </p>
       </section>
 
@@ -1612,21 +1631,31 @@ function DetailView({
       )}
 
       <div className={styles.actionBar}>
-        {["requested", "assigned", "quoted"].includes(i.status) ? (
+        {/* Same rule as the server: possible until the artisan has left; afterwards the way out is said. */}
+        {["requested", "assigned", "quoted"].includes(i.status) || (i.status === "accepted" && travelStage === "planned") ? (
           <ConfirmAction
             label="Annuler la demande"
-            message={`Annuler cette demande ? Cette action ne peut pas être annulée.${currentBookingStatus?.kind === "booking" && currentBookingStatus.payment.method === "card_hold" ? " La libération de votre empreinte bancaire sera demandée au prestataire de paiement ; rien ne sera débité." : ""}`}
+            cancelLabel="Garder ma demande"
+            message={`Annuler cette demande ? Cette action est définitive.${i.status === "accepted" ? " Le devis accepté et le rendez-vous seront annulés aussi, et l’artisan sera prévenu." : ""}${currentBookingStatus?.kind === "booking" && currentBookingStatus.payment.method === "card_hold" ? " La libération de votre empreinte bancaire sera demandée au prestataire de paiement ; rien ne sera débité." : ""}`}
             confirmLabel="Confirmer l’annulation"
             busy={session.busy}
             danger
             className={`button outline ${styles.cancelButton}`}
             onConfirm={() => session.action(i.id, "cancel")}
           />
+        ) : i.status === "accepted" ? (
+          <p className="form-note" data-cancel-closed="">
+            L’artisan est déjà en route : la demande ne peut plus être annulée d’ici. Écrivez-lui dans le dossier ou contactez l’assistance.
+          </p>
         ) : (
           <span />
         )}
       </div>
 
+      {!demo && i.status === "completed" && (
+        // Not settled yet: the panel says when the warranty opens; the server alone opens it.
+        <WarrantyPanel interventionId={i.id} demo={demo} role={session.role} context={session.mutationContext} ownerId={i.client_id} />
+      )}
       {i.status === "paid" && (
         <>
           <ReviewForm
@@ -1672,14 +1701,14 @@ function AppointmentForm({
         ),
       )
     : 2;
-  const [start, setStart] = useState(initial ? toLocalInput(initial.starts_at) : "");
+  const [start, setStart] = useState(initial ? martiniqueInput(initial.starts_at) : "");
   const [duration, setDuration] = useState(initialDuration);
   const [note, setNote] = useState(initial?.note || "");
   const [error, setError] = useState("");
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const begins = new Date(start);
-    if (!start || Number.isNaN(begins.getTime())) {
+    const begins = fromMartiniqueInput(start);
+    if (!begins) {
       setError("Indiquez la date et l’heure de début du créneau.");
       return;
     }
@@ -1697,7 +1726,7 @@ function AppointmentForm({
     <form className={styles.appointmentForm} onSubmit={submit} noValidate>
       <h3>{initial ? "Modifier le créneau" : "Proposer un créneau"}</h3>
       <div className={styles.formGrid}>
-        <Field label="Début du créneau" error={error || undefined}>
+        <Field label="Début du créneau (heure de Martinique)" error={error || undefined}>
           <input
             type="datetime-local"
             required
@@ -2005,15 +2034,15 @@ export function QuoteView({
 
       {isActive ? (
         <div className={styles.quoteActions}>
-          <button
-            type="button"
+          <ConfirmAction
+            key={quote.id}
+            label={<><Icon name="check" /> Accepter le devis</>}
+            message={`Accepter ce devis de ${money(quote.total_cents)} TTC ? Il servira de base au règlement après l’intervention. Une fois accepté, il ne pourra plus être refusé ; la demande reste annulable tant que l’artisan n’est pas parti.`}
+            confirmLabel="Oui, accepter ce devis"
             className="button primary large"
-            disabled={session.busy}
-            onClick={() => void session.action(i.id, "accept_quote", { quote_id: quote.id }).then(refreshAfter)}
-          >
-            <Icon name="check" />
-            {session.busy ? "Enregistrement…" : "Accepter le devis"}
-          </button>
+            busy={session.busy}
+            onConfirm={() => session.action(i.id, "accept_quote", { quote_id: quote.id }).then(refreshAfter)}
+          />
           <button
             type="button"
             className="button outline large"

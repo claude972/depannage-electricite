@@ -112,3 +112,27 @@ test("personal booking locations include pending and confirmed reservations and 
   const untrustedLookahead = [...many.slice(0, 100), { ...many[100], actor_id: foreign.actor_id }];
   assert.equal((await harness(untrustedLookahead).GET(request())).status, 503);
 });
+
+test("p2.13: quotes received and signed acknowledgements belong to the client's own dossiers; the ownership proof is never returned", async () => {
+  const quote = (n: number, dossier: unknown = { client_id: actor, site_id: null }) => ({
+    id: id(n), intervention_id: id(95), lines: [], subtotal_cents: 6000, tax_rate: 8.5, tax_cents: 510, total_cents: 6510,
+    status: "accepted", created_at: "2026-11-07T00:00:00Z", accepted_at: "2026-11-08T00:00:00Z", artisan_id: id(999), intervention: dossier,
+  });
+  const h = harness([quote(1), quote(2)]);
+  const response = await h.GET(new Request(url + "?section=quotes"));
+  assert.equal(response.status, 200);
+  const page = await response.json();
+  assert.equal(page.rows[0].reference, "DEV-200000");
+  assert.deepEqual(Object.keys(page.rows[0]).filter((key) => ["intervention", "artisan_id"].includes(key)), []);
+  assert.deepEqual(h.queries.slice(2, 4), [["eq", "intervention.client_id", actor], ["is", "intervention.site_id", null]]);
+  for (const foreign of [quote(1, { client_id: id(999), site_id: null }), quote(1, { client_id: actor, site_id: id(5) }), quote(1, null)])
+    assert.equal((await harness([foreign]).GET(new Request(url + "?section=quotes"))).status, 503);
+  assert.equal((await harness([quote(2), quote(1)]).GET(new Request(url + "?section=quotes"))).status, 503, "unordered page");
+
+  const receipt = { report_revision: id(7), intervention_id: id(95), signed_at: "2026-11-09T00:00:00Z", signature_name: "Camille D.", intervention: { client_id: actor, site_id: id(5) } };
+  const signed = harness([receipt]);
+  assert.deepEqual((await (await signed.GET(new Request(url + "?section=report_receipts&after=" + id(6)))).json()).rows,
+    [{ id: id(7), intervention_id: id(95), signed_at: "2026-11-09T00:00:00Z", signature_name: "Camille D." }]);
+  assert.deepEqual(signed.queries.slice(2), [["eq", "intervention.client_id", actor], ["gt", "report_revision", id(6)], ["order", "report_revision"], ["limit", 101]]);
+  assert.equal((await harness([{ ...receipt, intervention: { client_id: id(999), site_id: null } }]).GET(new Request(url + "?section=report_receipts"))).status, 503);
+});

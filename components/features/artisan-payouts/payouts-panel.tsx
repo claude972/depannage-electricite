@@ -6,7 +6,8 @@ import { PAYOUT_STATUS_LABEL, payoutsReport, type PayoutsReport } from "../../..
 
 type View = { phase: "loading" } | { phase: "error" } | { phase: "ready"; report: PayoutsReport };
 const euros = (cents: number) => (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
-const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+// Martinique time; the bank arrival is a plain date given by Stripe at midnight UTC.
+const day = (iso: string, timeZone = "America/Martinique") => new Date(iso).toLocaleDateString("fr-FR", { timeZone, day: "numeric", month: "long", year: "numeric" });
 
 export function ArtisanPayoutsPanel({ identity, fetcher }: { /** Account + session generation. */ identity: string; /** Tests only. */ fetcher?: typeof fetch }) {
   const [view, setView] = useState<{ key: string; value: View }>({ key: identity, value: { phase: "loading" } });
@@ -49,7 +50,7 @@ export function ArtisanPayoutsPanel({ identity, fetcher }: { /** Account + sessi
             {v.report.payouts.map((p) => (
               <li key={p.id} data-payout-status={p.status} style={{ display: "flex", flexWrap: "wrap", gap: 8, justifyContent: "space-between", borderTop: "1px solid var(--line, #e5e7eb)", paddingTop: 8 }}>
                 <span><strong>{euros(p.amount_cents)}</strong> — {PAYOUT_STATUS_LABEL[p.status]}</span>
-                <span>émis le {day(p.created_at)}{p.arrival_date ? ` · arrivée prévue ou indiquée le ${day(p.arrival_date)}` : ""}{p.automatic ? "" : " · versement manuel"}</span>
+                <span>émis le {day(p.created_at)}{p.arrival_date ? ` · arrivée prévue ou indiquée le ${day(p.arrival_date, "UTC")}` : ""}{p.automatic ? "" : " · versement manuel"}</span>
               </li>
             ))}
           </ul>

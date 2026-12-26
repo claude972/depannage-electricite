@@ -19,14 +19,14 @@ import {
   reminderInstant,
   request,
   tabStore,
-  toLocalInput,
   writePending,
   type Context,
   type ReminderCommand,
   type ReminderRead,
   type Store, sameCommand } from "./model";
+import { MARTINIQUE_TIME_ZONE, martiniqueInput } from "../../../shared/martinique-time";
 
-const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" }).format(new Date(iso));
+const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short", timeZone: MARTINIQUE_TIME_ZONE }).format(new Date(iso));
 
 export function PaymentReminderControl(props: { quoteId: string; context: Context; demo?: boolean; fetcher?: typeof fetch; store?: () => Store | null }) {
   if (props.demo) return null;
@@ -178,7 +178,7 @@ function Control({ quoteId, context, fetcher, store = tabStore }: { quoteId: str
               <fieldset disabled={busy || Boolean(pending)} style={{ border: 0, padding: 0, margin: 0, minWidth: 0, display: "grid", gap: 8 }}>
                 <label className="field">
                   <span>{COPY.label}</span>
-                  <input type="datetime-local" value={local} min={toLocalInput(new Date(now + MIN_DELAY_MS))} max={toLocalInput(new Date(now + MAX_DELAY_MS))} onChange={(e) => setLocal(e.target.value)} />
+                  <input type="datetime-local" value={local} min={martiniqueInput(now + MIN_DELAY_MS)} max={martiniqueInput(now + MAX_DELAY_MS)} onChange={(e) => setLocal(e.target.value)} />
                   <small>{COPY.hint}</small>
                 </label>
                 <span style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>

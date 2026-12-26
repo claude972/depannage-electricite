@@ -71,6 +71,7 @@ const SUBJECT_LABELS: Record<string, { kind: NotificationKind; label: string }> 
   warranty_requested: { kind: "warranty_updated", label: "Nouvelle demande de garantie" },
   warranty_answered: { kind: "warranty_updated", label: "Réponse à une demande de garantie" },
   invoice_issued: { kind: "payment_confirmed", label: "Facture disponible" },
+  payment_dispute: { kind: "payment_confirmed", label: "Réclamation sur un règlement" },
 };
 const PAYMENT_NOTICE_LABELS: Record<string, string> = {
   payout_account_required: "Compte de versement à terminer",

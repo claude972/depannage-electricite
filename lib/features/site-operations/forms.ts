@@ -1,5 +1,6 @@
 // Pure form helpers of the leaf components (testable without a DOM).
 import type { ZodType } from "zod";
+import { fromMartiniqueInput, martiniqueInput } from "../../../shared/martinique-time";
 
 /** Field errors keyed by full paths, with an aggregate for the first path segment of each validation issue ("_" for form-level). */
 export function fieldErrors(schema: ZodType, value: unknown): Record<string, string> {
@@ -31,15 +32,6 @@ export const toCents = (value: string): number => {
 };
 export const fromCents = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 export const orNull = (value: string): string | null => (value.trim() === "" ? null : value.trim());
-/** datetime-local value (browser zone) → ISO instant ; "" → null ; unparsable → "invalid". */
-export const toInstant = (local: string): string | null => {
-  if (!local) return null;
-  const ms = Date.parse(local);
-  return Number.isNaN(ms) ? "invalid" : new Date(ms).toISOString();
-};
-export const fromInstant = (iso: string | null): string => {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+/** datetime-local value (Martinique time) → ISO instant ; "" → null ; unparsable → "invalid". */
+export const toInstant = (local: string): string | null => (local ? fromMartiniqueInput(local)?.toISOString() ?? "invalid" : null);
+export const fromInstant = (iso: string | null): string => (iso ? martiniqueInput(iso) : "");

@@ -1,16 +1,17 @@
 "use client";
-// Personal in-app appointment reminder (client or artisan). The person picks an explicit LOCAL date
-// and time before the appointment (timezone shown); the panel shows the REAL server state
+// Personal in-app appointment reminder (client or artisan). The person picks an explicit date and
+// time, in Martinique time, before the appointment; the panel shows the REAL server state
 // (scheduled — only promised when it targets the current slot —, sent, muted, invalidated,
 // expired, cancelled) and lets them cancel / reschedule. No external channel, no exact-minute
 // promise. Writes are identity-fenced commands (see ./model). Demo: no call. StrictMode-safe.
 import { useEffect, useRef, useState, type FormEvent } from "react";
-import { CLOSED_SCHEDULED, COPY, STALE_SCHEDULED, STATUS_TEXT, VIEW_INITIAL, createReminderApi, createReminderController, localTimeZone, localToInstant, remindAtAllowed, tabStore, type ReminderApi, type ReminderContext, type Store, type View } from "./model";
+import { CLOSED_SCHEDULED, COPY, STALE_SCHEDULED, STATUS_TEXT, VIEW_INITIAL, createReminderApi, createReminderController, localToInstant, remindAtAllowed, tabStore, type ReminderApi, type ReminderContext, type Store, type View } from "./model";
+import { MARTINIQUE_TIME_ZONE, martiniqueInput } from "../../../shared/martinique-time";
 import styles from "./appointment-reminder.module.css";
 
 const uuid = (): string | null => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
-const dayTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: MARTINIQUE_TIME_ZONE, hour: "2-digit", minute: "2-digit" });
+const dayTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: MARTINIQUE_TIME_ZONE, weekday: "long", day: "numeric", month: "long", hour: "2-digit", minute: "2-digit" });
 
 export type AppointmentReminderProps = {
   interventionId: string;
@@ -73,7 +74,6 @@ function Live({ interventionId, role, context, api, store = tabStore, newId = uu
   const [date, setDate] = useState("");
   const [time, setTime] = useState("");
   const [formError, setFormError] = useState("");
-  const tz = localTimeZone();
   const d = view.data;
   const record = d?.record ?? null;
   const editable = Boolean(d?.can_schedule && d.appointment);
@@ -144,10 +144,10 @@ function Live({ interventionId, role, context, api, store = tabStore, newId = uu
           {editable && d.appointment && (
             <form className={styles.form} onSubmit={submit} noValidate data-reminder-form={record ? "reschedule" : "create"}>
               <p className={styles.hint}>
-                {record ? (record.status === "scheduled" ? "Modifier l’horaire du rappel" : "Programmer un nouveau rappel") : "Programmer un rappel"} — heure locale ({tz}), avant le début du rendez-vous.
+                {record ? (record.status === "scheduled" ? "Modifier l’horaire du rappel" : "Programmer un nouveau rappel") : "Programmer un rappel"} — heure de Martinique, avant le début du rendez-vous.
               </p>
               <div className={styles.fields}>
-                <label>Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} max={d.appointment.starts_at.slice(0, 10)} required /></label>
+                <label>Date<input type="date" value={date} onChange={(e) => setDate(e.target.value)} max={martiniqueInput(d.appointment.starts_at).slice(0, 10)} required /></label>
                 <label>Heure<input type="time" value={time} onChange={(e) => setTime(e.target.value)} required /></label>
               </div>
               {formError && <p className={styles.error} role="alert" data-reminder-form-error="">{formError}</p>}

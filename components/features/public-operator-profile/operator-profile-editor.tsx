@@ -142,7 +142,7 @@ function Editor({ api, store = tabStore, newId = uuid, context, initial }: Opera
             <h3>{data.published ? `Publié (version ${data.published.version})` : "Rien n’est publié"}</h3>
             {data.published ? (
               <>
-                <p className={styles.hint}>Publié le {new Date(data.published.published_at).toLocaleString("fr-FR")}.</p>
+                <p className={styles.hint}>Publié le {new Date(data.published.published_at).toLocaleString("fr-FR", { timeZone: "America/Martinique" })}.</p>
                 <dl className={styles.kv}>
                   {FIELD_ORDER.filter((f) => data.published!.profile[f]).map((f) => (
                     <div key={f}><dt>{FIELD_LABELS[f]}</dt><dd>{data.published!.profile[f]}</dd></div>

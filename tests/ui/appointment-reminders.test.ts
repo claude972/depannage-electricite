@@ -61,16 +61,16 @@ test("états réels : programmé (seulement pour le créneau actuel), envoyé, c
   assert.equal(m.parseState(stateOf({ intervention_id: "20000000-0000-4000-8000-000000000999" }), JOB), null, "another dossier ⇒ error");
 });
 
-test("horaire local explicite (fuseau affiché), futur et avant le début du rendez-vous", () => {
+test("horaire de Martinique quel que soit l’appareil, futur et avant le début du rendez-vous", () => {
   const inst = m.localToInstant("2026-11-10", "09:30");
-  assert.match(String(inst), /^2026-11-10T09:30:00[+-]\d{2}:\d{2}$/);
+  assert.equal(Date.parse(String(inst)), Date.parse("2026-11-10T13:30:00Z"));
   assert.equal(m.localToInstant("2026-11-10", "9h"), null);
   const now = Date.parse("2026-11-07T10:00:00Z");
   assert.equal(m.remindAtAllowed("2026-11-10T13:59:00Z", APPT.starts_at, now), true);
   assert.equal(m.remindAtAllowed("2026-11-10T14:00:00Z", APPT.starts_at, now), false, "not at / after the start");
   assert.equal(m.remindAtAllowed("2026-11-07T09:00:00Z", APPT.starts_at, now), false, "not in the past");
   const form = html(createElement(p.AppointmentReminderPanel as never, { interventionId: JOB, role: "artisan", context: { userId: () => "a", generation: () => 1 }, initial: { ...m.VIEW_INITIAL, phase: "ready", data: m.parseState(stateOf(), JOB) } } as never));
-  assert.match(form, /heure locale \([^)]+\), avant le début du rendez-vous/);
+  assert.match(form, /heure de Martinique, avant le début du rendez-vous/);
 });
 
 test("programmer : commande stricte, clé uid+génération écrite et relue AVANT le POST ; 503 ⇒ même commande", async () => {

@@ -20,7 +20,7 @@ type State = {
   retryAt: number;
 };
 const initial = (key: string): State => ({ key, phase: "loading", docs: [], next: null, loadingMore: false, moreError: false, notice: "", error: "", retryAt: 0 });
-const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { timeZone: "America/Martinique", day: "numeric", month: "short", year: "numeric" });
 const ref6 = (id: string) => `INT-${id.slice(0, 6).toUpperCase()}`;
 
 export function SiteDocumentsPanel({ siteId, organizationId, context, onOpenDossier, fetcher, headingId = "site-docs" }: { siteId: string; organizationId: string | null | undefined; context: Context; onOpenDossier?: (interventionId: string) => void; fetcher?: typeof fetch; headingId?: string }) {

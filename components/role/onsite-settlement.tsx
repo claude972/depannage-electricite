@@ -50,7 +50,6 @@ export const ONSITE_COPY = {
     cents === null
       ? "Paiement après l’intervention, sur la plateforme — montant à confirmer par le devis accepté."
       : `Paiement après l’intervention, sur la plateforme (${money(cents)}).`,
-  clientHow: "Vous réglez par carte depuis le suivi de ce dossier, sur la plateforme. Ne payez jamais l’artisan directement.",
   artisanDue: (cents: number | null) =>
     cents === null
       ? "Le client règle sur la plateforme après l’intervention — montant à confirmer par le devis accepté."
@@ -210,7 +209,8 @@ export function OnsiteView({ load, viewer, onReload, payment }: { load: OnsiteLo
   return (
     <section className={styles.root} data-onsite-settlement="due_on_site">
       <p className={styles.text}>{viewer === "client" ? ONSITE_COPY.clientDue(s.amount_cents) : ONSITE_COPY.artisanDue(s.amount_cents)}</p>
-      <p className={styles.muted}>{viewer === "client" ? ONSITE_COPY.clientHow : ONSITE_COPY.artisanHow}</p>
+      {/* The client's own instruction depends on what the server offers now: the payment panel says it. */}
+      {viewer === "artisan" && <p className={styles.muted}>{ONSITE_COPY.artisanHow}</p>}
       {payment?.(s)}
     </section>
   );

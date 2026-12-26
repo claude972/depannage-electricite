@@ -17,7 +17,7 @@ const LABELS: Record<Kind, string> = {
   reinstate: "Accès réactivé",
 };
 const NEGATIVE: readonly Kind[] = ["request_changes", "reject", "suspend"];
-const when = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "long", timeStyle: "short" }).format(new Date(value));
+const when = (value: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", dateStyle: "long", timeStyle: "short" }).format(new Date(value));
 
 /** `onRefusedChange` reports the server's `refused` flag (definitive refusal not reopened), so the
  *  application form can stop offering a submission the server would refuse (409). */

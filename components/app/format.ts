@@ -1,5 +1,6 @@
 import { CATEGORIES as DOMAIN_CATEGORIES } from "../../lib/domain";
 import { orderReference, quoteReference } from "../../shared/order-reference";
+import { MARTINIQUE_TIME_ZONE, fromMartiniqueInput, martiniqueInput, martiniqueNoon } from "../../shared/martinique-time";
 import type { Category, Role, Status, TravelStage } from "./types";
 
 export const CATEGORIES: {
@@ -83,16 +84,20 @@ export const money = (cents: number) =>
     currency: "EUR",
     maximumFractionDigits: 2,
   }).format((cents || 0) / 100);
+// Every date and time is shown, and typed, in Martinique time, whatever the device is set to.
+export { fromMartiniqueInput, martiniqueInput };
 const parseDate = (value: string) =>
-  new Date(/^\d{4}-\d{2}-\d{2}$/.test(value) ? `${value}T12:00:00` : value);
+  /^\d{4}-\d{2}-\d{2}$/.test(value) ? martiniqueNoon(value) : new Date(value);
 export const date = (value: string) =>
   new Intl.DateTimeFormat("fr-FR", {
+    timeZone: MARTINIQUE_TIME_ZONE,
     day: "numeric",
     month: "short",
     year: "numeric",
   }).format(parseDate(value));
 export const dateTime = (value: string) =>
   new Intl.DateTimeFormat("fr-FR", {
+    timeZone: MARTINIQUE_TIME_ZONE,
     day: "numeric",
     month: "short",
     hour: "2-digit",
@@ -100,6 +105,7 @@ export const dateTime = (value: string) =>
   }).format(parseDate(value));
 export const time = (value: string) =>
   new Intl.DateTimeFormat("fr-FR", {
+    timeZone: MARTINIQUE_TIME_ZONE,
     hour: "2-digit",
     minute: "2-digit",
   }).format(parseDate(value));

@@ -90,7 +90,7 @@ export const NO_GLOBAL_ALERT_NOTICE =
 
 const euro = new Intl.NumberFormat("fr-FR", { style: "currency", currency: "EUR" });
 const dateFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeZone: "UTC" });
-const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+const dateTimeFormat = new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", dateStyle: "medium", timeStyle: "short" });
 export const money = (cents: number) => euro.format(cents / 100);
 export const date = (value: string | null) => (value ? dateFormat.format(new Date(`${value.slice(0, 10)}T00:00:00Z`)) : "—");
 export const dateTime = (value: string | null) => (value ? dateTimeFormat.format(new Date(value)) : "—");

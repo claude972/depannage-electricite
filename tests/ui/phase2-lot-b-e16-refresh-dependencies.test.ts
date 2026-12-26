@@ -49,7 +49,7 @@ test("E16 · « Actualiser » relit le créneau et le rappel ; le nouvel horaire
     const text = (await page.evaluate("document.getElementById('app').innerText")) as string;
     assert.ok(after.ops > before.ops, `créneau relu (${before.ops} → ${after.ops})`);
     assert.ok(after.reminder > before.reminder, `rappel relu (${before.reminder} → ${after.reminder})`);
-    assert.match(text, /09:00/, "nouvel horaire affiché");
+    assert.match(text, /05:00/, "nouvel horaire affiché, en heure de Martinique sur un appareil réglé en UTC");
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();

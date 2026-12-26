@@ -2080,6 +2080,13 @@ svg {
   height: 56px;
   font-size: 18px;
 }
+.profile-intro > div:last-child {
+  min-width: 0;
+}
+.profile-intro h2,
+.profile-intro p {
+  overflow-wrap: anywhere;
+}
 .profile-intro h2 {
   font-size: 18px;
 }

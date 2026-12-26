@@ -20,7 +20,7 @@ type Props = {
   initial?: SlaView;
 };
 
-const dateTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short" });
+const dateTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: "America/Martinique", dateStyle: "short", timeStyle: "short" });
 
 export function OrganizationSlaPanel({ organizationId, context, api, initial }: Props) {
   const [view, setView] = useState<SlaView>(initial ?? { phase: "loading" });

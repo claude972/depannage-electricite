@@ -280,14 +280,17 @@ export function ConfirmAction({
   label,
   message,
   confirmLabel,
+  cancelLabel = "Retour",
   busy = false,
   danger = false,
   className,
   onConfirm,
 }: {
-  label: string;
+  label: ReactNode;
   message: string;
   confirmLabel: string;
+  /** Button that changes nothing; name what is kept when « Retour » could be misread. */
+  cancelLabel?: string;
   busy?: boolean;
   danger?: boolean;
   className?: string;
@@ -295,6 +298,7 @@ export function ConfirmAction({
 }) {
   const [open, setOpen] = useState(false);
   const [pending, setPending] = useState(false);
+  const question = useId();
   return (
     <div className={`inline-confirmation ${danger ? "destructive" : ""}`}>
       {!open ? (
@@ -307,8 +311,8 @@ export function ConfirmAction({
           {label}
         </button>
       ) : (
-        <div className="confirmation-review">
-          <p>{message}</p>
+        <div className="confirmation-review" role="group" aria-labelledby={question}>
+          <p id={question}>{message}</p>
           <div>
             <button
               type="button"
@@ -330,9 +334,12 @@ export function ConfirmAction({
               type="button"
               className="button outline"
               disabled={busy || pending}
+              // The button just pressed is gone: the keyboard continues on the choice that changes nothing.
+              autoFocus
+              aria-describedby={question}
               onClick={() => setOpen(false)}
             >
-              Annuler
+              {cancelLabel}
             </button>
           </div>
         </div>

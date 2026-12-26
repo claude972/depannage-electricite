@@ -42,7 +42,8 @@ test("due: client and artisan both see platform-only wording, NO declaration con
     assert.match(slotted, /data-slot=""/);
     assert.equal(seen, 18000);
   }
-  assert.match(view(ready(DUE), "client"), /Ne payez jamais l’artisan directement/);
+  // p2.6: how the client pays depends on what the server offers now; the payment panel alone says it.
+  assert.doesNotMatch(view(ready(DUE), "client"), /par carte/);
   assert.match(view(ready(DUE), "artisan"), /n’acceptez ni espèces, ni terminal ou virement personnel/);
   const src = readFileSync("components/role/onsite-settlement.tsx", "utf8");
   assert.match(src, /<PaymentLinkPanel interventionId=\{interventionId\} viewer=\{viewer\} amountCents=\{due\.amount_cents\} onPay=\{viewer === "client" \? onPay : undefined\}/, "artisan never receives the pay callback");

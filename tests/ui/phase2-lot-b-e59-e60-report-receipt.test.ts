@@ -56,6 +56,7 @@ async function withPage(setup: string, body: (page: any, errors: string[]) => Pr
     const page = await (await browser.newContext({ viewport: { width: 390, height: 1000 } })).newPage();
     const errors: string[] = [];
     page.on("pageerror", (e: Error) => errors.push(String(e)));
+    await page.route("https://files.example.test/**", (route: { fulfill: (r: object) => Promise<void> }) => route.fulfill({ contentType: "image/png", body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNkYPhfDwAChwGA60e6kgAAAABJRU5ErkJggg==", "base64") }));
     await page.goto(url);
     await page.getByText("Remplacement du disjoncteur différentiel.").first().waitFor();
     await page.waitForTimeout(150);
@@ -140,21 +141,27 @@ test("E60 · accusé d’une ancienne version non repris ; historique sans révi
   });
 });
 
-test("E59 · photos avant/après visibles côté client et ouvertes par le lien privé existant ; échec ⇒ reprise", { skip }, async () => {
-  await withPage(SETUP({ photos: true, receipt: R1 }), async (page, errors) => {
-    const t = await app(page);
-    assert.match(t, /Photo avant : avant-tableau\.jpg/);
-    assert.match(t, /Photo après : apres-tableau\.png/);
-    assert.match(t, /Accusé de réception signé par Marie Durand/);
-    await page.evaluate(`window.respond = (u) => u.includes("${P2}") ? new Response(JSON.stringify({ error: "Indisponible" }), { status: 503 }) : new Response(JSON.stringify({ url: "https://files.example.test/signed" }), { status: 200, headers: { "content-type": "application/json" } })`);
-    await page.locator(`[data-report-photo-open="${P1}"]`).click();
-    await page.waitForTimeout(200);
-    assert.deepEqual(await evaluate<string[]>(page, "window.opened"), ["https://files.example.test/signed"]);
-    await page.locator(`[data-report-photo-open="${P2}"]`).click();
-    await page.locator("[data-report-photo-error]").waitFor();
-    assert.match(await page.locator(`[data-report-photo-open="${P2}"]`).innerText(), /Réessayer/);
-    const fetches = await evaluate<string[]>(page, "window.fetches.filter((u) => u.startsWith('/api/documents?id='))");
-    assert.deepEqual(fetches, [`/api/documents?id=${P1}`, `/api/documents?id=${P2}`]);
+test("E59 · photos avant/après montrées côte à côte au client, agrandies dans la page ; échec ⇒ reprise", { skip }, async () => {
+  const respond = `window.respond = (u) => u.includes("${P2}") && !window.retry ? new Response(JSON.stringify({ error: "Indisponible" }), { status: 503 }) : u.startsWith("/api/documents?id=") ? new Response(JSON.stringify({ url: "https://files.example.test/signed.png" }), { status: 200, headers: { "content-type": "application/json" } }) : new Response("{}", { status: 503 });`;
+  await withPage(SETUP({ photos: true, receipt: R1 }) + respond, async (page, errors) => {
+    const report = page.locator("[data-report-photos]");
+    await report.scrollIntoViewIfNeeded();
+    assert.match(await app(page), /Accusé de réception signé par Marie Durand/);
+    const before = report.locator('[data-report-photo="before"]'), after = report.locator('[data-report-photo="after"]');
+    await before.locator("img").first().waitFor();
+    assert.match(await before.innerText(), /Avant l’intervention/);
+    const [left, right] = [await before.boundingBox(), await after.boundingBox()];
+    assert.ok(left!.x + left!.width <= right!.x && Math.abs(left!.y - right!.y) < 2, "côte à côte à 390 px");
+    await after.getByText("Aperçu indisponible").waitFor();
+    await evaluate(page, "void (window.retry = true)");
+    await after.getByRole("button", { name: /^Réessayer/ }).click();
+    await after.locator("img").first().waitFor();
+    await before.getByRole("button", { name: "Agrandir : Photo de l’artisan, avant l’intervention" }).click();
+    const dialog = page.locator("dialog[open]");
+    await dialog.waitFor();
+    await page.keyboard.press("Escape");
+    assert.equal(await dialog.count(), 0);
+    assert.deepEqual(await evaluate(page, "window.opened"), [], "aucun nouvel onglet");
     assert.deepEqual(errors, []);
   });
 });

@@ -71,7 +71,9 @@ import {
   category,
   date,
   dateTime,
+  fromMartiniqueInput,
   initials,
+  martiniqueInput,
   money,
   quoteRef,
   shortId,
@@ -259,13 +261,7 @@ const maskPostal = (code: string) =>
 const firstName = (name: string) => name.trim().split(/\s+/)[0] || name;
 const activeNav = (view: View): View =>
   view === "mission" || view === "detail" || view === "quote" ? "missions" : view;
-const pad = (n: number) => String(n).padStart(2, "0");
-const localDate = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
-const toLocalInput = (iso: string) => {
-  const d = new Date(iso);
-  if (Number.isNaN(d.getTime())) return "";
-  return `${localDate(d)}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-};
+const localDate = (d: Date) => martiniqueInput(d).slice(0, 10);
 const isTel = (value: string) => /^[+\d][\d\s.-]{5,}$/.test(value.trim());
 function quoteStatus(status: string) {
   return QUOTE_STATUS[status] || { label: status, tone: "neutral" as Tone };
@@ -1837,7 +1833,7 @@ function AppointmentPanel({
   function edit() {
     setRefusedAt(null);
     if (appointment) {
-      setStart(toLocalInput(appointment.starts_at));
+      setStart(martiniqueInput(appointment.starts_at));
       const hours = Math.round(
         (Date.parse(appointment.ends_at) - Date.parse(appointment.starts_at)) / 3600000,
       );
@@ -1849,8 +1845,8 @@ function AppointmentPanel({
   }
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const s = new Date(start);
-    if (!start || Number.isNaN(s.getTime())) {
+    const s = fromMartiniqueInput(start);
+    if (!s) {
       setError("Choisissez une date et une heure de début.");
       return;
     }
@@ -1905,7 +1901,7 @@ function AppointmentPanel({
       )}
       {open && (
         <form onSubmit={submit} style={{ marginTop: 14 }}>
-          <Field label="Début du créneau" error={error}>
+          <Field label="Début du créneau (heure de Martinique)" error={error}>
             <input
               type="datetime-local"
               required

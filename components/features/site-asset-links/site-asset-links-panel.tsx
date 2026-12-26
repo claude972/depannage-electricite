@@ -39,7 +39,7 @@ export type SiteAssetLinksPanelProps = {
   initialAssets?: { assets: AssetOption[]; complete: boolean } | null;
 };
 
-const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "short" }).format(new Date(iso));
+const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", dateStyle: "short" }).format(new Date(iso));
 
 export function SiteAssetLinksPanel(props: SiteAssetLinksPanelProps) {
   const ctx = props.context ?? DEFAULT_AL_CONTEXT;

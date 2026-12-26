@@ -8,13 +8,14 @@ import {
 } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
 import { parseBookingLocation } from "@/shared/booking-location";
+import { quoteReference } from "@/shared/order-reference";
 
 import {requestSchema,checked,publicRequest,checkedPage} from "@/lib/features/data-requests/contracts";
 
 export const dynamic = "force-dynamic";
 
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
-const sections = z.enum(["account", "addresses", "requests", "booking_locations", "messages", "documents", "support", "erasure_requests", "payment_reminders"]);
+const sections = z.enum(["account", "addresses", "requests", "booking_locations", "quotes", "report_receipts", "messages", "documents", "support", "erasure_requests", "payment_reminders"]);
 const pageSize = 100;
 const bookingLocationRows = z.array(z.object({
   id: uuid,
@@ -47,6 +48,20 @@ const records = {
     table: "support_tickets",
     owner: "creator_id",
     fields: "id,creator_id,intervention_id,subject,status,created_at,updated_at",
+  },
+} as const;
+// p2.13: what the client received and signed. The dossier read with each row proves whose it is and
+// is never returned; organisation dossiers stay out of the personal copy.
+const dossierRecords = {
+  quotes: {
+    table: "quotes", key: "id", personal: true,
+    fields: "id,intervention_id,lines,subtotal_cents,tax_rate,tax_cents,total_cents,status,created_at,accepted_at",
+    embed: "intervention:interventions!quotes_intervention_id_fkey!inner(client_id,site_id)",
+  },
+  report_receipts: {
+    table: "intervention_report_receipts", key: "report_revision", personal: false,
+    fields: "report_revision,intervention_id,signed_at,signature_name",
+    embed: "intervention:interventions!inner(client_id,site_id)",
   },
 } as const;
 const accountFields = "id,full_name,phone,role,created_at";
@@ -166,6 +181,34 @@ export async function GET(request: Request) {
             projection(preferences.data, preferencesFields, "user_id", user.id),
         },
         next_cursor: null,
+      }, { headers });
+    }
+
+    if (section.data === "quotes" || section.data === "report_receipts") {
+      const config = dossierRecords[section.data];
+      let selection = db.from(config.table).select(`${config.fields},${config.embed}`).eq("intervention.client_id", user.id);
+      if (config.personal) selection = selection.is("intervention.site_id", null);
+      if (after.data) selection = selection.gt(config.key, after.data);
+      const result = await selection.order(config.key).limit(pageSize + 1);
+      dbError(result.error);
+      const read = z.array(z.record(z.string(), z.unknown())).max(pageSize + 1).safeParse(result.data);
+      if (!read.success) throw new ApiError(503, "Les données reçues doivent être vérifiées.");
+      const keys = config.fields.split(",");
+      let previous = after.data?.toLowerCase() ?? "";
+      const rows = read.data.map((row) => {
+        const dossier = row.intervention as { client_id?: unknown; site_id?: unknown } | null;
+        const id = uuid.safeParse(row[config.key]);
+        if (dossier?.client_id !== user.id || (config.personal && dossier.site_id !== null) || !id.success || id.data <= previous || keys.some((key) => !Object.hasOwn(row, key)))
+          throw new ApiError(503, "Les données reçues doivent être vérifiées.");
+        previous = id.data;
+        return section.data === "quotes"
+          ? { ...Object.fromEntries(keys.map((key) => [key, row[key]])), reference: quoteReference(id.data) }
+          : { id: id.data, intervention_id: row.intervention_id, signed_at: row.signed_at, signature_name: row.signature_name };
+      });
+      return Response.json({
+        section: section.data,
+        rows: rows.slice(0, pageSize),
+        next_cursor: rows.length > pageSize ? rows[pageSize - 1].id : null,
       }, { headers });
     }
 

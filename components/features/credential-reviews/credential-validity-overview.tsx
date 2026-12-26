@@ -11,7 +11,7 @@ const KIND_LABEL: Record<string, string> = {
   qualification: "Diplôme ou qualification",
   other: "Autre justificatif",
 };
-const linked = (iso: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(iso));
+const linked = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", dateStyle: "medium" }).format(new Date(iso));
 const TONE_COLOR: Record<string, string> = { green: "var(--ui-success)", amber: "var(--ui-warning, #8a5a00)", red: "var(--ui-danger)", neutral: "var(--ui-text-muted)" };
 
 export function CredentialValidityOverview({ credentials, today, audience, documentName }: { credentials: readonly CredentialRow[]; today: string; audience: "admin" | "artisan"; documentName?: (documentId: string | undefined) => string | null }) {

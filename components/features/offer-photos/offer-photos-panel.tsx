@@ -2,7 +2,7 @@
 // CLI-02 (web): the requester chooses which of their request photos the eligible artisans may see
 // before assignment, and can withdraw one, each after an explicit confirmation. Same server
 // contract as the mobile app; the shared list is re-read after every choice (never assumed).
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import { api, ApiRequestError } from "../../app/api";
 import { ConfirmAction } from "../../app/ui";
 import { confirmsChoice, confirmsDeletion, deletePhotoError, deletePhotoPath, offerPhotoError, offerPhotosPath, OFFER_PHOTOS_COPY as COPY, parseSharedIds } from "./model";
@@ -13,6 +13,8 @@ export type OfferPhotosPanelProps = {
   photos: { id: string; name: string }[];
   /** Identity fence (uid + session generation): a late answer of another session is dropped. */
   context: { generation(): number; userId(): string | null };
+  /** Shows the photo itself in its row (each photo then appears once, with its choices). */
+  renderPhoto?: (photo: { id: string; name: string }) => ReactNode;
   /** Called after the server confirmed a deletion (the host re-reads its documents). */
   onDeleted?: (documentId: string) => void;
   /** Tests only. */
@@ -23,7 +25,7 @@ export function OfferPhotosPanel(props: OfferPhotosPanelProps) {
   return <Body key={`${props.context.userId() ?? "-"}|${props.context.generation()}|${props.interventionId}`} {...props} />;
 }
 
-function Body({ interventionId, photos: allPhotos, context, fetcher, onDeleted }: OfferPhotosPanelProps) {
+function Body({ interventionId, photos: allPhotos, context, fetcher, onDeleted, renderPhoto }: OfferPhotosPanelProps) {
   // Deleted here and confirmed by the server: hidden at once, before the host list is re-read.
   const [deleted, setDeleted] = useState<string[]>([]);
   const photos = allPhotos.filter((photo) => !deleted.includes(photo.id));
@@ -127,14 +129,17 @@ function Body({ interventionId, photos: allPhotos, context, fetcher, onDeleted }
           </button>
         </p>
       )}
-      {Array.isArray(shared) && (
+      {(Array.isArray(shared) || renderPhoto) && (
         <ul style={{ listStyle: "none", padding: 0, display: "grid", gap: 10 }}>
           {photos.map((photo) => {
+            // The choices need the server's list; the photo itself does not.
+            if (!Array.isArray(shared)) return <li key={photo.id} data-offer-photo={photo.id}>{renderPhoto?.(photo)}</li>;
             const isShared = shared.includes(photo.id.toLowerCase());
             return (
               <li key={photo.id} data-offer-photo={photo.id} data-offer-photo-shared={isShared ? "true" : "false"}>
+                {renderPhoto?.(photo)}
                 <span>
-                  {photo.name} <span className="subtle">— {isShared ? COPY.shared : COPY.private}</span>
+                  {renderPhoto ? "Partage" : photo.name} <span className="subtle">— {isShared ? COPY.shared : COPY.private}</span>
                 </span>
                 <ConfirmAction
                   label={isShared ? COPY.withdraw : COPY.share}

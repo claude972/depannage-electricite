@@ -34,7 +34,7 @@ const resumeSchema = z.object({ ended_at: z.string().min(1, "Indiquez la fin de 
 // Same derivation as the enterprise CSV export (app/api/enterprise/interventions/search/route.ts).
 const ticketRef = (id: string) => `INT-${id.slice(0, 6).toUpperCase()}`;
 const CATEGORY_LABEL: Record<string, string> = { outage: "Coupure de courant", panel: "Tableau électrique", socket: "Prise ou interrupteur", lighting: "Éclairage", diagnostic: "Recherche de panne" };
-const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { timeZone: "America/Martinique", day: "numeric", month: "short", year: "numeric" });
 
 /**
  * ENT-07 — optional link of an SLA case to an intervention of THIS site. The current link (even
@@ -279,7 +279,7 @@ export function SlaPanel({ context }: { context: PanelContext }) {
           <div className={styles.grid2}>
             <Field label="Règle appliquée" error={form.errors.policy_id}>{(a) => <select {...a} value={caseDraft.policy_id} onChange={(e) => setCaseDraft((d) => ({ ...d, policy_id: e.target.value }))}>{policies.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}</select>}</Field>
             <Field label="Référence (facultatif)" error={form.errors.reference}>{(a) => <input {...a} value={caseDraft.reference} maxLength={160} onChange={(e) => setCaseDraft((d) => ({ ...d, reference: e.target.value }))} />}</Field>
-            <Field label="Ouverture" hint="Heure locale de votre appareil ; convertie en temps universel." error={form.errors.opened_at}>{(a) => <input {...a} type="datetime-local" value={caseDraft.opened_at} onChange={(e) => setCaseDraft((d) => ({ ...d, opened_at: e.target.value }))} />}</Field>
+            <Field label="Ouverture" hint="Heure de Martinique." error={form.errors.opened_at}>{(a) => <input {...a} type="datetime-local" value={caseDraft.opened_at} onChange={(e) => setCaseDraft((d) => ({ ...d, opened_at: e.target.value }))} />}</Field>
             <Field label="Réponse constatée (facultatif)" error={form.errors.responded_at}>{(a) => <input {...a} type="datetime-local" value={caseDraft.responded_at} onChange={(e) => setCaseDraft((d) => ({ ...d, responded_at: e.target.value }))} />}</Field>
             <Field label="Résolution constatée (facultatif)" error={form.errors.resolved_at}>{(a) => <input {...a} type="datetime-local" value={caseDraft.resolved_at} onChange={(e) => setCaseDraft((d) => ({ ...d, resolved_at: e.target.value }))} />}</Field>
           </div>

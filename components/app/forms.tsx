@@ -54,7 +54,7 @@ import { useWarrantyHistory } from "../features/warranty-corrective/use-warranty
 import { siteAddressParts } from "./site-address";
 import { RecordedTerms } from "../features/warranty-policy/recorded-terms";
 import { CorrectiveLinkNote } from "../features/warranty-corrective/corrective-link-note";
-import { HISTORY_COPY as WARRANTY_COPY, claimAllowed } from "../features/warranty-corrective/warranty-history";
+import { HISTORY_COPY as WARRANTY_COPY, availabilityText, claimAllowed } from "../features/warranty-corrective/warranty-history";
 import { EnterpriseContractsPanel, type EnterpriseContractsContext, NO_CONTRACTS_CONTEXT } from "../features/enterprise-contracts/enterprise-contracts-panel";
 import {
   CATEGORIES,
@@ -3531,6 +3531,8 @@ type WarrantyPanelProps = {
   context?: { generation(): number; userId(): string | null };
   /** Requester (client_id) of the dossier: only that account is offered the real claim form. */
   ownerId?: string | null;
+  /** Organisation: the member manages the dossier (write access to its site), whoever created it. */
+  canManage?: boolean;
   /** Called after a live write was confirmed (or refused as stale and re-read): lets a sibling
    *  block reading the same cases (admin « Dossier correctif ») re-read them. */
   onChanged?: () => void;
@@ -3545,7 +3547,7 @@ export function WarrantyPanel(props: WarrantyPanelProps) {
   const ctx = props.context ?? WARRANTY_ANON;
   return <WarrantyPanelBody key={`${ctx.userId() ?? "-"}|${ctx.generation()}|${props.interventionId ?? "*"}`} {...props} />;
 }
-function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, fetcher, onChanged }: WarrantyPanelProps) {
+function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, canManage = false, fetcher, onChanged }: WarrantyPanelProps) {
   // Live: paged GET /api/warranty (intervention_id filter, next_cursor, has_active proof).
   const history = useWarrantyHistory(context ?? WARRANTY_ANON, interventionId ?? null, !demo, fetcher);
   const hs = history.state;
@@ -3578,9 +3580,10 @@ function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, fetch
     : hs.cases;
   const listLoading = demo ? loading : hs.phase === "loading";
   const claimRole = ["client", "manager"].includes(role);
-  // The request RPC requires client_id = auth.uid: never offer the real form to another member.
+  // The server accepts whoever manages the dossier: its requester, or a member who can write on the
+  // site. The form is offered to nobody else.
   const me = (context ?? WARRANTY_ANON).userId();
-  const isOwner = Boolean(ownerId && me && ownerId.toLowerCase() === me.toLowerCase());
+  const isOwner = canManage || Boolean(ownerId && me && ownerId.toLowerCase() === me.toLowerCase());
   // Real form ONLY on server proof (enabled + has_active === false for THIS dossier); demo unchanged.
   const showClaim = demo
     ? Boolean(interventionId) && claimRole && !visible.some((c) => ["submitted", "reviewing"].includes(c.status))
@@ -3621,7 +3624,7 @@ function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, fetch
         await api("/api/warranty", values);
         history.reload(); // causal re-read: page 1 + fresh has_active proof
         onChanged?.();
-        setNotice("Votre dossier a été enregistré.");
+        setNotice(values.action === "resolve" ? "Décision enregistrée." : "Votre demande de suivi est enregistrée.");
         if (values.action === "resolve") {
           const id = String(values.case_id);
           setConflicts(({ [id]: _done, ...rest }) => rest);
@@ -3648,7 +3651,7 @@ function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, fetch
       </div>
       <p className="warranty-intro">
         {WARRANTY_SUMMARY} Une demande se dépose depuis le dossier d’une
-        intervention terminée.
+        intervention terminée et réglée.
       </p>
       {error && (
         <div className="alert error" role="alert">
@@ -3754,13 +3757,18 @@ function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, fetch
         </button>
       )}
       {!demo && interventionId && claimRole && hs.phase === "ready" && !showClaim && (
-        <p className="document-empty" data-warranty-claim-blocked={!isOwner ? "not-owner" : hs.hasActive ? "active" : "disabled"}>
+        <p className="document-empty" data-warranty-claim-blocked={!isOwner ? "not-owner" : hs.hasActive ? "active" : !hs.enabled ? "disabled" : hs.availability?.state ?? "disabled"}>
           {!isOwner
-            ? "Seul le demandeur du dossier peut ouvrir une demande de suivi. L’historique reste consultable."
+            ? WARRANTY_COPY.notManager
             : hs.hasActive
               ? WARRANTY_COPY.active
-              : WARRANTY_COPY.disabled}
+              : !hs.enabled
+                ? WARRANTY_COPY.disabled
+                : availabilityText(hs.availability, date) ?? WARRANTY_COPY.disabled}
         </p>
+      )}
+      {!demo && showClaim && hs.availability && availabilityText(hs.availability, date) && (
+        <p className="form-note" data-warranty-open-until="">{availabilityText(hs.availability, date)}</p>
       )}
       {showClaim && interventionId && (
           <form

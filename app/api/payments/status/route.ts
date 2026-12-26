@@ -10,6 +10,8 @@ const fields={status:z.enum(["pending","paid","failed"]),total_cents:z.number().
 const paymentSchema=z.object({quote_id:uuid,...fields}).strict();
 const attemptSchema=z.object({id:uuid,...fields}).strict();
 const disputeState = z.enum(["none", "open", "under_review", "resolved", "closed"]);
+// p6.12: what the requester may know of a dispute (never its subject, notes or an unpaid refund).
+const requesterDispute = z.object({ state: disputeState, by_requester: z.boolean(), no_refund: z.boolean() }).strict();
 export async function GET(request: Request) {
  try {
   const {db,user}=await authenticatedClient(request);const query=new URL(request.url).searchParams;
@@ -29,6 +31,14 @@ export async function GET(request: Request) {
     dbError(dispute.error);
     artisanDispute = disputeState.parse(dispute.data);
   }
+  // Same follow-up for whoever manages the dossier; the function answers null to anyone else.
+  // Optional: unreadable, the payment status is still given.
+  let requester: z.infer<typeof requesterDispute> | null = null;
+  if (quote.data.artisan_id !== user.id && quote.data.status === "accepted" && p.data?.status === "paid") {
+    const dispute = await db.rpc("requester_payment_dispute", { p_quote_id: quoteId });
+    const parsed = dispute.error ? null : requesterDispute.nullable().safeParse(dispute.data);
+    if (parsed?.success) requester = parsed.data;
+  }
   // ART-11: commission and net share of the settled job, for the artisan who authored the quote only
   // (optional field; the frozen server snapshot is read with the service role after this check).
   let artisanSettlement: ArtisanSettlement | null = null;
@@ -44,6 +54,7 @@ export async function GET(request: Request) {
   }
   return Response.json({payment:p.data,attempts:a.data,attempts_limit:50,history_limited:attempts.count!>50,
     ...(refunds === null ? {} : { refunds }),
+    ...(requester === null ? {} : { requester_dispute: requester }),
     ...(artisanDispute === undefined ? {} : { artisan_dispute: artisanDispute }),
     ...(artisanSettlement === null ? {} : { artisan_settlement: artisanSettlement })},{headers:PAYMENT_HEADERS});
  }catch(e){const status=e instanceof ApiError?e.status:503;return Response.json({error:e instanceof ApiError?e.message:"Le règlement est momentanément indisponible. Réessayez."},{status,headers:{...PAYMENT_HEADERS,...(status===503?{"Retry-After":"2"}:{})}});}

@@ -8,10 +8,11 @@ import type { TrackingRoute, TrackingSnapshot } from "../../../lib/features/trac
 import { RouteScheduler, arrivalEstimate, failureOf, haversineM, isTrackingChanged, relativeAge, routeContextKey, routeFailureMessage, routeMatches, trackingDisplay } from "./model";
 import { trackingKey, type TrackingLeafProps } from "./props";
 import { TrackingMap, type MapPoint } from "./tracking-map";
-import { DestinationPicker } from "./destination-picker";
+import { DESTINATION_SEARCH_ID, DestinationPicker } from "./destination-picker";
+import { MARTINIQUE_TIME_ZONE } from "../../../shared/martinique-time";
 import styles from "./tracking.module.css";
 
-const hm = (iso: string) => new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
+const hm = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: MARTINIQUE_TIME_ZONE, hour: "2-digit", minute: "2-digit" }).format(new Date(iso));
 const STAGES: { id: "planned" | "en_route" | "on_site"; label: string }[] = [
   { id: "planned", label: "Planifiée" },
   { id: "en_route", label: "En route" },
@@ -22,7 +23,7 @@ export function TrackingCard(props: TrackingLeafProps) {
   return <CardBody key={trackingKey(props)} {...props} />;
 }
 
-function CardBody({ state, unavailableMessage, scope, client, demo, onNavigate, now = Date.now }: TrackingLeafProps) {
+function CardBody({ state, unavailableMessage, scope, client, demo, stage, suggestedAddress, onNavigate, now = Date.now }: TrackingLeafProps) {
   const [snapshot, setSnapshot] = useState<TrackingSnapshot | null>(demo?.snapshot ?? null);
   const [route, setRoute] = useState<TrackingRoute | null>(demo?.route ?? null);
   const [routeError, setRouteError] = useState("");
@@ -65,6 +66,14 @@ function CardBody({ state, unavailableMessage, scope, client, demo, onNavigate, 
   useEffect(() => {
     if (available) void load();
   }, [available, load]);
+
+  // The dossier announced another stage: the card is read again at once, not at the next interval.
+  const seenStage = useRef(stage);
+  useEffect(() => {
+    if (seenStage.current === stage) return;
+    seenStage.current = stage;
+    if (available) void load();
+  }, [stage, available, load]);
 
   const display = trackingDisplay(snapshot, now());
   const shownRoute = routeMatches(route, snapshot, display) ? route : null;
@@ -137,7 +146,7 @@ function CardBody({ state, unavailableMessage, scope, client, demo, onNavigate, 
   const dest = t.destination;
   const editable = snapshot.permissions.can_confirm_destination && scope.authority.canWrite;
   const snapGap = shownRoute && dest ? Math.round(haversineM(shownRoute.snapped_end, [dest.longitude, dest.latitude])) : 0;
-  const stageIndex = STAGES.findIndex((s) => s.id === t.travel_stage);
+  const stageIndex = STAGES.findIndex((s) => s.id === (stage ?? t.travel_stage));
   const description =
     display.kind === "fresh"
       ? `Carte : position de l’artisan (précision ${Math.round(display.position!.accuracyM)} m, ${relativeAge(display.position!.ageS)})${dest ? `, destination ${dest.label}` : ""}${eta ? `, itinéraire routier de ${eta.distanceKm.toLocaleString("fr-FR")} km` : ""}.`
@@ -186,6 +195,25 @@ function CardBody({ state, unavailableMessage, scope, client, demo, onNavigate, 
                       ? "Calcul de l’itinéraire…"
                       : "Itinéraire non calculé.")}
             </small>
+            {editable && !dest && (
+              <>
+                <small>Confirmez l’adresse d’arrivée pour obtenir une heure d’arrivée indicative.</small>
+                <button
+                  type="button"
+                  className="button outline"
+                  style={{ marginTop: 10 }}
+                  onClick={() => {
+                    const field = document.getElementById(DESTINATION_SEARCH_ID);
+                    field?.focus({ preventScroll: true });
+                    field?.scrollIntoView({ block: "center" });
+                  }}
+                  data-tracking-confirm-destination=""
+                >
+                  <Icon name="location" size={17} />
+                  Confirmer l’adresse d’arrivée
+                </button>
+              </>
+            )}
           </div>
         )}
       </div>
@@ -265,6 +293,7 @@ function CardBody({ state, unavailableMessage, scope, client, demo, onNavigate, 
             snapshot={snapshot}
             client={client}
             editable={editable}
+            suggestedAddress={suggestedAddress}
             readOnlyReason={scope.authority.canWrite ? undefined : scope.authority.reason}
             demo={Boolean(demo)}
             draft={editable ? draft : null}

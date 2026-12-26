@@ -266,6 +266,8 @@ export type Operations = {
   participants: Participant[];
   appointment: Appointment | null;
   report: InterventionReport | null;
+  /** Dates read from the shared journal of the dossier; null or absent when unknown. */
+  milestones?: { assigned_at: string | null; started_at: string | null; cancelled_at: string | null } | null;
   history: OperationEvent[];
   history_limit: number;
   travel_stage: TravelStage;
@@ -457,6 +459,8 @@ export type PaymentStatusReport = {
   /** E80 (contract A, optional): dispute state for the assigned artisan who authored the accepted
    *  quote; independent of payment.status, no finance detail. Absent on older servers. */
   artisan_dispute?: ArtisanDisputeState;
+  /** p6.12 (optional): follow-up of a dispute for whoever manages the dossier. */
+  requester_dispute?: { state: ArtisanDisputeState; by_requester: boolean; no_refund: boolean };
   /** ART-11 (optional): commission and net share of a settled job, for the artisan who authored the
    *  quote only. Server snapshot; « transfer » never states a payout to a bank account. */
   artisan_settlement?: ArtisanSettlementReport;

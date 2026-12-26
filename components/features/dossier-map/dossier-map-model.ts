@@ -7,6 +7,7 @@
 // types.ts) through the session's TrackingClient; trackingDisplay reused from ../tracking/model.
 import type { TrackingSnapshot } from "../../../lib/features/tracking/types";
 import { MAX_SAMPLE_AGE_MS, trackingDisplay, type TrackingDisplay } from "../tracking/model";
+import { MARTINIQUE_TIME_ZONE } from "../../../shared/martinique-time";
 
 export type DeclaredAddress = { address: string; postal_code: string; city: string };
 
@@ -36,7 +37,7 @@ export const MAP_COPY = {
     "Ouvrir dans votre application de cartes transmet l’adresse de l’intervention à cette application (service tiers, hors de la plateforme). Rien n’est envoyé tant que vous ne l’ouvrez pas.",
 } as const;
 
-const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { hour: "2-digit", minute: "2-digit" });
+const hhmm = (iso: string) => new Date(iso).toLocaleTimeString("fr-FR", { timeZone: MARTINIQUE_TIME_ZONE, hour: "2-digit", minute: "2-digit" });
 export function ago(iso: string, now: number): string {
   const s = Math.max(0, Math.round((now - Date.parse(iso)) / 1000));
   if (s < 60) return "il y a moins d’une minute";

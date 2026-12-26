@@ -41,7 +41,7 @@ const day = (iso: string) => {
   const [y, m, d] = iso.split("-");
   return `${d}/${m}/${y}`;
 };
-const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
+const when = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", dateStyle: "short", timeStyle: "short" }).format(new Date(iso));
 
 /** Keyed by identity + generation + mode + credential: any change starts from a fresh read. */
 export function CredentialReviewPanel(props: CredentialReviewPanelProps) {

@@ -10,11 +10,16 @@ import { DESTINATION_STOP_WARNING, destinationCommand, destinationStopsSharing, 
 import type { MapPoint } from "./tracking-map";
 import styles from "./tracking.module.css";
 
+/** The search field, so that « Confirmer l’adresse d’arrivée » leads straight to it. */
+export const DESTINATION_SEARCH_ID = "tracking-destination-search";
+
 export type DestinationPickerProps = {
   snapshot: TrackingSnapshot;
   client: TrackingClient;
   editable: boolean;
   readOnlyReason?: string;
+  /** Written in the search field for the person to check; nothing is searched or sent by itself. */
+  suggestedAddress?: string;
   demo: boolean;
   /** Brouillon local (point choisi sur la carte) : affiché « non confirmé » par le parent. */
   draft: MapPoint | null;
@@ -22,9 +27,9 @@ export type DestinationPickerProps = {
   onSnapshot: (s: TrackingSnapshot) => void;
 };
 
-export function DestinationPicker({ snapshot, client, editable, readOnlyReason, demo, draft, onDraft, onSnapshot }: DestinationPickerProps) {
+export function DestinationPicker({ snapshot, client, editable, readOnlyReason, suggestedAddress = "", demo, draft, onDraft, onSnapshot }: DestinationPickerProps) {
   const dest = snapshot.tracking.destination;
-  const [query, setQuery] = useState("");
+  const [query, setQuery] = useState(() => (snapshot.tracking.destination ? "" : suggestedAddress.trim().slice(0, 200)));
   const [candidates, setCandidates] = useState<GeocodeCandidate[] | null>(null);
   const [attribution, setAttribution] = useState("");
   const [busy, setBusy] = useState(false);
@@ -100,7 +105,7 @@ export function DestinationPicker({ snapshot, client, editable, readOnlyReason, 
       ) : (
         <>
           <form className={styles.searchRow} onSubmit={search} role="search" aria-label="Rechercher une adresse">
-            <Field label="Rechercher une adresse" hint="2 à 200 caractères ; aucune adresse n’est choisie automatiquement.">
+            <Field id={DESTINATION_SEARCH_ID} label="Rechercher une adresse" hint="2 à 200 caractères ; aucune adresse n’est choisie automatiquement.">
               <input value={query} maxLength={200} onChange={(e) => setQuery(e.target.value)} placeholder="Ex. rue, commune" />
             </Field>
             <button type="submit" className="button outline" disabled={busy || !geocodeQueryValid(query)}>

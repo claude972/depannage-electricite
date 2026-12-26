@@ -13,23 +13,32 @@ export const PAY_EXPLAIN =
 export const PAY_UNAVAILABLE =
   "Le paiement en ligne n’est pas encore disponible sur la plateforme (configuration en cours). Aucun règlement ne peut être lancé pour le moment ; aucun montant n’a été débité.";
 
-export function PlatformPayAction({ demo, busy, busyLabel, onPay, className = "button primary", reminder }: { demo: boolean; busy: boolean; busyLabel: string; onPay: () => void; className?: string; /** SYS-04 / ENT-16: optional personal reminder for this exact quote (live only, read on open). */ reminder?: { quoteId: string; context: { generation(): number; userId(): string | null } } }) {
-  // Announced before the click: only an explicit server « not configured » disables the button; an
-  // unknown or failed check leaves it active (the server still answers honestly on the click).
-  const [unavailable, setUnavailable] = useState(false);
+/** Whether the platform can take a card now, from the server only: false = explicitly not configured,
+ *  null = not asked, unknown or failed (nothing is claimed). */
+export function useOnlinePaymentReady(enabled: boolean): boolean | null {
+  const [ready, setReady] = useState<boolean | null>(null);
   useEffect(() => {
-    if (demo) return;
+    if (!enabled) return;
     let active = true;
-    fetch("/api/payments/checkout", { cache: "no-store", headers: { accept: "application/json" } })
+    // Never throws in the render path: an unreachable server simply leaves the answer unknown.
+    void Promise.resolve()
+      .then(() => fetch("/api/payments/checkout", { cache: "no-store", headers: { accept: "application/json" } }))
       .then((response) => (response.ok ? response.json() : null))
       .then((body: { available?: unknown } | null) => {
-        if (active && body?.available === false) setUnavailable(true);
+        if (active && typeof body?.available === "boolean") setReady(body.available);
       })
       .catch(() => undefined);
     return () => {
       active = false;
     };
-  }, [demo]);
+  }, [enabled]);
+  return enabled ? ready : null;
+}
+
+export function PlatformPayAction({ demo, busy, busyLabel, onPay, className = "button primary", reminder }: { demo: boolean; busy: boolean; busyLabel: string; onPay: () => void; className?: string; /** SYS-04 / ENT-16: optional personal reminder for this exact quote (live only, read on open). */ reminder?: { quoteId: string; context: { generation(): number; userId(): string | null } } }) {
+  // Announced before the click: only an explicit server « not configured » disables the button; an
+  // unknown or failed check leaves it active (the server still answers honestly on the click).
+  const unavailable = useOnlinePaymentReady(!demo) === false;
   return (
     <>
       <p className="muted" data-pay-explain="">{PAY_EXPLAIN}</p>

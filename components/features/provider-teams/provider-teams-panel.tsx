@@ -51,7 +51,7 @@ export type ProviderTeamsPanelProps = {
   now?: () => number;
 };
 type Deps = { api: () => PtApi; store: () => Store | null; context: Context; newId: () => string | null; now: () => number };
-const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: "America/Martinique", dateStyle: "medium", timeStyle: "short" });
 const jobLabel = (c: string, s: string, city: string) => `${category(c).label} · ${STATUS[s as Status] ?? s}${city ? ` · ${city}` : ""}`;
 
 export function ProviderTeamsPanel(props: ProviderTeamsPanelProps) {

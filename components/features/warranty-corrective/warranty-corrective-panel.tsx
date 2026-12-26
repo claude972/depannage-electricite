@@ -9,7 +9,7 @@ import { CASE_INITIAL, CASE_STATUS_LABEL, COPY, canLink, createCaseController, c
 import styles from "./warranty-corrective.module.css";
 
 const short = (v: string) => v.slice(0, 8).toUpperCase();
-const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { timeZone: "America/Martinique", day: "numeric", month: "long", year: "numeric" });
 const dossierLabel = (d: Dossier) => `${category(d.category).label} · ${STATUS[d.status as Status] ?? d.status} · créé le ${day(d.created_at)}`;
 
 export type WarrantyCorrectivePanelProps = {

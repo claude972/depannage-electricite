@@ -3,6 +3,7 @@
 // assigned artisan. One read of GET /api/payments/status (`refunds`, optional). Only refunds the
 // payment provider confirmed are stated; a request under review is never announced as a refund.
 import { useEffect, useRef, useState } from "react";
+import { MARTINIQUE_TIME_ZONE } from "../../../shared/martinique-time";
 import type { PaymentStatusReport } from "../../app/types";
 
 export type RefundSummary = { count: number; cents: number; lastSettledAt: string | null };
@@ -17,7 +18,7 @@ export function refundSummary(report: PaymentStatusReport | null | undefined): R
 }
 
 const euros = (cents: number) => (cents / 100).toLocaleString("fr-FR", { style: "currency", currency: "EUR" });
-const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { timeZone: MARTINIQUE_TIME_ZONE, day: "numeric", month: "long", year: "numeric" });
 
 export function refundSentence(summary: RefundSummary, viewer: "payer" | "artisan"): string {
   const what = summary.count > 1 ? `${summary.count} remboursements confirmés pour un total de ${euros(summary.cents)}` : `Remboursement de ${euros(summary.cents)} confirmé`;
@@ -25,6 +26,17 @@ export function refundSentence(summary: RefundSummary, viewer: "payer" | "artisa
   return viewer === "payer"
     ? `${what}${when} par le prestataire de paiement, sur le moyen de paiement utilisé pour ce règlement. Le délai d’apparition sur le relevé dépend de la banque.`
     : `${what}${when} au client sur ce règlement. Votre part nette et la commission sont ajustées par le prestataire de paiement selon les règles de remboursement de la plateforme ; le détail figure sur votre compte de règlement Stripe.`;
+}
+
+/** Pure: what the requester is told of a dispute; a refund is only ever announced once confirmed. */
+export function disputeSentence(report: PaymentStatusReport | null | undefined): string | null {
+  const d = report?.requester_dispute;
+  if (!d || d.state === "none") return null;
+  const what = d.by_requester ? "Votre réclamation" : "Une réclamation";
+  if (d.state === "open") return `${what} sur ce règlement est enregistrée. La plateforme va l’examiner.`;
+  if (d.state === "under_review") return `${what} sur ce règlement est en cours d’examen par la plateforme.`;
+  if (d.no_refund) return `${what} sur ce règlement a été examinée : aucun remboursement n’a été décidé.`;
+  return `${what} sur ce règlement a été ${d.state === "resolved" ? "examinée" : "close"}. Si un remboursement est versé, il s’affichera ici une fois confirmé.`;
 }
 
 export function RefundNotice({ quoteId, viewer, identity, refreshedAt, load, className }: {
@@ -36,7 +48,7 @@ export function RefundNotice({ quoteId, viewer, identity, refreshedAt, load, cla
   load: (quoteId: string) => Promise<PaymentStatusReport | null>;
   className?: string;
 }) {
-  const [state, setState] = useState<{ key: string; value: RefundSummary | null } | null>(null);
+  const [state, setState] = useState<{ key: string; value: RefundSummary | null; dispute: string | null } | null>(null);
   const key = quoteId ? `${identity}|${quoteId}` : "";
   const loader = useRef(load);
   loader.current = load;
@@ -44,14 +56,19 @@ export function RefundNotice({ quoteId, viewer, identity, refreshedAt, load, cla
     setState(null);
     if (!key || !quoteId) return;
     let active = true;
-    void loader.current(quoteId).then((report) => { if (active) setState({ key, value: refundSummary(report) }); }).catch(() => undefined);
+    void loader.current(quoteId).then((report) => { if (active) setState({ key, value: refundSummary(report), dispute: viewer === "payer" ? disputeSentence(report) : null }); }).catch(() => undefined);
     return () => { active = false; };
-  }, [key, quoteId, refreshedAt]);
-  const summary = state && state.key === key ? state.value : null;
-  if (!summary) return null;
+  }, [key, quoteId, refreshedAt, viewer]);
+  const shown = state && state.key === key ? state : null;
+  const summary = shown?.value ?? null;
   return (
-    <p className={className} role="status" data-confirmed-refund={summary.cents}>
-      {refundSentence(summary, viewer)}
-    </p>
+    <>
+      {shown?.dispute && <p className={className} role="status" data-requester-dispute="">{shown.dispute}</p>}
+      {summary && (
+        <p className={className} role="status" data-confirmed-refund={summary.cents}>
+          {refundSentence(summary, viewer)}
+        </p>
+      )}
+    </>
   );
 }
