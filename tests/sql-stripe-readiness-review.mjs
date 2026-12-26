@@ -80,5 +80,21 @@ try {
   await reconcile(third, "cs_test_QABound", "expired");
   eq(await status(third), "expired");
 
+  // ---- paiement.5 : a card-hold payment has its own refusal reason, read before any click ----
+  const operator = { id: admin.id };
+  for (const scope of ["finance_read", "finance_write"]) await db.query("insert into public.platform_operator_grants(user_id,scope,granted_by) values($1,$2,$1)", [admin.id, scope]);
+  const h = await completedJob();
+  await db.exec("set session_replication_role = replica");
+  const pay = (await one("insert into public.payments(quote_id,session_id,total_cents,currency,status,method,paid_at) values($1,'cs_test_QAHold',10850,'eur','paid','stripe',now()) returning id", [h.quote])).id;
+  const request = (await one("insert into public.platform_refund_requests(request_id,payment_id,amount_cents,currency,reason,content_fingerprint,status,requested_by) values(gen_random_uuid(),$1,1000,'eur','Geste commercial QA',repeat('a',32),'approved',$2) returning id", [pay, admin.id])).id;
+  await db.exec("set session_replication_role = origin");
+  eq((await asUser(db, operator, "select public.read_refund_execution($1) v", [request])).reason, "legacy_binding_missing");
+  await db.exec("set session_replication_role = replica");
+  await db.query("insert into public.guest_settlements(intervention_id,actor_id,quote_id,artisan_id,request_id,session_id,intent_id,authorized_max,amount_cents,amendments,status) values($1,$2,$3,$4,gen_random_uuid(),'cs_test_QAHold','pi_QAHold',20000,10850,'[]','paid')", [h.job, client.id, h.quote, artisan.id]);
+  await db.exec("set session_replication_role = origin");
+  const read = await asUser(db, operator, "select public.read_refund_execution($1) v", [request]);
+  eq([read.reason, read.eligible], ["card_hold_settlement", false]);
+  await denied(asUser(db, client, "select public.read_refund_execution($1) v", [request]), "42501");
+
   console.log(`PASS: stripe readiness SQL review (${checks} checks)`);
 } finally { await db.close(); }

@@ -91,3 +91,25 @@ test('Replayed financial delivery still retries reconciliation and never uses fi
 test('Current reversal/refund is carried to the SQL decision, without forging a successful match',async()=>{
   const f=fixture();f.objects.fee.amount_refunded=100;assert.equal((await reconcileCheckoutLink(f.db,f.stripe,false,{checkoutId}))?.state,'needs_review');assert.equal(f.writes[0].p_refs.fee.amount_refunded,100);
 });
+
+test('paiement.o2 : après remboursement, transfer.reversed et application_fee.refunded sur un lien final sont acquittés sans relire Stripe',async()=>{
+  for(const state of ['linked','needs_review'])for(const[type,id]of[['transfer.reversed','tr_QA'],['application_fee.refunded','fee_QA']]as const){
+    const f=fixture();await reconcileCheckoutLink(f.db,f.stripe,false,{checkoutId});
+    // The refund happened: the charge no longer satisfies the first-link proof.
+    f.context.link_state=state;f.objects.charge.amount_refunded=13020;f.objects.charge.refunded=true;f.objects.transfer.reversed=true;f.objects.transfer.amount_reversed=10807;f.objects.fee.amount_refunded=2213;f.objects.fee.refunded=true;
+    const event:any={type,livemode:false,data:{object:{id}}};
+    assert.equal(await reconcileFinancialCheckoutEvent(event,f.db,f.stripe,false),null);
+    assert.equal(f.writes.length,1);assert.ok(!f.calls.slice(-2).some(c=>c.startsWith('charge:')||c.startsWith('session:')));
+    // A replayed checkout.session.completed is acknowledged the same way.
+    assert.equal(await reconcileCheckoutLink(f.db,f.stripe,false,{checkoutId}),null);
+    // The operator relink keeps the strict proof.
+    await assert.rejects(reconcileCheckoutLink(f.db,f.stripe,false,{paymentId},'actor'));
+  }
+});
+test('paiement.o2 : un premier rattachement ou un lien en attente garde la preuve stricte après remboursement',async()=>{
+  for(const state of [null,'awaiting_provider']){
+    const f=fixture();if(state)await reconcileCheckoutLink(f.db,f.stripe,false,{checkoutId});
+    f.context.link_state=state;f.objects.charge.amount_refunded=100;
+    await assert.rejects(reconcileFinancialCheckoutEvent({type:'transfer.reversed',livemode:false,data:{object:{id:'tr_QA'}}}as any,f.db,f.stripe,false));
+  }
+});

@@ -62,6 +62,10 @@ export async function POST(request: Request) {
     const outcome = checkoutEventOutcome(event.type, session);
     if (outcome === "ignore") return Response.json({ received: true }, { headers: PAYMENT_HEADERS });
     const quoteId = session.metadata?.quote_id;
+    // A signed payment session with no reference of this application (created elsewhere on the same
+    // provider account): nothing to write, acknowledged. A reference that is present must still match.
+    if (quoteId === undefined && session.metadata?.platform_checkout_id === undefined)
+      return Response.json({ received: true }, { headers: PAYMENT_HEADERS });
     if (
       !uuid.safeParse(quoteId).success ||
       session.client_reference_id !== quoteId ||

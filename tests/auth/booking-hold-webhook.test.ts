@@ -56,3 +56,15 @@ test("legacy paid quote events still reach the existing payment confirmation RPC
   assert.equal((await f.send()).status, 200);
   assert.deepEqual(f.calls, ["signature", "admin", "confirm_stripe_payment"]);
 });
+test("paiement.6 : une session de paiement signée, étrangère à l’application, est acquittée sans écriture", async () => {
+  for (const [type, status, payment_status] of [["checkout.session.completed", "complete", "paid"], ["checkout.session.expired", "expired", "unpaid"]]) {
+    const f = fixture({ object: "checkout.session", id: "cs_test_foreign", mode: "payment", status, payment_status, currency: "eur", amount_total: 5000, client_reference_id: null, metadata: {} }, type);
+    assert.equal((await f.send()).status, 200);
+    assert.deepEqual(f.calls, ["signature"]);
+  }
+  // A reference of the application that does not match stays an error.
+  const bad = fixture({ object: "checkout.session", id: "cs_test_bad", mode: "payment", status: "complete", payment_status: "paid", currency: "eur", amount_total: 5000, client_reference_id: "other", metadata: { quote_id: QUOTE } }, "checkout.session.completed");
+  assert.equal((await bad.send()).status, 400);
+  const orphan = fixture({ object: "checkout.session", id: "cs_test_bad", mode: "payment", status: "complete", payment_status: "paid", currency: "eur", amount_total: 5000, client_reference_id: null, metadata: { platform_checkout_id: QUOTE } }, "checkout.session.completed");
+  assert.equal((await orphan.send()).status, 400);
+});

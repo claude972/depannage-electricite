@@ -28,7 +28,7 @@ export const rxUuid = (): string | null => (typeof crypto !== "undefined" && typ
 
 export const EXEC_STATUSES = ["preparing", "submitted", "pending", "requires_action", "failed", "canceled", "succeeded", "unknown", "needs_review"] as const;
 export type ExecStatus = (typeof EXEC_STATUSES)[number];
-export const RX_REASONS = ["configuration_required", "read_only", "approval_required", "reconciliation_required", "terminal_execution", "payment_unconfirmed", "legacy_binding_missing", "operator_mismatch", "revision_changed", "provider_verification_required"] as const;
+export const RX_REASONS = ["configuration_required", "read_only", "approval_required", "reconciliation_required", "terminal_execution", "payment_unconfirmed", "card_hold_settlement", "legacy_binding_missing", "operator_mismatch", "revision_changed", "provider_verification_required"] as const;
 export type RxReason = (typeof RX_REASONS)[number];
 const REQUEST_STATUSES = ["requested", "approved", "rejected", "cancelled", "settled"] as const;
 
@@ -142,6 +142,7 @@ export const REASON_COPY: Record<RxReason, string> = {
   reconciliation_required: "Rapprochement requis avant toute émission.",
   terminal_execution: "Exécution terminée : aucune nouvelle émission depuis cet écran.",
   payment_unconfirmed: "Paiement d’origine non confirmé : aucune émission possible.",
+  card_hold_settlement: "Règlement encaissé par empreinte de carte : il se rembourse depuis le tableau de bord Stripe, pas depuis cet écran.",
   legacy_binding_missing: "Paiement ancien sans liaison enregistrée avec le prestataire : émission impossible, vérification manuelle requise.",
   operator_mismatch: "Cette exécution a été engagée par un autre opérateur : lui seul peut la vérifier ou la reprendre.",
   revision_changed: "La demande a changé depuis son approbation : actualisez la liste.",
