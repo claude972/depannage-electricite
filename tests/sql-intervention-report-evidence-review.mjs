@@ -92,16 +92,24 @@ test("new report photos and the recipient's receipt are verified and tied to the
       assert.deepEqual((await read(actor)).report_receipt, receipt);
       assert.equal((await http(reportRoute, {}, assignee)).status, 404);
 
+      // Once signed, the report is frozen: the signature keeps matching the text the client read.
       const edit = await report({ ...valid, command_id: randomUUID(), summary: "Compte rendu de recette révisé" });
-      assert.equal(edit.status, 200);
-      const latest = (await edit.json()).result;
-      assert.notEqual(latest.report_revision, saved.report_revision);
-      assert.equal((await read(requester)).report_receipt, null);
+      assert.equal(edit.status, 409);
+      assert.match((await edit.json()).error, /a signé ce compte rendu/);
+      const latest = saved;
+      const frozen = await read(requester);
+      assert.deepEqual(frozen.report_receipt, receipt);
+      assert.equal(frozen.report_lock, "signed");
+      assert.deepEqual(frozen.report_addenda, []);
+      assert.deepEqual(frozen.signed_reports.map(row => [row.report_revision, row.summary, row.declarant]), [[saved.report_revision, saved.summary, "Artisan de recette"]]);
+      assert.equal((await read(actor)).signed_reports.length, 1);
       const stored = (await db.query("select report_snapshot from public.intervention_report_receipts where intervention_id=$1", [id])).rows;
       assert.equal(stored.length, 1);
       assert.equal(stored[0].report_snapshot.summary, saved.summary);
       assert.equal((await db.query("select count(*)::int n from public.audit_log where intervention_id=$1 and action='report_receipt_signed'", [id])).rows[0].n, 1);
-      await assert.rejects(asUser(db, requester, "select report_snapshot v from public.intervention_report_receipts"), e => e.code === "42501");
+      // The signed text is readable by the two parties of the dossier, and by nobody else.
+      assert.equal(await asUser(db, requester, "select report_snapshot->>'summary' v from public.intervention_report_receipts"), saved.summary);
+      assert.equal(await asUser(db, assignee, "select count(report_snapshot)::int v from public.intervention_report_receipts"), 0);
       assert.equal(await asUser(db, assignee, "select count(intervention_id)::int v from public.intervention_report_receipts"), 0);
 
       const org = (await db.query("insert into public.organizations(name,owner_id) values('Entreprise de recette',$1) returning id", [assignee.id])).rows[0].id;
@@ -116,8 +124,8 @@ test("new report photos and the recipient's receipt are verified and tied to the
       assert.equal((await db.query("select count(*)::int n from public.intervention_report_receipts where intervention_id=$1", [id])).rows[0].n, 1);
     }, {}, {
       users: [actor, requester, assignee],
-      rpcAllowlist: new Set(["save_intervention_report", "sign_intervention_report", "intervention_action"]),
-      sqlMessageAllowlist: new Set(["report_photos_required", "report_photos_invalid", "report_revision_changed"]),
+      rpcAllowlist: new Set(["save_intervention_report", "sign_intervention_report", "intervention_action", "intervention_report_lock"]),
+      sqlMessageAllowlist: new Set(["report_photos_required", "report_photos_invalid", "report_revision_changed", "report_locked_signed"]),
       async handle(request, _response, { user, send }) {
         const url = new URL(request.url, "http://127.0.0.1");
         if (url.pathname === "/rest/v1/rpc/intervention_participants") { send(200, []); return true; }
@@ -128,10 +136,14 @@ test("new report photos and the recipient's receipt are verified and tied to the
           "/rest/v1/intervention_reports": ["intervention_id", "*"],
           "/rest/v1/intervention_operation_events": ["intervention_id", "*"],
           "/rest/v1/intervention_report_receipts": ["intervention_id", "report_revision,acknowledged_at,signed_at,signature_name"],
+          "/rest/v1/intervention_report_addenda": ["intervention_id", "id,body,created_at"],
         };
         const query = queries[url.pathname];
         if (!query) return false;
-        const [key, projection] = query;
+        const [key] = query;
+        // The receipts are read twice: the current acknowledgement, and the signed texts kept.
+        const projection = url.pathname.endsWith("/intervention_report_receipts") && url.searchParams.get("select")?.endsWith(",report_snapshot")
+          ? "report_revision,signed_at,signature_name,report_snapshot" : query[1];
         assert.equal(url.searchParams.get("select"), projection);
         const filter = url.searchParams.get(key)?.slice(3);
         const revision = url.searchParams.get("report_revision")?.slice(3);
