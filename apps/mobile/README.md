@@ -51,6 +51,6 @@ Un lien `https://<domaine>/dossier/<id>` ouvre le dossier dans l’application s
 1. Sur le serveur : `APPLE_TEAM_ID`, `APP_STORE_IDENTIFIER` et `ANDROID_CERT_SHA256` (empreinte SHA-256 de la clé de signature Google Play). Vérifier que `/.well-known/apple-app-site-association` et `/.well-known/assetlinks.json` ne répondent plus 404.
 2. Dans l’environnement EAS `production` : `APP_LINKS_ENABLED=true`, puis refaire un build.
 
-### Étiquettes de confidentialité (App Store Connect)
+### Fiches et déclarations
 
-Reprendre la liste de `app.json` (`NSPrivacyCollectedDataTypes`) : nom, adresse e-mail, téléphone, adresse postale, position précise, photos, messages, assistance client, autre contenu utilisateur, identifiant utilisateur, identifiant d’appareil. Toutes liées au compte, sans suivi, pour le fonctionnement de l’application.
+Textes, réponses de confidentialité, classification d’âge, captures et liste du propriétaire : [`store/`](store/README.md). `tests/store-listing.test.ts` vérifie les longueurs et l’accord entre `app.json` et la déclaration Apple.
