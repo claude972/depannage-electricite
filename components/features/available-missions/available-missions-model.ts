@@ -180,9 +180,14 @@ export const MISSIONS_COPY = {
   ineligible:
     "Aucune offre ne vous est proposée pour le moment : votre compte n’est pas disponible pour de nouvelles missions (disponibilité en pause, compte suspendu ou candidature non approuvée).",
   empty: "Aucune offre ne correspond à vos zones et à vos compétences pour le moment.",
+  emptyRadius: (km: number, commune: string) => `Aucune offre dans un rayon de ${km} km autour de ${commune} pour le moment.`,
   capacityFull: (active: number, limit: number) =>
     `Aucune nouvelle offre ne vous est proposée : vous avez ${active} mission${active > 1 ? "s" : ""} en cours pour une limite de ${limit} missions simultanées. Les offres réapparaîtront dès qu’une mission sera terminée${limit === 3 ? " ; vous pouvez aussi passer votre préférence à 4 missions dans votre profil" : ""}.`,
   gone: "Cette offre n’est plus disponible : elle a été prise par un autre artisan, ou annulée.",
+  /** After a refused answer: the exact reason is the server's, already shown by the page. */
+  goneAfterRefusal: "Cette offre ne vous est plus proposée. La raison est indiquée en haut de la page.",
+  acceptConfirm: "Accepter cette mission ? Le dossier vous est attribué tout de suite et le client est prévenu. Il compte dans vos missions en cours.",
+  noBand: "non calculée ; indiquée dans la liste des offres quand un rayon d’intervention est enregistré (tri « Plus proches d’abord »)",
   moreFailed: "La suite des offres n’a pas pu être chargée. Réessayez.",
   anonymized: "Offres anonymisées : l’adresse, le contact et la description sont transmis après acceptation. Distance non calculée.",
   anonymizedNearest: "Offres anonymisées : l’adresse, le contact et la description sont transmis après acceptation.",

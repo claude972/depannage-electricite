@@ -48,6 +48,13 @@ export type AvailableMissionsProps = {
   onRadiusStale?(): void;
   /** Extra content of an opened offer summary (e.g. the photos the client chose to share). */
   offerExtra?(id: string): ReactNode;
+  /** Real reason why this account receives no offer (approval, availability, suspension), with its action. */
+  ineligible?: ReactNode;
+  /** Confirmed active radius: an empty list then says so and offers to clear it. */
+  activeRadius?: { km: number; commune: string } | null;
+  onClearRadius?(): void;
+  /** The host already shows the server's exact refusal (page banner): never a second, vaguer message. */
+  refusalInBanner?: boolean;
   /** Tests only. */
   initial?: MissionsState;
 };
@@ -104,7 +111,20 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
   }, [ctrl, tick]);
 
   const [decliningId, setDecliningId] = useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = useState<string | null>(null);
   const point = state.point;
+  // p4.1: the summary opens under the touched row; bring it into view and move the focus to it.
+  const summary = useRef<HTMLDivElement>(null);
+  const lastPoint = useRef<string | null>(null);
+  const pointKey = point ? `${point.id}|${point.phase === "gone" ? "gone" : "open"}` : null;
+  useEffect(() => {
+    const previous = lastPoint.current;
+    lastPoint.current = pointKey;
+    if (pointKey && pointKey !== previous && summary.current) {
+      summary.current.scrollIntoView({ block: "start" });
+      summary.current.focus({ preventScroll: true });
+    }
+  }, [pointKey]);
   const declining = point !== null && decliningId === point.id;
   const locked = state.accepting !== null;
   const decline = (id: string, reason: string) => {
@@ -117,7 +137,78 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
   const order: MissionsOrder = props.demo ? "oldest_first" : props.order ?? "oldest_first";
   const nearest = order === "nearest_first";
   const bandOf = (id: string) => state.items.find((i) => i.id === id)?.distance_band_km;
-  const accept = (id: string) => void ctrl.accept(id, (x) => latest.current.onAccept(x), (x) => latest.current.onOpenAccepted(x));
+  const confirming = point !== null && confirmingId === point.id;
+  const closeSummary = (id: string) => {
+    setDecliningId(null);
+    setConfirmingId(null);
+    ctrl.close();
+    // Back to the row the summary came from.
+    const rows = summary.current?.closest("section")?.querySelectorAll<HTMLElement>("[data-available-offer]") ?? [];
+    Array.from(rows).find((row) => row.dataset.availableOffer === id)?.focus();
+  };
+  const accept = (id: string) => void ctrl.accept(id, (x) => latest.current.onAccept(x), (x) => latest.current.onOpenAccepted(x)).then(() => setConfirmingId(null));
+  const pointListed = point !== null && state.phase === "ready" && state.eligible && state.items.some((o) => o.id === point.id);
+  const band = point ? bandOf(point.id) : undefined;
+  const pointSummary = point && (
+    <div ref={summary} tabIndex={-1} className={styles.summary} data-available-point={point.phase} role="region" aria-label="Résumé de l’offre">
+      {point.phase === "loading" && <p className={styles.hint} role="status">Vérification de l’offre…</p>}
+      {point.phase === "gone" && <p className={styles.error} role="alert">{props.refusalInBanner && state.acceptError ? MISSIONS_COPY.goneAfterRefusal : MISSIONS_COPY.gone}</p>}
+      {point.phase === "error" && (
+        <p className={styles.error} role="alert">
+          {MISSIONS_COPY.loadFailed}{" "}
+          <button type="button" className={styles.secondary} onClick={() => (props.demo ? ctrl.openDemo(point.id, props.demoItems ?? []) : void ctrl.open(point.id))}>Réessayer</button>
+        </p>
+      )}
+      {point.phase === "ready" && point.offer && (
+        <>
+          <h3>{category(point.offer.category).label}</h3>
+          <dl className={styles.kv}>
+            <div><dt>Ville</dt><dd>{point.offer.city}</dd></div>
+            <div><dt>Code postal</dt><dd>{point.offer.postal_code}</dd></div>
+            <div><dt>Besoin</dt><dd>{point.offer.urgency === "urgent" ? "Urgent" : "À planifier"}</dd></div>
+            <div><dt>Estimation indicative</dt><dd>{money(point.offer.estimate_min_cents)} – {money(point.offer.estimate_max_cents)}</dd></div>
+            {point.offer.net_estimate && (
+              <div>
+                <dt>Estimation après commission</dt>
+                <dd>{money(point.offer.net_estimate.min_cents)} – {money(point.offer.net_estimate.max_cents)}</dd>
+              </div>
+            )}
+            <div><dt>Demande créée</dt><dd>{dateTime(point.offer.created_at)}</dd></div>
+            <div><dt>Distance</dt><dd>{nearest ? `${bandLabel(band)} (approximation entre centres de communes)` : MISSIONS_COPY.noBand}</dd></div>
+          </dl>
+          <p className={styles.hint}>L’adresse exacte, le contact et la description sont transmis après acceptation.</p>
+          {props.offerExtra?.(point.id)}
+          {state.acceptError && !(props.refusalInBanner && state.acceptError === MISSIONS_COPY.acceptFailed) && <p className={styles.error} role="alert" data-available-accept-error="">{state.acceptError}</p>}
+        </>
+      )}
+      {point.phase === "ready" && point.offer && declining && props.onDecline && (
+        <DeclineOfferForm key={point.id} busy={locked} onSubmit={(reason) => decline(point.id, reason)} onBack={() => setDecliningId(null)} />
+      )}
+      {/* p4.4: accepting commits the artisan: one explicit confirmation before anything is sent. */}
+      {point.phase === "ready" && point.offer && !declining && confirming && (
+        <div className={styles.declineForm} role="group" aria-label="Confirmer l’acceptation">
+          <p className={styles.note} role="status">{MISSIONS_COPY.acceptConfirm}</p>
+          <div className={styles.actions}>
+            <button type="button" className={styles.primary} disabled={locked} onClick={() => accept(point.id)} data-available-accept-confirm="" autoFocus>
+              {state.accepting === point.id ? "Acceptation…" : "Oui, accepter la mission"}
+            </button>
+            <button type="button" className={styles.secondary} disabled={locked} onClick={() => setConfirmingId(null)}>Annuler</button>
+          </div>
+        </div>
+      )}
+      <div className={styles.actions}>
+        {point.phase === "ready" && point.offer && !declining && !confirming && (
+          <button type="button" className={styles.primary} disabled={locked} onClick={() => setConfirmingId(point.id)} data-available-accept="">
+            Accepter la mission
+          </button>
+        )}
+        {point.phase === "ready" && point.offer && !declining && !confirming && props.onDecline && (
+          <button type="button" className={styles.secondary} disabled={locked} onClick={() => setDecliningId(point.id)}>Refuser la mission</button>
+        )}
+        {!confirming && <button type="button" className={styles.secondary} disabled={locked} onClick={() => closeSummary(point.id)}>Fermer</button>}
+      </div>
+    </div>
+  );
 
   return (
     <section className={styles.panel} aria-labelledby="available-missions-title" data-available-missions={state.phase} aria-busy={state.phase === "loading" || state.loadingMore || undefined}>
@@ -136,7 +227,7 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
           ))}
         </div>
       )}
-      <p className={styles.hint}>{nearest ? MISSIONS_COPY.anonymizedNearest : MISSIONS_COPY.anonymized}</p>
+      <p className={styles.hint}>{nearest || props.activeRadius ? MISSIONS_COPY.anonymizedNearest : MISSIONS_COPY.anonymized}</p>
       {nearest && <p className={styles.hint} data-available-basis="">{NEAREST_COPY.basis}</p>}
 
       {state.phase === "loading" && <p className={styles.hint} role="status">{MISSIONS_COPY.loading}</p>}
@@ -150,61 +241,23 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
           )}
         </div>
       )}
-      {state.phase === "ready" && !state.eligible && <p className={styles.note} data-available-ineligible="">{MISSIONS_COPY.ineligible}</p>}
+      {state.phase === "ready" && !state.eligible && (
+        <div className={styles.note} data-available-ineligible="">{props.ineligible ?? MISSIONS_COPY.ineligible}</div>
+      )}
       {state.phase === "ready" && state.eligible && !state.items.length && !point && (
         state.capacity?.full
           ? <p className={styles.note} data-available-capacity-full="">{MISSIONS_COPY.capacityFull(state.capacity.active, state.capacity.limit)}</p>
-          : <p className={styles.hint} data-available-empty="">{MISSIONS_COPY.empty}</p>
+          : props.activeRadius
+            ? (
+              <div className={styles.note} data-available-empty="radius">
+                <p>{MISSIONS_COPY.emptyRadius(props.activeRadius.km, props.activeRadius.commune)}</p>
+                {props.onClearRadius && <button type="button" className={styles.secondary} onClick={props.onClearRadius}>Effacer le rayon</button>}
+              </div>
+            )
+            : <p className={styles.hint} data-available-empty="">{MISSIONS_COPY.empty}</p>
       )}
 
-      {point && (
-        <div className={styles.summary} data-available-point={point.phase} role="region" aria-label="Résumé de l’offre">
-          {point.phase === "loading" && <p className={styles.hint} role="status">Vérification de l’offre…</p>}
-          {point.phase === "gone" && <p className={styles.error} role="alert">{MISSIONS_COPY.gone}</p>}
-          {point.phase === "error" && (
-            <p className={styles.error} role="alert">
-              {MISSIONS_COPY.loadFailed}{" "}
-              <button type="button" className={styles.secondary} onClick={() => (props.demo ? ctrl.openDemo(point.id, props.demoItems ?? []) : void ctrl.open(point.id))}>Réessayer</button>
-            </p>
-          )}
-          {point.phase === "ready" && point.offer && (
-            <>
-              <h3>{category(point.offer.category).label}</h3>
-              <dl className={styles.kv}>
-                <div><dt>Ville</dt><dd>{point.offer.city}</dd></div>
-                <div><dt>Code postal</dt><dd>{point.offer.postal_code}</dd></div>
-                <div><dt>Besoin</dt><dd>{point.offer.urgency === "urgent" ? "Urgent" : "À planifier"}</dd></div>
-                <div><dt>Estimation indicative</dt><dd>{money(point.offer.estimate_min_cents)} – {money(point.offer.estimate_max_cents)}</dd></div>
-                {point.offer.net_estimate && (
-                  <div>
-                    <dt>Estimation après commission</dt>
-                    <dd>{money(point.offer.net_estimate.min_cents)} – {money(point.offer.net_estimate.max_cents)}</dd>
-                  </div>
-                )}
-                <div><dt>Demande créée</dt><dd>{dateTime(point.offer.created_at)}</dd></div>
-                <div><dt>Distance</dt><dd>{nearest ? `${bandLabel(bandOf(point.id))} (approximation entre centres de communes)` : "non calculée"}</dd></div>
-              </dl>
-              <p className={styles.hint}>L’adresse exacte, le contact et la description sont transmis après acceptation.</p>
-              {props.offerExtra?.(point.id)}
-              {state.acceptError && <p className={styles.error} role="alert" data-available-accept-error="">{state.acceptError}</p>}
-            </>
-          )}
-          {point.phase === "ready" && point.offer && declining && props.onDecline && (
-            <DeclineOfferForm key={point.id} busy={locked} onSubmit={(reason) => decline(point.id, reason)} onBack={() => setDecliningId(null)} />
-          )}
-          <div className={styles.actions}>
-            {point.phase === "ready" && point.offer && !declining && (
-              <button type="button" className={styles.primary} disabled={state.accepting !== null} onClick={() => accept(point.id)} data-available-accept="">
-                {state.accepting === point.id ? "Acceptation…" : "Accepter la mission"}
-              </button>
-            )}
-            {point.phase === "ready" && point.offer && !declining && props.onDecline && (
-              <button type="button" className={styles.secondary} disabled={locked} onClick={() => setDecliningId(point.id)}>Refuser la mission</button>
-            )}
-            <button type="button" className={styles.secondary} disabled={locked} onClick={() => { setDecliningId(null); ctrl.close(); }}>Fermer</button>
-          </div>
-        </div>
-      )}
+      {!pointListed && pointSummary}
 
       {state.phase === "ready" && state.eligible && state.items.length > 0 && (
         <ul className={styles.list}>
@@ -212,6 +265,7 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
             <li key={o.id}>
               <button type="button" className={styles.row} aria-current={point?.id === o.id ? "true" : undefined} disabled={locked} onClick={() => {
                 setDecliningId(null);
+                setConfirmingId(null);
                 if (props.demo) ctrl.openDemo(o.id, props.demoItems ?? []);
                 else void ctrl.open(o.id);
               }} data-available-offer={o.id}>
@@ -224,6 +278,7 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
                 </span>
                 {nearest && <span className={styles.meta} data-available-band={o.distance_band_km ?? "unknown"}>{bandLabel(o.distance_band_km)} · approximation entre centres de communes</span>}
               </button>
+              {point?.id === o.id && pointSummary}
             </li>
           ))}
         </ul>

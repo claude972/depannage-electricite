@@ -19,6 +19,8 @@ export type MissionRadiusPanelProps = {
   onConfirmed: (p: ConfirmedRadius) => void;
   /** Bumped by the host to re-read the preference (GET), e.g. offers ranked with another version. */
   recheck?: number;
+  /** Bumped by the host's « Effacer le rayon »: same command as the « Effacer » button here. */
+  clearRequest?: number;
   /** Reveal a collapsed parent when a read or save needs user attention. */
   onAttention?: () => void;
   api?: RadiusApi;
@@ -47,7 +49,7 @@ function useWait(seconds: number | null, key: unknown) {
   return waiting;
 }
 
-function Live({ context, onConfirmed, onAttention, api, store = tabStore, recheck = 0 }: MissionRadiusPanelProps) {
+function Live({ context, onConfirmed, onAttention, api, store = tabStore, recheck = 0, clearRequest = 0 }: MissionRadiusPanelProps) {
   const [view, setRaw] = useState<View>(VIEW_INITIAL);
   useEffect(() => {
     if (view.error) onAttention?.();
@@ -84,6 +86,17 @@ function Live({ context, onConfirmed, onAttention, api, store = tabStore, rechec
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [recheck]);
   const [code, setCode] = useState<string | null>(null);
+  const lastClear = useRef(clearRequest);
+  useEffect(() => {
+    if (clearRequest === lastClear.current) return;
+    lastClear.current = clearRequest;
+    void c.clear().then((ok) => {
+      if (!ok) return;
+      setCode(null);
+      setRadius(null);
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [clearRequest]);
   const [radius, setRadius] = useState<string | null>(null);
   const wait = useWait(view.pending ? view.waitS : null, view.error);
   const d = view.data;

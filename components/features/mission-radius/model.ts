@@ -120,7 +120,7 @@ export type View = { phase: "loading" | "ready" | "error" | "forbidden"; data: R
 export const VIEW_INITIAL: View = { phase: "loading", data: null, busy: false, error: "", notice: "", pending: null, waitS: null };
 
 /** What the host may rely on: a preference CONFIRMED by the server (GET or save reply). */
-export type ConfirmedRadius = { version: number; active: boolean };
+export type ConfirmedRadius = { version: number; active: boolean; km?: number | null; commune?: string | null };
 export function createRadiusController({ api, store, context, get, set, onConfirmed }: { api: () => RadiusApi; store: () => Store | null; context: Context; get: () => View; set: (v: View) => void; onConfirmed: (p: ConfirmedRadius) => void }) {
   let inFlight = false;
   let loadSeq = 0;
@@ -141,7 +141,12 @@ export function createRadiusController({ api, store, context, get, set, onConfir
     pendingFor = null;
     set({ ...VIEW_INITIAL, phase: "forbidden", error: statusError(status, null) });
   };
-  const confirm = (v: RadiusView) => onConfirmed({ version: v.preference.version, active: v.preference.radius_km !== null });
+  const confirm = (v: RadiusView) => onConfirmed({
+    version: v.preference.version,
+    active: v.preference.radius_km !== null,
+    km: v.preference.radius_km,
+    commune: v.options.find((o) => o.code === v.preference.reference_code)?.name ?? null,
+  });
   /** true only for a confirmed read under the same identity (then reported to the host). */
   const load = async (): Promise<boolean> => {
     const my = ++loadSeq;
