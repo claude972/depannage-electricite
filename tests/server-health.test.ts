@@ -102,7 +102,7 @@ test("the site process logs every 5xx answer with a request number and without i
 
 test("the operations screen names the server environment, not a former host", async () => {
   const table: any = { select: () => table, eq: () => table, not: () => table, in: () => table, order: () => table, limit: async () => ({ data: [], error: null }), single: async () => ({ data: { role: "admin" }, error: null }), then: (f: any) => f({ data: [], error: null }) };
-  const db = { from: () => table, storage: { getBucket: async () => ({ data: { public: false }, error: null }) }, auth: { admin: { listUsers: async () => ({ error: null }) } } };
+  const db = { from: () => table, rpc: async (name: string) => ({ data: name === "is_admin" ? true : null, error: null }), storage: { getBucket: async () => ({ data: { public: false }, error: null }) }, auth: { admin: { listUsers: async () => ({ error: null }) } } };
   const route = loadModule("app/api/admin/operations-status/route.ts", { "@/lib/supabase/server": { ...fakeServerHelpers({ db }), adminClient: () => db } }, { VERCEL_ENV: "production", APP_ENVIRONMENT: "recette" });
   const body = await (await (route.GET as (r: Request) => Promise<Response>)(new Request("https://app.test/api/admin/operations-status"))).json();
   assert.equal(body.environment, "recette"); assert.doesNotMatch(JSON.stringify(body), /Vercel|Supabase/);

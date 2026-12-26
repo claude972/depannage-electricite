@@ -153,7 +153,7 @@ test("écrans : Membres, préférences et Exploitation disent l’état réel de
   const row = (data: unknown) => { const q: Record<string, unknown> = {}; for (const k of ["select", "eq", "not", "in", "order"]) q[k] = () => q; return Object.assign(q, { single: async () => ({ data, error: null }), maybeSingle: async () => ({ data: null, error: null }), limit: async () => ({ data: [], error: null }), then: (ok: (v: unknown) => void) => ok({ data: null, error: null }) }); };
   const db = {
     from: () => row({ role: "admin" }),
-    rpc: async (name: string) => name === "organization_member_overview" ? { data: structuredClone(overview), error: null } : { data: open, error: null },
+    rpc: async (name: string) => name === "organization_member_overview" ? { data: structuredClone(overview), error: null } : name === "is_admin" ? { data: true, error: null } : name === "external_notification_dispatch_enabled" ? { data: open, error: null } : { data: null, error: null },
     storage: { getBucket: async () => ({ data: { public: false }, error: null }) },
     auth: { admin: { listUsers: async () => ({ data: {}, error: null }) } },
   };
