@@ -1,12 +1,14 @@
 import "leaflet/dist/leaflet.css";
 import type { Metadata, Viewport } from "next";
 import localFont from "next/font/local";
-import { BRAND_NAME } from "@/lib/brand";
+import { BRAND_NAME, SITE_TITLE } from "@/lib/brand";
+import { NOINDEX, SHARE_IMAGE, SITE_DESCRIPTION, siteIndexable, siteUrl } from "@/lib/site-seo";
 import "./globals.css";
 import { PwaRegistration } from "@/components/pwa-registration";
 import { SkipLink } from "@/components/app/skip-link";
 import { ThemeProvider } from "@/components/app/theme-provider";
 import { THEME_INIT_SCRIPT } from "@/components/app/theme";
+import { BOOT_WAIT_SCRIPT } from "@/components/app/boot-cover";
 
 // Plus Jakarta Sans, self-hosted (OFL 1.1 — see app/fonts/OFL.txt and PROVENANCE.md). Exposed as
 // the CSS variable --font-jakarta only: no global font change until a screen opts in (.ui-v2).
@@ -23,10 +25,12 @@ const jakarta = localFont({
 });
 
 export const metadata: Metadata = {
-  title: `${BRAND_NAME} — Dépannage électrique`,
-  description:
-    "Votre demande, votre devis et votre intervention électrique, au même endroit.",
-  robots: { index: false, follow: false },
+  metadataBase: new URL(siteUrl()),
+  title: { default: SITE_TITLE, template: `%s — ${BRAND_NAME}` },
+  description: SITE_DESCRIPTION,
+  robots: siteIndexable() ? { index: true, follow: true } : NOINDEX,
+  openGraph: { type: "website", locale: "fr_FR", siteName: BRAND_NAME, images: [SHARE_IMAGE] },
+  twitter: { card: "summary_large_image", images: [SHARE_IMAGE] },
   manifest: "/manifest.webmanifest",
   applicationName: BRAND_NAME,
   appleWebApp: { capable: true, statusBarStyle: "default", title: BRAND_NAME },
@@ -55,6 +59,8 @@ export default function RootLayout({
       <head>
         {/* Static anti-flash script (no interpolation): only sets data-ui-theme. */}
         <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+        {/* Same rule: only sets data-boot-wait (home page hidden while a session or a link loads). */}
+        <script dangerouslySetInnerHTML={{ __html: BOOT_WAIT_SCRIPT }} />
       </head>
       <body>
         <SkipLink />

@@ -1,7 +1,12 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { ThemeSurface } from "@/components/app/theme-provider";
 import { PublicHeader } from "@/components/role/public-chrome";
+import { BRAND_NAME } from "@/lib/brand";
+import { NOINDEX } from "@/lib/site-seo";
 import styles from "./error-pages.module.css";
+
+export const metadata: Metadata = { title: { absolute: `Page introuvable — ${BRAND_NAME}` }, robots: NOINDEX };
 
 export default function NotFound() {
   return (

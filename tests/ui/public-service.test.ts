@@ -100,7 +100,7 @@ test("route : 8 paramètres statiques, dynamicParams désactivé, métadonnées,
   same(page.generateStaticParams(), catalog.SERVICES.map((s) => ({ slug: s.slug })));
   for (const s of catalog.SERVICES) {
     const meta = await page.generateMetadata({ params: Promise.resolve({ slug: s.slug }) });
-    assert.equal(meta.title, `${s.title} — Dépannage électrique`);
+    assert.equal(meta.title, s.title);
     // PUB-02: no static amount in the metadata (the active version is read at runtime).
     assert.match(meta.description, /Estimation indicative affichée sur la page, confirmée par un devis\./);
     assert.doesNotMatch(meta.description, /\d+[\s\u202f\u00a0]?€/);
@@ -117,7 +117,7 @@ test("page : composition de référence (héros 2 colonnes, panneau 3 pictos, «
     assert.match(html, /<a class="backLink" href="\/prestations"><span aria-hidden="true">←<\/span> Catalogue<\/a>/, s.slug);
     // Héros : photo + titre + fourchette + « Demander cette intervention », dans une seule grille.
     const hero = html.slice(html.indexOf('<section class="hero"'), html.indexOf("</section>", html.indexOf('<section class="hero"')));
-    assert.match(hero, new RegExp(`<img src="${s.photo.src}" alt="${s.alt.replace(/[()]/g, "\\$&")}"`), s.slug);
+    assert.match(hero, new RegExp(`<img srcSet="${s.photo.src.replace(".jpg", "-480.webp")} 480w, ${s.photo.src.replace(".jpg", "-960.webp")} 960w" sizes="[^"]+" fetchPriority="high" src="${s.photo.src}" alt="${s.alt.replace(/[()]/g, "\\$&")}"`), s.slug);
     assert.match(hero, new RegExp(`<h1 id="service-title" class="heroTitle">${s.title}</h1>`), s.slug);
     const price = hero.slice(hero.indexOf("data-service-price"), hero.indexOf("pictoPanel"));
     // PUB-02: the range comes from GET /api/public/indicative-prices at runtime; the server HTML only

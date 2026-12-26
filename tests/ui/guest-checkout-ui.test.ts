@@ -176,8 +176,8 @@ test("/suivi : retrouve une intervention par connexion e-mail, sans demander de 
   assert.match(page, /<h1>Suivre ma demande<\/h1>/);
   assert.doesNotMatch(page, /data-phone-access|type="tel"|suivi par SMS|data-request|INT-[a-f0-9]{6}/i);
   assert.match(page, /href="\/#auth\/requests">Me connecter à mon compte<\/a>/);
-  assert.match(text(page), /par e-mail.*Mes demandes.*numéro de commande/);
-  assert.equal(suivi.metadata.title, "Suivre ma demande — Dépannage électrique");
+  assert.match(text(page), /par e-mail.*Mes demandes.*numéro de dossier/);
+  assert.equal(suivi.metadata.title, "Suivre ma demande");
 });
 
 test("site : plus aucun écran, composant ni appel de vérification par SMS", () => {

@@ -44,6 +44,8 @@ services:
         NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: ${CLE_PUBLIQUE}
         NEXT_PUBLIC_APP_URL: https://${HOTE_SITE}
         NEXT_PUBLIC_SUPPORT_WHATSAPP_PHONE: ${NEXT_PUBLIC_SUPPORT_WHATSAPP_PHONE:-}
+        # Seule la valeur « true » ouvre le site aux moteurs de recherche ; reconstruire ensuite.
+        SITE_INDEXABLE: ${SITE_INDEXABLE:-false}
     # Stripe, envoi des notifications… : dans ce fichier, jamais dans le dépôt.
     env_file: [{ path: ./secrets-site.env, required: false }]
     environment:
