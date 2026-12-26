@@ -4,6 +4,7 @@
 // is assumed: a check that fails is reported with its error, and what the application cannot know
 // (backups, restore tests, alerting — they belong to the hosting providers) is stated as unknown.
 import { adminClient, apiError, ApiError, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { scheduledJobsCheck, type ScheduledJob } from "@/lib/features/platform-operations/scheduled-jobs";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -68,13 +69,19 @@ export async function GET(request: Request) {
           ? { key: "refund_conflict", label: "Dernier conflit de remboursement", at: conflict.data[0].created_at as string, detail: "à examiner dans Finance" }
           : { key: "refund_conflict", label: "Dernier conflit de remboursement", at: null, detail: "aucun conflit enregistré" },
     ];
-    const checks = [database, storage, signIn, payment, webhook, outbound];
+    // Scheduled jobs of the database, as the scheduler itself reports them (name, active, last run).
+    // The two in-app reminder jobs must be active; the external dispatch may stay closed.
+    const scheduled = await admin.rpc("scheduled_jobs_status");
+    const jobs = scheduled.error || !Array.isArray(scheduled.data) ? null : (scheduled.data as ScheduledJob[]);
+    const jobsCheck = scheduledJobsCheck(jobs);
+    const checks = [database, storage, signIn, payment, webhook, outbound, jobsCheck];
     return Response.json({
       checked_at: new Date().toISOString(),
       environment: process.env.VERCEL_ENV ?? process.env.APP_ENVIRONMENT ?? "local",
       checks,
       failing: checks.filter(check => check.state === "error").map(check => check.key),
       incidents,
+      scheduled_jobs: jobs ?? [],
       not_observable: [
         { key: "backups", label: "Sauvegardes de la base", detail: "Faites sur le serveur, hors de l’application (serveur/sauvegarder.sh). L’application ne peut ni les lister ni les déclencher : leur existence et leur date se vérifient sur le serveur." },
         { key: "restore", label: "Test de restauration", detail: "Aucun test de restauration n’est enregistré par l’application. La procédure écrite est dans docs/EXPLOITATION_REPRISE.md ; elle doit être exécutée et datée par l’exploitant." },

@@ -15,6 +15,10 @@ for f in "$RACINE"/supabase/migrations/*.sql; do
   sql -c "insert into supabase_migrations.schema_migrations(version,name) values('$version','${nom#*_}')"
   N=$((N + 1))
 done
+# Rappels internes (échéances, rappels de règlement) : ces deux tâches n'écrivent que des notifications
+# dans l'application. Les migrations les créent inactives ; elles sont activées ici, à chaque passage,
+# sans effet si elles le sont déjà. L'envoi externe (e-mail, SMS) n'est pas concerné.
+sql -At -c "select public.activate_internal_reminder_jobs()" >/dev/null || erreur "Les rappels internes n'ont pas pu être activés (tâches planifiées). Lire l'erreur ci-dessus."
 # Destination et secret des envois planifiés. Les envois restent fermés par défaut en base.
 sql >/dev/null <<FIN
 do \$\$ declare r record; begin

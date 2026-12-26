@@ -38,6 +38,8 @@ Avant émission, le worker vérifie à nouveau l’identité, le rôle pertinent
 
 La migration dédiée définit **depannage_operational_reminders_v1 INACTIF**. Aucun nouveau worker ne s’exécute par cette livraison. Sa cadence technique prévue est la minute, sans promesse de délai. L’activation sera une étape explicite de recette hébergée. Les jobs de rendez-vous et de rétention GPS ne sont pas modifiés.
 
+Depuis le 26 décembre 2026, `serveur/schema.sh` active cette tâche et celle des rappels de règlement après les migrations, par `public.activate_internal_reminder_jobs()` (sans effet si elles sont déjà actives, refus si leur commande a changé). Ces deux tâches n’écrivent que des notifications dans l’application ; l’envoi externe reste inactif. L’état des tâches se lit dans l’état de fonctionnement de l’administration (`public.scheduled_jobs_status()`).
+
 Tests locaux : vrais handlers à frontière SQL simulée, migrations/fonctions réelles dans PGlite (Auth/Storage/cron simulés), émission et déduplication vérifiées. Le test de métadonnées cron ne prouve pas un scheduler réel. Interleavings séquentiels uniquement ; pas de concurrence multi-connexion ni d’activation cloud.
 
 Erreurs : 401 session, 404 source non accessible, 409 révision/état changé, 422 saisie, 429 limite, 503 vérification indisponible. Réponses privées sans cache ; aucun succès optimiste définitif après échec réseau.
