@@ -7,11 +7,11 @@ interface Db{rpc(name:string,args?:Record<string,unknown>):PromiseLike<{data:unk
 const headers={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'};
 class Failure extends Error{status:number;constructor(status:number){super();this.status=status}}
 function fail(status:number):never{throw new Failure(status)}
-export function createMissionRadiusHandlers(authenticate:()=>Promise<{db:Db}>){
+export function createMissionRadiusHandlers(authenticate:(request:Request)=>Promise<{db:Db}>){
  async function handle(request:Request,write:boolean){try{
   if(new URL(request.url).searchParams.size)fail(422);
   if(write){const origin=request.headers.get('origin');if(origin&&origin!==new URL(request.url).origin)fail(403)}
-  const {db}=await authenticate();let args:Record<string,unknown>|undefined;
+  const {db}=await authenticate(request);let args:Record<string,unknown>|undefined;
   if(write){let raw:unknown;try{raw=await request.json()}catch{fail(422)}const c=radiusCommand.safeParse(raw);if(!c.success)fail(422);args={p_expected_version:c.data.expected_version,p_reference_code:c.data.reference_code,p_radius_km:c.data.radius_km}}
   const result=await db.rpc(write?'save_artisan_mission_radius':'artisan_mission_radius',args);
   if(result.error){const c=result.error.code;fail(c==='42501'?403:c==='P0001'?409:['22023','23514','23503'].includes(c??'')?422:503)}

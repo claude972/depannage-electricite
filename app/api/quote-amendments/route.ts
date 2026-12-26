@@ -29,7 +29,7 @@ const schema = z.discriminatedUnion("action", [
 export async function POST(request: Request) {
   try {
     assertOrigin(request);
-    const { db, user } = await authenticatedClient();
+    const { db, user } = await authenticatedClient(request);
     if (new URL(request.url).searchParams.size) throw new ApiError(422, "Cette action n’accepte pas de paramètre supplémentaire.");
     const data = await validated(request, schema);
     let result;

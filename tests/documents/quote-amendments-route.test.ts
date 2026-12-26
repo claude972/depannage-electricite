@@ -92,3 +92,13 @@ test("origin, session, query parameters and server refusals are handled before o
   }
   assert.equal((await harness({ data: null }).post({ action: "accept", amendment_id: IDS.amendment })).status, 503);
 });
+
+test("the mobile application authenticates with its own request: the Bearer header reaches the identity check", async () => {
+  const authenticationRequests: (Request | undefined)[] = [];
+  const route = loadModule("app/api/quote-amendments/route.ts", { "@/lib/supabase/server": fakeServerHelpers({ authenticationRequests, db: { rpc: async () => ({ data: AMENDMENT, error: null }) } }) });
+  const response = await (route.POST as Handler)(new Request("https://app.example.test/api/quote-amendments", {
+    method: "POST", headers: { "Content-Type": "application/json", Authorization: "Bearer head.payload.signature" }, body: JSON.stringify({ action: "accept", amendment_id: IDS.amendment }),
+  }));
+  assert.equal(response.status, 200);
+  assert.deepEqual(authenticationRequests.map((request) => request?.headers.get("authorization")), ["Bearer head.payload.signature"]);
+});
