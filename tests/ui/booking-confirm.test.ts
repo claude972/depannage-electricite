@@ -127,7 +127,8 @@ test("photo : jointe, perdue ou absente, c’est dit avant l’envoi, avec un bo
   assert.match(kept, /tableau\.jpg/);
   const lost = view({ lostPhotos: 1 });
   assert.match(lost, /data-booking-photo="lost"/);
-  assert.match(lost, /Votre photo n’a pas été conservée après le rechargement de la page/);
+  assert.match(lost, /Votre photo n’a pas pu être conservée \(page rechargée ou lien ouvert dans un autre onglet\)\. Ajoutez-la à nouveau avant d’envoyer/);
+  assert.match(view({ lostPhotos: 2 }), /Vos photos n’ont pas pu être conservées/);
   assert.match(lost, />Ajouter une photo<\/button>/);
   assert.ok(lost.indexOf("data-booking-photo") < lost.indexOf("data-booking-send"));
   assert.match(view({}), /Aucune photo jointe/);

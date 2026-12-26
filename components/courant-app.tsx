@@ -45,7 +45,7 @@ import {
   type DemoOperations,
 } from "./app/demo";
 import { resolveDisplayName } from "./app/display-name";
-import { clearAccountDraft, clearHandoff, draftNotice, getDraftStorage, getSharedStorage, readAccountDraft, readBootDraft, saveAccountDraft, saveHandoff, takeHandoff } from "./app/request-draft-boot";
+import { clearAccountDraft, clearHandoff, draftNotice, dropStaleHandoff, getDraftStorage, getSharedStorage, readAccountDraft, readBootDraft, saveAccountDraft, saveHandoff, takeHandoff } from "./app/request-draft-boot";
 import { BOOKING_DRAFT_KEY, PAYMENT_LABEL, clearBooking, readBooking, saveBooking, type BookingDraft } from "./app/booking-draft";
 import { DEFINITIVE_REFUSAL, REQUEST_KEY_STORAGE, markRequestEstimateReview, prepareRequestKey, readRequestKey, settleRequestKey, updateFrozenVersion } from "./app/request-key";
 import { ESTIMATE_REVIEW_CODE, REVIEW_COPY, REVIEW_SCOPES, getPricesState, loadPrices, reviewDecision, shownVersion } from "./features/indicative-prices/model";
@@ -460,6 +460,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     let unsubscribe: (() => void) | undefined;
     // Canonical bounded format shared with /offline-request.html (strict category, 30 min TTL).
     const bootDraft = readBootDraft(getDraftStorage());
+    dropStaleHandoff(getSharedStorage());
     if (bootDraft) setPendingDraft(bootDraft);
     if (bootDraft) {
       let rawBooking: string | null = null;
@@ -496,9 +497,10 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         if (initialUserId) userId.current = initialUserId;
         // Confirmation link opened in another tab: the request typed before the account creation is
         // taken from this browser (same e-mail address only), shown for confirmation, never sent.
-        if (initialUserId && !bootDraft && back?.kind === "auth" && back.state === "confirmed") {
+        if (initialUserId && back?.kind === "auth" && back.state === "confirmed") {
+          // Taken (and erased from the browser) even when this tab already holds the request.
           const waiting = takeHandoff(getSharedStorage(), auth.user?.email);
-          if (waiting) {
+          if (waiting && !bootDraft) {
             setPendingDraft(waiting.draft);
             savePublicDraft(getDraftStorage(), waiting.draft);
             if (waiting.booking) {

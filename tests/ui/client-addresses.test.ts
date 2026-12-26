@@ -218,6 +218,14 @@ test("formulaire de demande : présélection de l’adresse préférée sur un b
   assert.match(note, /data-preferred-address=""/);
   assert.match(note, /Adresse préférée « Domicile » présélectionnée : vous pouvez la modifier ci-dessous\./);
   assert.match(note, /Ne pas l’utiliser/);
+  // « Mes adresses enregistrées »: the choice replaces street, postal code and city, keeps the rest
+  // of the request and drops the map point confirmed for the previous place.
+  const other = { label: "Bureau", address: "3 rue Lamartine", postal_code: "97232", city: "Le Lamentin" };
+  const filled = { ...fresh, address: preferred.address, postal_code: preferred.postal_code, city: preferred.city, description: "Prise qui chauffe", location: { latitude: 14.6, longitude: -61.05 } } as never;
+  assert.deepEqual(json(f.withSavedAddress(filled, other)), { ...fresh, description: "Prise qui chauffe", address: other.address, postal_code: other.postal_code, city: other.city });
+  assert.deepEqual(json(f.withSavedAddress(filled, undefined)), { ...fresh, description: "Prise qui chauffe" }, "« Une autre adresse » empties the three fields");
+  const form = readFileSync("components/app/forms.tsx", "utf8");
+  assert.match(form, /<Field label="Mes adresses enregistrées"[\s\S]{0,800}setValues\(\(current\) => withSavedAddress\(current, chosen\)\)/);
   // Wiring: client space passes every saved address; restored drafts stay the form's initialValues.
   const space = readFileSync("components/role/client-space.tsx", "utf8");
   assert.match(space, /useSavedAddresses\(\{ enabled: !demo && view === "new", context: session\.mutationContext \}\)/);

@@ -299,8 +299,8 @@ export function BookingConfirm({
             ) : lostPhotos > 0 ? (
               <p className="alert warning" role="status">
                 {lostPhotos > 1
-                  ? "Vos photos n’ont pas été conservées après le rechargement de la page. Ajoutez-les à nouveau avant d’envoyer, ou envoyez votre demande sans photo."
-                  : "Votre photo n’a pas été conservée après le rechargement de la page. Ajoutez-la à nouveau avant d’envoyer, ou envoyez votre demande sans photo."}
+                  ? "Vos photos n’ont pas pu être conservées (page rechargée ou lien ouvert dans un autre onglet). Ajoutez-les à nouveau avant d’envoyer, ou envoyez votre demande sans photo."
+                  : "Votre photo n’a pas pu être conservée (page rechargée ou lien ouvert dans un autre onglet). Ajoutez-la à nouveau avant d’envoyer, ou envoyez votre demande sans photo."}
               </p>
             ) : (
               <p>Aucune photo jointe.</p>

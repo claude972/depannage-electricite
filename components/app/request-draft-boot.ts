@@ -34,8 +34,11 @@ function toRequestValues({ site_id, ...rest }: PublicDraftValues): RequestValues
 // another account never reads it. The « courant-private- » prefix makes the logout / identity-change
 // purge (private-storage.ts) remove it.
 export const accountDraftKey = (userId: string) => `courant-private-request-draft:${userId}`;
+/** The strict draft format refuses a key that is present but undefined (a site not chosen yet in the
+ *  enterprise form): such keys are left out, exactly as the stored JSON would drop them. */
+const storable = (input: RequestValues) => parsePublicDraftValues(Object.fromEntries(Object.entries(input).filter(([, v]) => v !== undefined)));
 export function saveAccountDraft(storage: Pick<Storage, "setItem"> | null | undefined, userId: string | null, input: RequestValues, now = Date.now()): boolean {
-  const values = parsePublicDraftValues(input);
+  const values = storable(input);
   if (!storage || !userId || !values) return false;
   try {
     storage.setItem(accountDraftKey(userId), JSON.stringify({ savedAt: now, values }));
@@ -75,7 +78,7 @@ export function getSharedStorage(win: { localStorage?: Storage } | undefined = t
 }
 const sameEmail = (a: unknown, b: string) => typeof a === "string" && !!a.trim() && a.trim().toLowerCase() === b.trim().toLowerCase();
 export function saveHandoff(storage: Pick<Storage, "setItem"> | null | undefined, email: string, input: RequestValues, booking: BookingDraft | null, now = Date.now()): boolean {
-  const values = parsePublicDraftValues(input);
+  const values = storable(input);
   if (!storage || !values || !email.trim()) return false;
   try {
     storage.setItem(HANDOFF_KEY, JSON.stringify({ email: email.trim(), savedAt: now, values, booking }));
@@ -84,15 +87,18 @@ export function saveHandoff(storage: Pick<Storage, "setItem"> | null | undefined
     return false;
   }
 }
+function parseHandoff(raw: string, now: number) {
+  let saved: { email?: unknown; savedAt?: unknown; values?: unknown; booking?: unknown } | null = null;
+  try {
+    saved = JSON.parse(raw);
+  } catch {}
+  return { saved, draft: readPublicDraft(JSON.stringify({ savedAt: saved?.savedAt, values: saved?.values }), now) };
+}
 export function takeHandoff(storage: Pick<Storage, "getItem" | "removeItem"> | null | undefined, email: string | null | undefined, now = Date.now()): { draft: RequestValues; booking: BookingDraft | null } | null {
   try {
     const raw = storage?.getItem(HANDOFF_KEY);
     if (!raw) return null;
-    let saved: { email?: unknown; savedAt?: unknown; values?: unknown; booking?: unknown } | null = null;
-    try {
-      saved = JSON.parse(raw);
-    } catch {}
-    const draft = readPublicDraft(JSON.stringify({ savedAt: saved?.savedAt, values: saved?.values }), now);
+    const { saved, draft } = parseHandoff(raw, now);
     // Another account's request is left for its owner until it expires.
     if (draft && !sameEmail(saved?.email, email ?? "")) return null;
     storage?.removeItem(HANDOFF_KEY);
@@ -101,6 +107,16 @@ export function takeHandoff(storage: Pick<Storage, "getItem" | "removeItem"> | n
     return { draft: toRequestValues(draft.values), booking: booking?.booking ?? null };
   } catch {
     return null;
+  }
+}
+/** Every page load: a copy that can no longer be taken (30 min passed, unreadable) is erased, so an
+ *  address and a phone number never stay in this browser after an account that was not confirmed. */
+export function dropStaleHandoff(storage: Pick<Storage, "getItem" | "removeItem"> | null | undefined, now = Date.now()): void {
+  try {
+    const raw = storage?.getItem(HANDOFF_KEY);
+    if (raw && !parseHandoff(raw, now).draft) storage?.removeItem(HANDOFF_KEY);
+  } catch {
+    /* storage refused: nothing to erase */
   }
 }
 export function clearHandoff(storage: Pick<Storage, "removeItem"> | null | undefined): void {

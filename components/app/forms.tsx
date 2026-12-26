@@ -109,6 +109,12 @@ export function preferredPrefill(values: RequestValues, restored: RequestValues 
 /** The prefilled address is « préselectionnée » only while the fields still equal it. */
 export const isPreferredSelection = (values: RequestValues, preferred: PreferredAddress | null) =>
   !!preferred && values.address === preferred.address && values.postal_code === preferred.postal_code && values.city === preferred.city;
+/** Choice in « Mes adresses enregistrées »: the three fields are replaced (emptied for « Une autre
+ *  adresse »). The confirmed map point belongs to the previous place: never carried over. Pure. */
+export function withSavedAddress(values: RequestValues, chosen: PreferredAddress | undefined): RequestValues {
+  const { location: _location, ...rest } = values;
+  return { ...rest, address: chosen?.address ?? "", postal_code: chosen?.postal_code ?? "", city: chosen?.city ?? "" };
+}
 export function PreferredAddressNote({ preferred, onClear }: { preferred: PreferredAddress; onClear: () => void }) {
   return (
     <p className="inline-note" role="status" data-preferred-address="">
@@ -456,7 +462,7 @@ export function RequestForm({
                   onChange={(e) => {
                     const chosen = savedAddresses.find((a) => a.id === e.target.value);
                     // The confirmed map point belongs to the previous place: never carried over.
-                    setValues((current) => { const { location: _location, ...rest } = current; return { ...rest, address: chosen?.address ?? "", postal_code: chosen?.postal_code ?? "", city: chosen?.city ?? "" }; });
+                    setValues((current) => withSavedAddress(current, chosen));
                   }}
                 >
                   <option value="">Une autre adresse</option>
