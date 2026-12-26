@@ -28,7 +28,7 @@ export async function GET(request: Request) {
 const journalKind = z.enum(["all", "sensitive", "platform", "dossiers"]);
 const journalCursor = /^(\d{1,15})-(\d{1,15})$/;
 type UnifiedEntry = AuditEntry & { source: "platform" | "dossier"; intervention_id: string | null; actor_name: string | null; actor_role: string | null };
-const APPLICATION_ACTION = /^artisan_approval:([0-9a-f-]{36}):(?:true|false)$/i;
+const APPLICATION_ACTION = /^(?:artisan_approval|artisan_application_reopened):([0-9a-f-]{36})(?::(?:true|false))?$/i;
 /** The dossier journal stores only « approved or not » and the artisan's id. The artisan's name and the
  *  exact decision (recorded in the same transaction) are added for the reader; unreadable, the entry
  *  keeps its generic label. */

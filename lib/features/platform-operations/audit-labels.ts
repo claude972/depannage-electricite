@@ -83,6 +83,7 @@ const LABELS: Record<string, string> = {
   // --- audit_log: accounts, settings
   artisan_profile_saved: "Dossier artisan enregistré",
   artisan_application_submitted: "Candidature artisan soumise",
+  artisan_application_reopened: "Candidature d’artisan rouverte",
   artisan_credential_review: "Décision sur un justificatif d’artisan",
   site_settings: "Réglages d’un site modifiés",
   public_operator_profile: "Profil public de l’exploitant modifié",
@@ -160,7 +161,7 @@ const SENSITIVE = new Set([
   "refund_requested", "refund_approved", "refund_rejected", "refund_cancelled", "refund_settled", "refund_execution_prepared", "refund_execution_qualified", "refund_execution_reassigned",
   "dispute_opened", "dispute_under_review", "dispute_resolved", "dispute_closed",
   "review_hidden", "review_restored", "contestation_decided", "support_triage_changed", "account_erasure_executed",
-  "admin_reassigned", "admin_closed", "admin_message", "artisan_approval", "artisan_credential_review",
+  "admin_reassigned", "admin_closed", "admin_message", "artisan_approval", "artisan_application_reopened", "artisan_credential_review",
   "warranty_reviewing", "warranty_accepted", "warranty_rejected", "warranty_resolved", "warranty_closed", "warranty_corrective_linked",
   "public_operator_profile", "warranty_policy", "platform_postal_coverage",
 ]);
@@ -170,7 +171,7 @@ export function isSensitiveAction(action: string): boolean {
 /** Codes of the dossier journal (`audit_log`) that are sensitive, for a server-side filter. Codes
  *  with arguments are matched by prefix. */
 export const SENSITIVE_DOSSIER_CODES: readonly string[] = [
-  "admin_reassigned", "admin_closed", "admin_message", "artisan_approval", "artisan_credential_review",
+  "admin_reassigned", "admin_closed", "admin_message", "artisan_approval", "artisan_application_reopened", "artisan_credential_review",
   "warranty_reviewing", "warranty_accepted", "warranty_rejected", "warranty_resolved", "warranty_closed", "warranty_corrective_linked",
   "public_operator_profile", "warranty_policy", "platform_postal_coverage",
 ];
