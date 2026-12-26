@@ -12,6 +12,7 @@ import { DossierDocuments } from '@/components/dossier-documents';
 import { MissionTracking } from '@/components/mission-tracking';
 import { OfferPhotoConsent } from '@/components/offer-photos';
 import { PaymentReturnStatus } from '@/components/payment-return-status';
+import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
 import { AdminDossierPanel } from '@/components/admin-dossier-panel';
 import { useWorkspace } from '@/lib/use-workspace';
 import { LabeledSwitch } from '@/components/labeled-switch';
@@ -31,6 +32,7 @@ import { quoteDraftKey, reportDraftKey } from '@/lib/draft-store';
 import { orderReference } from '../../../../../shared/order-reference';
 
 const uuid=z.uuid();
+const bookingPayment=z.object({payment:z.object({method:z.string()})});
 const bookingOptions=z.object({test_checkout_available:z.boolean().optional(),live_checkout_available:z.boolean().optional()});
 export default function Dossier() {
   const params=useLocalSearchParams<{id:string;retourPaiement?:string}>(), router=useRouter();
@@ -59,6 +61,9 @@ export default function Dossier() {
   const showSection = (section: keyof typeof sections.current) => scroll.current?.scrollTo({ y: Math.max(0, sections.current[section] - 16), animated: true });
   const job=data.data?.intervention;
   const owner=Boolean(job?.client_id&&job.client_id===auth?.user.id), artisan=Boolean(job?.artisan_id&&job.artisan_id===auth?.user.id);
+  // Empreinte de carte prise à la réservation : elle se finalise sur le site, jamais par un second paiement ici.
+  const booking=useResource(id&&token&&owner&&job?.status==='completed'?'/api/bookings/status?intervention_id='+id:null,bookingPayment,token,auth?.user.id);
+  const {openPortal,portalError}=usePublicPortal();
   const reload=()=>{data.reload();ops.reload();};
   async function run(work:()=>Promise<unknown>, refresh=true) {
     if(lock.current)return;
@@ -161,7 +166,11 @@ export default function Dossier() {
         {owner && job.status === 'quoted' && <Action label="Examiner le devis" disabled={!quotes?.length} onPress={() => showSection('quotes')} />}
         {owner && ['accepted','in_progress'].includes(job.status) && <Copy>{job.status === 'accepted' ? 'Votre devis est accepté. Retrouvez le rendez-vous et le suivi ci-dessous.' : 'L’intervention est en cours. Le compte rendu apparaîtra après sa rédaction.'}</Copy>}
         {owner && job.status === 'completed' && <>
-          {accepted && (stripeMode==='live' ? paymentOptions.data?.live_checkout_available : paymentOptions.data?.test_checkout_available) ? <Action label={stripeMode==='live' ? 'Régler par carte' : 'Régler sur Stripe en mode test'} disabled={busy} onPress={() => pay(accepted.id)} /> : <Copy kind="muted">{paymentOptions.loading ? 'Vérification de la disponibilité du règlement…' : 'Le paiement en ligne est momentanément indisponible. Aucun montant n’a été débité ; réessayez plus tard ou écrivez à l’assistance.'}</Copy>}
+          {booking.data?.payment.method==='card_hold' ? <>
+            <Copy>Vous avez choisi l’empreinte de carte à la réservation.</Copy>
+            <PublicLink label="Finalisez ce règlement sur le site" onPress={()=>openPortal('/#detail/'+id)} />
+            {portalError && <Copy kind="error">{portalError}</Copy>}
+          </> : booking.loading ? <Copy kind="muted">Vérification du règlement…</Copy> : accepted && (stripeMode==='live' ? paymentOptions.data?.live_checkout_available : paymentOptions.data?.test_checkout_available) ? <Action label={stripeMode==='live' ? 'Régler par carte' : 'Régler sur Stripe en mode test'} disabled={busy} onPress={() => pay(accepted.id)} /> : <Copy kind="muted">{paymentOptions.loading ? 'Vérification de la disponibilité du règlement…' : 'Le paiement en ligne est momentanément indisponible. Aucun montant n’a été débité ; réessayez plus tard ou écrivez à l’assistance.'}</Copy>}
           {report && !receipt && <Action secondary label="Consulter et signer le compte rendu" onPress={() => showSection('report')} />}
         </>}
         {artisan && job.status === 'assigned' && <Action label="Préparer le devis" onPress={() => showSection('quotes')} />}
@@ -180,7 +189,7 @@ export default function Dossier() {
       {admin&&<Copy kind="muted" selectable>Numéro de commande · {orderReference(job.id)}</Copy>}
       <Copy kind="subtitle">Détails de l’intervention</Copy>
       <Copy>{job.description}</Copy>
-      <Copy kind="muted">Estimation initiale indicative · {euros(job.estimate_min_cents)} à {euros(job.estimate_max_cents)}</Copy>
+      <Copy kind="muted">Estimation initiale indicative · {euros(job.estimate_min_cents)} à {euros(job.estimate_max_cents)}{job.urgency==='urgent'?', hors majoration d’urgence':''}</Copy>
       <Copy kind="muted">{[job.address,job.postal_code,job.city].filter(Boolean).join(', ')}</Copy>
       {access && (access.access_details || access.latitude !== null) && <Card>
         <Copy kind="subtitle">Accès à l’intervention</Copy>
@@ -200,7 +209,7 @@ export default function Dossier() {
         {(owner || artisan) && <Copy kind="muted">Le créneau ne peut plus être modifié : l’intervention a démarré ou est clôturée.</Copy>}</Card>
         : owner && ops.data && job.status === 'requested' ? <Card><Copy kind="subtitle">Rendez-vous</Copy><Copy kind="muted">Le créneau se fixe une fois un artisan attribué.</Copy></Card> : null}
       <View onLayout={event => { sections.current.quotes = event.nativeEvent.layout.y; }} style={{gap:16}}>
-      {artisan&&auth&&job.status==='assigned'&&<QuoteEditor key={quoteDraftKey(auth.user.id,id)} draftKey={quoteDraftKey(auth.user.id,id)} busy={busy} onSend={(lines,tax_rate,onSaved)=>confirm('Envoyer le devis ?', 'Le client pourra examiner le devis et décider avant les travaux.',()=>action({action:'send_quote',lines,tax_rate},onSaved))}/>}
+      {artisan&&auth&&job.status==='assigned'&&<QuoteEditor key={quoteDraftKey(auth.user.id,id)} draftKey={quoteDraftKey(auth.user.id,id)} busy={busy} urgent={job.urgency==='urgent'} onSend={(lines,tax_rate,onSaved)=>confirm('Envoyer le devis ?', 'Le client pourra examiner le devis et décider avant les travaux.',()=>action({action:'send_quote',lines,tax_rate},onSaved))}/>}
       {data.data?.quotes.status==='error'&&<Copy kind="error">Les devis n’ont pas pu être chargés.</Copy>}
       {data.data?.quotes.status==='ok'&&data.data.quotes.items.map(quote=><Card key={quote.id}>
         <Copy kind="subtitle">Devis {quote.status==='accepted'?'accepté':quote.status==='rejected'?'refusé':'proposé'}</Copy>
@@ -256,7 +265,7 @@ export default function Dossier() {
         </View>)}
         {data.data.documents.limited&&<Copy kind="muted">Les pièces les plus récentes sont affichées.</Copy>}
       </Card>}
-      {token && auth && <DossierDocuments key={'docs:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} artisan={artisan} payments={payments} version={[job.status, ...(quotes ?? []).map(quote => `${quote.id}:${quote.status}`)].join('|')} />}
+      {token && auth && <DossierDocuments key={'docs:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} artisan={artisan} payments={payments} onAmended={reload} version={[job.status, ...(quotes ?? []).map(quote => `${quote.id}:${quote.status}`)].join('|')} />}
       {data.data?.payments.status === 'ok' && (data.data.payments.limited || data.data.payments.incomplete) && <Copy kind="muted">L’historique des règlements est partiel. Vérifiez le suivi du règlement avant toute nouvelle tentative.</Copy>}
       {data.data?.quotes.status === 'ok' && data.data.quotes.limited && <Copy kind="muted">Les devis affichés sont limités aux plus récents.</Copy>}
       {data.data?.payments.status === 'error' && <Copy kind="error">Les règlements n’ont pas pu être chargés. Actualisez le dossier pour vérifier leur état.</Copy>}

@@ -56,6 +56,9 @@ function Navigator() {
         <Stack.Screen name="notification-preferences" options={{title:"Notifications",headerTitleStyle:{fontFamily:"JakartaMedium",fontSize:16}}}/>
         <Stack.Screen name="mes-donnees" options={{title:'Mes données'}}/>
         <Stack.Screen name="adresses" options={{title:'Mes adresses'}}/>
+        <Stack.Screen name="planning" options={{title:'Planning'}}/>
+        <Stack.Screen name="versements" options={{title:'Versements'}}/>
+        <Stack.Screen name="rayon" options={{title:'Rayon de mission'}}/>
         <Stack.Screen name="notifications" options={{title:'Votre espace',headerTitleStyle:{fontFamily:'JakartaMedium',fontSize:16}}}/>
         <Stack.Screen name="organisation/demande" options={{title:"Nouvelle demande"}}/>
         <Stack.Screen name="organisation/interventions" options={{title:'Interventions entreprise'}}/>

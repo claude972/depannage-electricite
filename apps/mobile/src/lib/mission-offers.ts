@@ -8,6 +8,8 @@ const offer = z.object({
   postal_code: z.string().regex(/^\d{3}\*\*$/), urgency: z.enum(['urgent', 'scheduled']),
   status: z.literal('requested'), estimate_min_cents: cents, estimate_max_cents: cents,
   created_at: z.iso.datetime({ offset: true }),
+  // Présent seulement avec order=nearest : tranche de 5 km, null si la commune n’est pas reconnue.
+  distance_band_km: z.number().int().min(5).max(200).multipleOf(5).nullable().optional(),
 }).strict().refine(value => value.estimate_min_cents <= value.estimate_max_cents);
 export const offers = z.object({
   items: z.array(offer).max(50), eligible: z.boolean(), projection: z.literal('anonymized'),

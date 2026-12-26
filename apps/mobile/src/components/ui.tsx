@@ -19,7 +19,7 @@ export const editorial = { navy: '#16277A', yellow: '#F4D649', cards: '#244FB1',
 export function usePalette() {
   const scheme = useColorScheme();
   const [section] = useSegments();
-  const connected = section === '(espace)' || section === 'notifications' || section === 'notification-preferences' || section === 'adresses' || section === 'mes-donnees' || section === 'demande' || section === 'dossier' || section === 'offre' || section === 'organisation' || section === 'site' || section === 'annuaire' || section === 'contrat' || section === 'approbation';
+  const connected = section === '(espace)' || section === 'notifications' || section === 'notification-preferences' || section === 'adresses' || section === 'mes-donnees' || section === 'planning' || section === 'versements' || section === 'rayon' || section === 'demande' || section === 'dossier' || section === 'offre' || section === 'organisation' || section === 'site' || section === 'annuaire' || section === 'contrat' || section === 'approbation';
   return connected && scheme === 'dark' ? darkPalette : publicPalette;
 }
 type ScreenScrollProps = Pick<ScrollViewProps, 'onContentSizeChange' | 'onScrollBeginDrag' | 'onScrollEndDrag' | 'onMomentumScrollEnd'>;

@@ -67,5 +67,7 @@ export function createDraftStore(storage: Storage) {
 }
 
 export const quoteDraftKey = (actor: string, dossier: string) => `draft.v1.quote.${actor}.${dossier}`;
+/** Brouillon d’avenant : distinct du devis, un par devis accepté. */
+export const amendmentDraftKey = (actor: string, quote: string) => `draft.v1.amendment.${actor}.${quote}`;
 export const reportDraftKey = (actor: string, dossier: string) => `draft.v1.report.${actor}.${dossier}`;
 export const requestDraftKey = (actor: string) => `draft.v1.request.${actor}`;

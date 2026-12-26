@@ -1,9 +1,9 @@
 import { useEffect, useRef, useState, type ComponentRef } from 'react';
 import { useRouter } from 'expo-router';
-import { Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
+import { Alert, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import { AppSheet } from '@/components/app-sheet';
 import { MobileIcon, type Glyph } from '@/components/mobile-chrome';
-import { PublicLink } from '@/components/mobile-public-content';
+import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
 import { z } from 'zod';
 import { Action, Card, Copy, Field, ReadState, Screen, usePalette } from '@/components/ui';
 import { ArtisanAvailability } from '@/components/artisan-availability';
@@ -20,13 +20,14 @@ export default function Profile() {
   const auth = useSession();
   const router = useRouter();
   const palette = usePalette();
+  const { openPortal, portalError } = usePublicPortal();
   useEffect(() => {
     if (auth.loginResume) auth.consumeLoginResume();
   }, [auth.loginResume, auth.consumeLoginResume]);
   const token=auth.session?.access_token;
   const profile=state.data?.profile;
   const [error,setError]=useState<string|null>(null);
-  const [busy,setBusy]=useState(false);
+  const [busy,setBusy]=useState(false), [notice,setNotice]=useState('');
   const [section, setSection] = useState<Section | null>(null);
   const [first,setFirst]=useState(''), [last,setLast]=useState('');
   const lock=useRef(false), lastField=useRef<ComponentRef<typeof TextInput>>(null);
@@ -54,8 +55,16 @@ export default function Profile() {
       setFirst(profile?.first_name ?? '');
       setLast(profile?.last_name ?? '');
     }
-    setError(null);
+    setError(null);setNotice('');
     setSection(next);
+  }
+  // Fermeture à distance, sans toucher à la session de ce téléphone.
+  function closeOthers() {
+    setNotice('');
+    Alert.alert('Fermer les autres sessions ?', 'Vos autres appareils devront se reconnecter. Vous restez connecté sur ce téléphone.', [
+      { text: 'Revenir', style: 'cancel' },
+      { text: 'Confirmer', onPress: () => void run(async () => { await auth.signOutOthers(); setNotice('Les autres sessions sont fermées.'); }) },
+    ]);
   }
   const titles = { identity: 'Informations personnelles', security: 'Sécurité' };
   return <Screen top>
@@ -83,11 +92,18 @@ export default function Profile() {
         <AccountRow icon="activity" label="Notifications" hint="Actualités et suivi de votre espace" onPress={() => router.push('/notifications')} />
         <AccountRow icon="account" label="Informations personnelles" hint="Nom et coordonnées" onPress={() => openSection('identity')} />
         {profile.role === 'artisan' && <AccountRow icon="shield" label="Ma candidature" hint="Entreprise, zones et justificatifs" onPress={() => router.push('/candidature')} />}
+        {profile.role === 'artisan' && <>
+          <AccountRow icon="calendar" label="Planning" hint="Rendez-vous et temps libre" onPress={() => router.push('/planning')} />
+          <AccountRow icon="activity" label="Versements" hint="Virements vers votre banque" onPress={() => router.push('/versements')} />
+          <AccountRow icon="pin" label="Rayon de mission" hint="Offres proches d’abord" onPress={() => router.push('/rayon')} />
+        </>}
         {profile.role === 'client' && <AccountRow icon="pin" label="Adresses enregistrées" hint="Adresses d’intervention" onPress={() => router.push('/adresses')} />}
         <AccountRow icon="activity" label={profile.role === 'artisan' ? 'Mes missions' : 'Mes interventions'} hint="Historique et devis"
           onPress={() => router.navigate('/(espace)/interventions')} />
         <AccountRow icon="lock" label="Supprimer mon compte" hint="Effacement du compte et des données" onPress={() => router.push('/mes-donnees')} />
+        <AccountRow icon="home" label="Ouvrir mon espace sur le site" hint="Fonctions disponibles seulement sur le site" onPress={() => openPortal('/')} />
       </View>
+      {portalError && <Copy kind="error">{portalError}</Copy>}
     </>}
     {profile?.role==='artisan'&&<ArtisanAvailability approved={profile.artisan_approved} capacity />}
     {profile?.role==='artisan'&&profile.artisan_approved&&token&&<ArtisanPayoutAccount token={token} />}
@@ -116,6 +132,9 @@ export default function Profile() {
             router.push('/mot-de-passe-oublie');
           }} />
         </> : <Copy>Vous vous connectez avec un code envoyé au numéro vérifié de votre compte.</Copy>}
+        <Action secondary label="Fermer les autres sessions" disabled={busy} onPress={closeOthers} />
+        {notice ? <Copy>{notice}</Copy> : null}
+        {error && <Copy kind="error">{error}</Copy>}
       </>}
     </AppSheet>
   </Screen>;

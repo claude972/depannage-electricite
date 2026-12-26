@@ -28,6 +28,8 @@ type SessionContext = {
   bookingContact: AccountContact | null;
   setBookingContact(value: AccountContact | null): void;
   signOut(): Promise<void>;
+  /** Ferme la session des autres appareils ; celle de ce téléphone reste ouverte. */
+  signOutOthers(): Promise<void>;
   resetPassword(email: string): Promise<void>;
   loginResume: LoginDestination | null;
   consumeLoginResume(): void;
@@ -58,6 +60,12 @@ async function signOut() {
   if (!auth) return;
   const { error } = await auth.signOut({ scope: 'local' });
   if (error) throw new Error('La déconnexion n’a pas pu être confirmée. Réessayez.');
+}
+
+async function signOutOthers() {
+  if (!auth) return;
+  const { error } = await auth.signOut({ scope: 'others' });
+  if (error) throw new Error('Les autres sessions n’ont pas pu être fermées. Réessayez.');
 }
 
 export async function findMyOrders(input: string, signal: AbortSignal) {
@@ -173,7 +181,7 @@ export function SessionProvider({ children }: PropsWithChildren) {
     };
   }, []);
   return <Context.Provider value={{
-    session, ready, offline, retrySession: () => restore.current(), error, signIn: connect, bookingContact, setBookingContact, signOut, resetPassword, verifyPhone, addEmailAccount,
+    session, ready, offline, retrySession: () => restore.current(), error, signIn: connect, bookingContact, setBookingContact, signOut, signOutOthers, resetPassword, verifyPhone, addEmailAccount,
     loginResume, consumeLoginResume: () => setLoginResume(null),
     phoneResume, consumePhoneResume: () => setPhoneResume(null),
   }}>{children}</Context.Provider>;
