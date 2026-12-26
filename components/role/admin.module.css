@@ -322,9 +322,7 @@
   font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 /* Base de calcul des indicateurs : une ligne repliée sous la rangée (M43 : notes courtes sur les cartes). */
 .kpiBasis {
@@ -377,8 +375,14 @@
   gap: 20px;
   align-items: start;
 }
-.detailGrid > aside {
+/* p8.o1: a very long word folds instead of widening the page. */
+.detailGrid > * {
   min-width: 0;
+  overflow-wrap: anywhere;
+}
+/* A button keeps its word whole (« Réessayer » was cut in two); it still folds a word wider than its line. */
+.detailGrid button:not(.link) {
+  overflow-wrap: break-word;
 }
 .panel {
   background: var(--surface);
@@ -1360,6 +1364,14 @@ button.row:hover {
 .inlineLink {
   min-height: 44px;
   padding: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.siret {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
 }
 .ticketHead {
   display: flex;

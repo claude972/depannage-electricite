@@ -1,6 +1,7 @@
 // ADM-03 — reassign picker model (pure). Source: GET /api/admin/directory?kind=artisans&approved=true
 // through the existing session.loadAdminDirectory (q + opaque cursor, keyset pages, exact total).
 // Only approved accounts whose artisan dossier is approved are offered (same rule as before).
+import { CATEGORIES } from "../../app/format";
 import type { DirectoryArtisan, DirectoryPage } from "../../app/types";
 
 /** Same literal rule as the route (2–80 letters, digits, spaces, hyphens, apostrophes). */
@@ -12,9 +13,29 @@ export function normalizeQuery(raw: string): { q: string | null; invalid: boolea
 }
 
 /** Minimal projection kept for selection. */
-export type PickerArtisan = { id: string; full_name: string; company_name: string | null };
+export type PickerArtisan = {
+  id: string;
+  full_name: string;
+  company_name: string | null;
+  /** Why the server would refuse this artisan for the dossier; null = can receive it. */
+  refusal: string | null;
+  /** « Disponible · 97200, 97240 · Panne », from the directory (null when not sent). */
+  scope: string | null;
+};
 export const eligible = (a: DirectoryArtisan) => a.artisan_approved === true && a.application_status === "approved";
-export const project = (a: DirectoryArtisan): PickerArtisan => ({ id: a.id, full_name: a.full_name, company_name: a.company_name });
+const ZONES_SHOWN = 6;
+function scopeOf(a: NonNullable<DirectoryArtisan["assignment"]>): string {
+  const zones = a.postal_codes.slice(0, ZONES_SHOWN).join(", ") + (a.postal_codes.length > ZONES_SHOWN ? ` et ${a.postal_codes.length - ZONES_SHOWN} autres` : "");
+  const skills = a.categories.map((id) => CATEGORIES.find((c) => c.id === id)?.label).filter(Boolean).join(", ");
+  return [a.available ? "Disponible" : "Indisponible", zones ? `zone ${zones}` : "aucune zone", skills || "aucune compétence indiquée"].join(" · ");
+}
+export const project = (a: DirectoryArtisan): PickerArtisan => ({
+  id: a.id,
+  full_name: a.full_name,
+  company_name: a.company_name,
+  refusal: a.assignment && !a.assignment.eligible ? a.assignment.reason || "Cet artisan ne peut pas recevoir ce dossier." : null,
+  scope: a.assignment ? scopeOf(a.assignment) : null,
+});
 
 export type PickerState = {
   /** identity | dossier | query: the state is shown only under this exact key. */

@@ -76,6 +76,7 @@ const LABELS: Record<string, string> = {
   travel_on_site: "Artisan arrivé sur place",
   start: "Intervention démarrée",
   report_saved: "Compte rendu enregistré",
+  report_addendum_added: "Complément ajouté au compte rendu",
   report_receipt_signed: "Compte rendu signé par le client",
   on_site_receipt_declared: "Encaissement sur place déclaré",
   complete: "Intervention clôturée",

@@ -26,6 +26,7 @@ const filtersSchema = z.object({
   site_id: uuid.nullable(),
   artisan_id: uuid.nullable(),
   client_id: uuid.nullable(),
+  organization_id: uuid.nullable(),
   created_from: timestamp.nullable(),
   created_to: timestamp.nullable(),
   q: z.string().max(80).nullable(),
@@ -61,6 +62,7 @@ function readFilters(params: URLSearchParams): Filters {
   const parsed = filtersSchema.safeParse({
     status: params.get("status"), category: params.get("category"), urgency: params.get("urgency"),
     site_id: params.get("site_id"), artisan_id: params.get("artisan_id"), client_id: params.get("client_id"),
+    organization_id: params.get("organization_id"),
     created_from: params.get("created_from"), created_to: params.get("created_to"),
     q: search && uuid.safeParse(search).success ? search.toLowerCase() : search,
   });
@@ -97,7 +99,11 @@ function nextCursor(row: { id: unknown; created_at: unknown }, fingerprint: stri
   return Buffer.from(JSON.stringify(parsed.data)).toString("base64url");
 }
 function filteredQuery(db: Database, filters: Filters, head = false, cursor: z.infer<typeof cursorSchema> | null = null) {
-  let query = db.from("interventions").select(listFields, { count: "exact", head });
+  // p5.8 — the dossiers of an organisation are those of its sites. The constraint is named: other
+  // tables link the same two, and the provider would refuse an ambiguous relation.
+  const columns: string = filters.organization_id ? `${listFields},sites!interventions_site_id_fkey!inner(organization_id)` : listFields;
+  let query = db.from("interventions").select(columns, { count: "exact", head });
+  if (filters.organization_id) query = query.eq("sites.organization_id", filters.organization_id);
   for (const field of ["status", "category", "urgency", "site_id", "artisan_id", "client_id"] as const) {
     if (filters[field]) query = query.eq(field, filters[field]);
   }
@@ -170,7 +176,7 @@ export async function GET(request: Request) {
     pageQuery = pageQuery.order("created_at", { ascending: false }).order("id", { ascending: false }).limit(limit + 1);
     const [page, total] = await Promise.all([pageQuery, filteredQuery(db, filters, true)]);
     dbError(page.error); dbError(total.error);
-    const rows = (page.data ?? []).slice(0, limit);
+    const rows = ((page.data ?? []) as unknown as { id: string; created_at: string; sites?: unknown }[]).slice(0, limit).map(({ sites: _site, ...row }) => row);
     const remaining = exactCount(page.count);
     const hasMore = remaining > rows.length;
     if (hasMore && rows.length === 0) throw new ApiError(503, "Le fournisseur n’a pas renvoyé la page attendue. Réessayez.");

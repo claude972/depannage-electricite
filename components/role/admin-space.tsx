@@ -2,6 +2,10 @@
 import { PLATFORM_COMMISSION_PERCENT, URGENCY_SURCHARGE_PERCENT } from "../../shared/commercial-facts";
 import { invoiceFunctionLabel, refundFunctionLabel } from "../../lib/features/platform-operations/config";
 import { auditActionLabel } from "../../lib/features/platform-operations/audit-labels";
+import { formatSiret } from "../../shared/siret";
+import { searchFold } from "../../shared/search-fold";
+import { supportReference } from "../../shared/order-reference";
+import { applicationBlockersText } from "../../shared/artisan-application";
 import { OperationsStatusPanel } from "../features/platform-operations/operations-status-panel";
 import { CredentialValidityOverview } from "../features/credential-reviews/credential-validity-overview";
 import { RetentionNotice } from "../features/site-documents/retention-notice";
@@ -37,6 +41,7 @@ import type {
   CredentialKind,
   DirectoryArtisan,
   DirectoryClient,
+  DirectoryOrganization,
   DirectoryFilters,
   DirectoryItem,
   DirectoryKind,
@@ -107,6 +112,7 @@ import theme from "./admin-theme.module.css";
 import { ThemeSurface } from "../app/theme-provider";
 import { HeaderBell, NotificationsPage } from "./notifications-anchor";
 import { PLATFORM_TITLES, PlatformPage } from "./platform-anchor";
+import { PlatformMfaInvite, PlatformMfaStepUp } from "../features/platform-operations/platform-mfa-panel";
 import { platformViewAllowed } from "../app/features";
 import { useAdminDashboard, shownSnapshot, DASH_COPY, dashStyles } from "../features/admin-dashboard/admin-dashboard";
 import { adminKpis, dashboardRows, loadedNote } from "./admin-lists";
@@ -155,7 +161,7 @@ const STEP_ORDER: Status[] = [
   "completed",
   "paid",
 ];
-const REASSIGNABLE: Status[] = ["requested", "assigned", "quoted"];
+const REASSIGNABLE: Status[] = ["requested", "assigned", "quoted", "accepted"];
 const QUOTE_STATUS: Record<string, { label: string; tone: Tone }> = {
   sent: { label: "Envoyé", tone: "blue" },
   accepted: { label: "Accepté", tone: "green" },
@@ -186,13 +192,37 @@ const clientKind = (role: Role) =>
   role === "client" ? "Particulier" : role === "manager" ? "Entreprise cliente" : ROLE_NAMES[role];
 const shortUser = (id: string | null | undefined) =>
   id ? (id.startsWith("demo-") ? id : `${id.replaceAll("-", "").slice(0, 8)}…`) : "—";
-// SIRET shown to the operator with only the last four digits readable.
-const maskSiret = (siret: string) => {
+/** Full SIRET: the operator has to compare it with the public register before approving. */
+function SiretValue({ siret }: { siret: string }) {
+  const [copied, setCopied] = useState<"" | "ok" | "error">("");
   const digits = siret.replace(/\D/g, "");
-  if (!digits) return "Non renseigné";
-  if (digits.length <= 4) return digits;
-  return `${"•".repeat(digits.length - 4)} ${digits.slice(-4)}`;
-};
+  if (!digits) return <>Non renseigné</>;
+  return (
+    <span className={styles.siret} data-artisan-siret="">
+      <span className={styles.mono}>{formatSiret(digits)}</span>
+      <button
+        type="button"
+        className={styles.link}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(digits);
+            setCopied("ok");
+          } catch {
+            setCopied("error");
+          }
+        }}
+      >
+        Copier
+      </button>
+      <a className={styles.link} href="https://annuaire-entreprises.data.gouv.fr/" target="_blank" rel="noopener noreferrer">
+        Ouvrir l’Annuaire des entreprises<span className="sr-only"> (nouvel onglet)</span>
+      </a>
+      <span role="status" className={styles.muted}>
+        {copied === "ok" ? "SIRET copié : collez-le dans l’annuaire." : copied === "error" ? "Copie impossible : sélectionnez le numéro." : ""}
+      </span>
+    </span>
+  );
+}
 const yesNo = (value: boolean) => (value ? "Oui" : "Non");
 const todayIso = () => {
   const d = new Date();
@@ -251,7 +281,9 @@ export function dossierAuditLabel(
     send_quote: "Devis envoyé", accept_quote: "Devis accepté", start: "Intervention démarrée",
     complete: "Intervention clôturée", cancel: "Demande annulée", payment_confirmed: "Paiement confirmé",
   };
-  return labels[action] ?? "Événement du dossier";
+  // Every other dossier event has its label in the journal's own list.
+  const known = auditActionLabel(action);
+  return labels[action] ?? (known.known ? known.label : "Événement du dossier");
 }
 
 // ---- Local building blocks -----------------------------------------------------------------
@@ -487,6 +519,18 @@ export function AdminSpace({ session }: { session: Session }) {
 
   const view = session.view;
   const activeNav = NAV_PARENT[view] || view;
+  // Second factor, as told by the server (/me). `step_up_required`: the account is protected and this
+  // session has not given its code yet, every administration read is refused until then.
+  const mfa = demo ? undefined : session.platformAccess?.mfa;
+  const afterMfa = () => {
+    session.reprobeFeature("platformOperations");
+    void load();
+    void dash.reload();
+    void session.refresh();
+  };
+  const mfaInvite = mfa?.enrolled === false ? <PlatformMfaInvite userId={session.profileId} onVerified={afterMfa} /> : null;
+  // What waits for the administration, from the same snapshot as the dashboard (never guessed).
+  const waiting = demo ? null : shownSnapshot(dash.view, dashIdent)?.counts ?? null;
   const caps = overview?.capabilities;
   const limitNote = caps
     ? `Liste limitée aux ${caps.list_limit} derniers enregistrements ; les compteurs sont globaux.`
@@ -577,6 +621,10 @@ export function AdminSpace({ session }: { session: Session }) {
     const snap = demo ? null : shownSnapshot(dash.view, dashIdent);
     const unread = !demo && !snap;
     const { pending, active } = dashboardRows(o);
+    const todo: { view: View; label: string }[] = [
+      { view: "admin-warranty" as View, n: snap?.counts.open_warranties ?? 0, one: "1 demande de garantie à traiter", many: "demandes de garantie à traiter" },
+      { view: "platform-moderation" as View, n: snap?.counts.open_contestations ?? 0, one: "1 avis contesté à examiner", many: "avis contestés à examiner" },
+    ].filter((t) => t.n > 0).map((t) => ({ view: t.view, label: t.n === 1 ? t.one : `${t.n} ${t.many}` }));
     const SNAP_KPIS = ["interventions", "active", "pending"];
     const kpis = adminKpis(snap ? { ...o, counts: { ...o.counts, ...snap.counts } } : o).map((k) =>
       unread && SNAP_KPIS.includes(k.id) ? { ...k, value: DASH_COPY.unverified, note: dash.view.phase === "loading" ? DASH_COPY.loading : dash.view.error || DASH_COPY.unverified } : k,
@@ -594,6 +642,19 @@ export function AdminSpace({ session }: { session: Session }) {
             <span>{snap ? DASH_COPY.readAt(snap.captured_at) : dash.view.phase === "loading" ? DASH_COPY.loading : DASH_COPY.unverified}</span>
             <button type="button" className={dashStyles.refresh} onClick={() => void dash.reload()} data-admin-dashboard-refresh="">{DASH_COPY.refresh}</button>
           </div>
+        )}
+        {mfaInvite}
+        {todo.length > 0 && (
+          <ul className={dashStyles.todo} aria-label="À traiter" data-admin-todo="">
+            {todo.map((t) => (
+              <li key={t.view}>
+                <button type="button" onClick={() => go(t.view)}>
+                  <Icon name="arrow" size={16} />
+                  {t.label}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
         <div className={styles.kpis}>
           {kpis.map((k) => (
@@ -753,7 +814,7 @@ export function AdminSpace({ session }: { session: Session }) {
       demo={demo}
       limitNote={limitNote}
       onOpen={(id) => go("admin-artisan", id)}
-      onReloadOverview={() => void load()}
+      onReloadOverview={() => { void load(); void dash.reload(); }}
       reloadingOverview={reloading}
     />
   );
@@ -769,7 +830,7 @@ export function AdminSpace({ session }: { session: Session }) {
       onBack={() => go("admin-artisans")}
       onOpenDossier={openDossier}
       onResolvedName={setDetailName}
-      onReloadOverview={() => void load()}
+      onReloadOverview={() => { void load(); void dash.reload(); }}
       reloadingOverview={reloading}
     />
   );
@@ -783,7 +844,7 @@ export function AdminSpace({ session }: { session: Session }) {
       limitNote={limitNote}
       artisanName={artisanName}
       onOpen={openDossier}
-      onReloadOverview={() => void load()}
+      onReloadOverview={() => { void load(); void dash.reload(); }}
       reloadingOverview={reloading}
     />
   );
@@ -916,7 +977,7 @@ export function AdminSpace({ session }: { session: Session }) {
       overview={overview}
       overviewFailed={overviewFailed}
       limitNote={limitNote}
-      onReloadOverview={() => void load()}
+      onReloadOverview={() => { void load(); void dash.reload(); }}
       reloadingOverview={reloading}
       artisanName={artisanName}
       onOpenDossier={openDossier}
@@ -993,6 +1054,7 @@ export function AdminSpace({ session }: { session: Session }) {
           onOpenTicket={(id) => go("admin-messages", id)}
           onBack={() => go("admin-messages")}
           onOpenDossier={openDossier}
+          onNavigate={go}
         />
         <Panel title="Messages des dossiers (lecture)" count={messages.length} intro="Vingt derniers messages échangés dans les dossiers chargés, en lecture seule.">
           {messages.length ? (
@@ -1031,6 +1093,7 @@ export function AdminSpace({ session }: { session: Session }) {
     return (
       <>
         {/* SYS-09: operational state checked by the server; what the application cannot observe is stated as such. */}
+        {mfaInvite}
         <OperationsStatusPanel key={`operations|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} demo={demo} />
         <OperatorProfileEditor key={`${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} demo={demo} superAdmin={session.platformAccess?.super_admin === true} context={session.mutationContext} />
         <CoverageEditor key={`coverage|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} demo={demo} context={session.mutationContext} />
@@ -1055,7 +1118,7 @@ export function AdminSpace({ session }: { session: Session }) {
               <tbody>
                 {(
                   [
-                    ["Réaffectation avant acceptation du devis", yesNo(o.capabilities.dispatch_before_quote_acceptance)],
+                    ["Réattribution d’un dossier avant le début des travaux", yesNo(o.capabilities.dispatch_before_quote_acceptance)],
                     ["Remboursements", demo ? yesNo(o.capabilities.refunds) : refundFunctionLabel(session.platformAccess, o.capabilities.refunds)],
                     ["Factures", demo ? yesNo(o.capabilities.invoices) : invoiceFunctionLabel(session.platformAccess, o.capabilities.invoices)],
                     [
@@ -1101,7 +1164,7 @@ export function AdminSpace({ session }: { session: Session }) {
                   return (
                     <span data-audit-code={action.code}>
                       {action.label}
-                      <span className={styles.muted}> · code {action.code}</span>
+                      {!action.known && <span className={styles.muted}> · code {action.code}</span>}
                     </span>
                   );
                 },
@@ -1135,6 +1198,7 @@ export function AdminSpace({ session }: { session: Session }) {
   const renderProfile = () => (
     <div className={styles.detailGrid}>
       <div>
+        {mfaInvite}
         <ProfileForm
           name={session.displayName}
           phone={session.profile?.phone || ""}
@@ -1161,7 +1225,7 @@ export function AdminSpace({ session }: { session: Session }) {
         <Panel title="Rôle Super Admin">
           <div className={styles.panelBody}>
             <p>
-              Ce compte administre la plateforme : examen des artisans, lecture de tous les dossiers, réaffectation avant acceptation d’un devis et décisions de garantie. Il n’est ni client, ni artisan, ni propriétaire d’une organisation cliente.
+              Ce compte administre la plateforme : examen des artisans, lecture de tous les dossiers, réattribution avant le début des travaux, clôture d’un dossier et décisions de garantie. Il n’est ni client, ni artisan, ni propriétaire d’une organisation cliente.
             </p>
             <p className={styles.formNote}>Le rôle est attribué par l’exploitant et ne se modifie pas depuis ce formulaire.</p>
             <div className={styles.actions} style={{ marginTop: 16 }}>
@@ -1178,6 +1242,8 @@ export function AdminSpace({ session }: { session: Session }) {
 
   let content: ReactNode;
   if (session.loading) content = <Loader />;
+  else if (mfa?.step_up_required && view !== "profile")
+    content = <PlatformMfaStepUp userId={session.profileId} onVerified={afterMfa} />;
   else
     switch (view) {
       case "admin":
@@ -1239,8 +1305,9 @@ export function AdminSpace({ session }: { session: Session }) {
       case "admin-warranty":
         content = (
           <>
+            {mfaInvite}
             <WarrantyPolicyEditor key={`${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} context={session.mutationContext} demo={demo} />
-            <WarrantyPanel demo={demo} role="admin" context={session.mutationContext} onChanged={() => setWarrantyEpoch((n) => n + 1)} />
+            <WarrantyPanel demo={demo} role="admin" context={session.mutationContext} onOpenDossier={(id) => go("detail", id)} onChanged={() => { setWarrantyEpoch((n) => n + 1); void dash.reload(); }} />
             {/* ADM-10: corrective dossier of each case (existing dossier only; opens #detail/<id>).
                 Re-read after each decision above and after « Actualiser » (the case status decides
                 which dossiers may be linked): a pending link command survives in the tab store. */}
@@ -1266,7 +1333,12 @@ export function AdminSpace({ session }: { session: Session }) {
         content = <Forbidden onHome={() => go("admin")} />;
     }
 
-  const pendingCount = overview?.counts.pending_applications || 0;
+  // Same source for the badge and the page it opens; nothing is shown while the count is unknown.
+  const navCounts: Partial<Record<View, { n: number; one: string; many: string }>> = {
+    "admin-artisans": { n: waiting?.pending_applications ?? overview?.counts.pending_applications ?? 0, one: "candidature à examiner", many: "candidatures à examiner" },
+    "admin-warranty": { n: waiting?.open_warranties ?? 0, one: "demande de garantie à traiter", many: "demandes de garantie à traiter" },
+    "platform-moderation": { n: waiting?.open_contestations ?? 0, one: "avis contesté à examiner", many: "avis contestés à examiner" },
+  };
   return (
     <ThemeSurface className={theme.adminSkin}>
     <div className={styles.space}>
@@ -1294,12 +1366,15 @@ export function AdminSpace({ session }: { session: Session }) {
             >
               <Icon name={item.icon} size={18} />
               {item.label}
-              {item.view === "admin-artisans" && pendingCount > 0 && (
-                <span className={styles.navCount}>
-                  <span aria-hidden="true">{pendingCount}</span>
-                  <span className="sr-only">{`${pendingCount} candidatures à examiner`}</span>
-                </span>
-              )}
+              {(() => {
+                const c = navCounts[item.view];
+                return c && c.n > 0 ? (
+                  <span className={styles.navCount} data-nav-count={item.view}>
+                    <span aria-hidden="true">{c.n}</span>
+                    <span className="sr-only">{`${c.n} ${c.n > 1 ? c.many : c.one}`}</span>
+                  </span>
+                ) : null;
+              })()}
             </button>
           ))}
         </nav>
@@ -1355,7 +1430,7 @@ export function AdminSpace({ session }: { session: Session }) {
               <Icon name="clock" size={16} />
               {loadedAt ? `Données au ${dateTime(loadedAt.toISOString())}` : reloading ? "Lecture des données…" : "Données non chargées"}
             </span>
-            <button type="button" className="button outline" aria-label={reloading ? "Actualisation…" : "Actualiser"} onClick={() => void load()} disabled={reloading}>
+            <button type="button" className="button outline" aria-label={reloading ? "Actualisation…" : "Actualiser"} onClick={() => { void load(); void dash.reload(); }} disabled={reloading}>
               <Icon name="refresh" size={16} />
               <span className={styles.refreshLabel}>{reloading ? "Actualisation…" : "Actualiser"}</span>
             </button>
@@ -1425,14 +1500,18 @@ function CredentialDocumentOpen({ documentId, context }: { documentId: string; c
   );
 }
 
+type DossierRead = { id: string; available: boolean; approvalBlockers?: string[] };
 // Read-only artisan dossier for the operator: company, zone, skills and credentials.
 function ArtisanDossierPanel({
   session,
   userId,
   summary,
+  revision,
   onDossierRead,
 }: {
-  onDossierRead: (state: { id: string; available: boolean }) => void;
+  onDossierRead: (state: DossierRead) => void;
+  /** Changes after a decision: the dossier is read again. */
+  revision: number;
   session: Session;
   userId: string;
   summary: Pick<ArtisanRow, "company_name" | "application_status" | "refused">;
@@ -1446,12 +1525,12 @@ function ArtisanDossierPanel({
     setDossier(undefined);
     onDossierRead({ id: userId, available: false });
     void sessionRef.current.loadArtisanDossier(userId).then((result) => {
-      if (active) { setDossier(result); onDossierRead({ id: userId, available: Boolean(result?.artisan_profile) }); }
+      if (active) { setDossier(result); onDossierRead({ id: userId, available: Boolean(result?.artisan_profile), approvalBlockers: result?.application_blockers?.approval ?? [] }); }
     });
     return () => {
       active = false;
     };
-  }, [userId, reloadKey, session.data, onDossierRead]);
+  }, [userId, reloadKey, revision, session.data, onDossierRead]);
 
   const profile = dossier?.artisan_profile ?? null;
   const today = todayIso();
@@ -1500,7 +1579,7 @@ function ArtisanDossierPanel({
           <dt>Société</dt>
           <dd>{profile.company_name || "Non renseignée"}</dd>
           <dt>SIRET</dt>
-          <dd className={styles.mono}>{maskSiret(profile.siret)}</dd>
+          <dd><SiretValue siret={profile.siret} /></dd>
           <dt>Statut juridique</dt>
           <dd>{profile.legal_status || "Non renseigné"}</dd>
           <dt>Effectif</dt>
@@ -1711,7 +1790,7 @@ function ArtisansView({
     <>
       <Panel title="Artisans inscrits" count={directory.page?.page.total}>
         <form className={styles.filters} onSubmit={directory.submitSearch} noValidate>
-          <DirectorySearch id="admin-artisan-search" label="Recherche (nom ou identifiant complet)" placeholder="Nom de l’artisan" directory={directory} />
+          <DirectorySearch id="admin-artisan-search" label="Recherche par nom" placeholder="Nom de l’artisan" directory={directory} />
           <Segments
             label="Approbation"
             value={approved}
@@ -1750,7 +1829,7 @@ function ArtisansView({
       )}
       <Panel
         title="Décisions d’approbation et suspension"
-        intro="Approuver ouvre l’accès aux missions après vérification du dossier ; suspendre ferme les nouvelles missions et les écritures terrain. Après une décision, actualisez les données pour mettre l’annuaire ci-dessus à jour."
+        intro="Approuver ouvre l’accès aux missions après vérification du dossier ; suspendre ferme les nouvelles missions et la saisie sur les chantiers. L’annuaire ci-dessus est relu après chaque décision."
         action={
           <button
             type="button"
@@ -1767,7 +1846,13 @@ function ArtisansView({
         }
       >
         <div className={styles.embedded}>
-          <ArtisanAdministration demo={demo} />
+          <ArtisanAdministration
+            demo={demo}
+            onDecided={() => {
+              directory.retry();
+              onReloadOverview();
+            }}
+          />
         </div>
       </Panel>
     </>
@@ -1801,13 +1886,13 @@ function BoundedArtisansView({
   const [status, setStatus] = useState<"all" | "none" | ArtisanApplicationStatus>("all");
   const artisans = overview?.artisans;
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = searchFold(search.trim());
     return (artisans || [])
       .filter((a) => {
         if (status === "none" && a.application_status) return false;
         if (status !== "all" && status !== "none" && a.application_status !== status) return false;
         if (!q) return true;
-        return a.full_name.toLowerCase().includes(q) || (a.company_name || "").toLowerCase().includes(q);
+        return searchFold(a.full_name).includes(q) || searchFold(a.company_name || "").includes(q);
       })
       .sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""));
   }, [artisans, search, status]);
@@ -1942,8 +2027,8 @@ function ArtisanDetailView({
   onReloadOverview: () => void;
   reloadingOverview: boolean;
 }) {
-  const [dossierRead, setDossierRead] = useState<{ id: string; available: boolean } | null>(null);
-  const approvalBlockedReason = dossierRead?.id === id && dossierRead.available ? undefined : "Approbation et réactivation indisponibles tant que le dossier de cet artisan n’est pas constitué et lisible.";
+  const [dossierRead, setDossierRead] = useState<DossierRead | null>(null);
+  const [revision, setRevision] = useState(0);
   const sessionRef = useRef(session);
   sessionRef.current = session;
   const fromOverview = overview?.artisans.find((a) => a.id === id);
@@ -1956,7 +2041,8 @@ function ArtisanDetailView({
   useEffect(() => {
     if (!needsItem) return;
     let active = true;
-    setItem(undefined);
+    // The record already shown stays in place while it is read again (after a decision for example).
+    setItem((shown) => (shown?.id === id ? shown : undefined));
     void sessionRef.current.loadAdminDirectoryItem("artisans", id).then((result) => {
       if (active) setItem(result);
     });
@@ -2008,6 +2094,14 @@ function ArtisanDetailView({
     );
   }
   const missions = overview ? overview.interventions.filter((i) => i.artisan_id === artisan.id).sort(byNewest) : [];
+  // The database refuses an approval while a document is missing, expired or refused: said before the click.
+  const missing = artisan.application_status === "submitted" ? applicationBlockersText(dossierRead?.approvalBlockers ?? []) : "";
+  const approvalBlockedReason =
+    dossierRead?.id !== id || !dossierRead.available
+      ? "Approbation et réactivation indisponibles tant que le dossier de cet artisan n’est pas constitué et lisible."
+      : missing
+        ? `Cette candidature ne peut pas encore être approuvée : ${missing}. Demandez des corrections à l’artisan.`
+        : undefined;
   return (
     <>
       {back}
@@ -2036,10 +2130,10 @@ function ArtisanDetailView({
             </dl>
             {!fromOverview && <Basis>Fiche lue dans l’annuaire : cet artisan ne figure pas parmi les derniers enregistrements de la vue d’ensemble.</Basis>}
           </Panel>
-          <ArtisanDossierPanel session={session} userId={artisan.id} summary={artisan} onDossierRead={setDossierRead} />
+          <ArtisanDossierPanel session={session} userId={artisan.id} summary={artisan} revision={revision} onDossierRead={setDossierRead} />
           <Panel title="Règles d’approbation">
             <ul className={styles.rules}>
-              <li>L’approbation exige un dossier soumis par l’artisan (société, SIRET, adresse, zone et compétences).</li>
+              <li>L’approbation exige un dossier soumis par l’artisan (société, SIRET, adresse, zone et compétences) et ses trois pièces : inscription au registre, assurance professionnelle, qualification en électricité.</li>
               <li>Toute modification du dossier par l’artisan remet son approbation à zéro : le dossier repasse en brouillon.</li>
               <li>La suspension bloque l’accès aux nouvelles missions et les écritures terrain (étape de déplacement, compte rendu).</li>
             </ul>
@@ -2079,11 +2173,11 @@ function ArtisanDetailView({
             <div className={styles.highlight}>
               <Icon name="info" size={16} />
               <span>
-                Les décisions ci-dessous concernent uniquement {artisan.full_name}. Vérifiez son dossier avant de confirmer ; actualisez ensuite les données.
+                Les décisions ci-dessous concernent uniquement {artisan.full_name}. Vérifiez son dossier avant de confirmer.
               </span>
             </div>
             <div className={styles.embedded}>
-              <ArtisanAdministration key={artisan.id} demo={demo} artisanId={artisan.id} approvalBlockedReason={approvalBlockedReason} />
+              <ArtisanAdministration key={artisan.id} demo={demo} artisanId={artisan.id} approvalBlockedReason={approvalBlockedReason} viewerId={session.profileId} onDecided={() => { setRevision((n) => n + 1); setAttempt((n) => n + 1); onReloadOverview(); }} />
             </div>
           </Panel>
         </aside>
@@ -2106,7 +2200,8 @@ function checkSearch(raw: string): SearchCheck {
   if (!trimmed) return { ok: true, value: "" };
   // A full dossier identifier is sent untouched: it is read as an exact reference.
   if (UUID_RE.test(trimmed)) return { ok: true, value: trimmed };
-  const value = trimmed.replace(/\s+/g, " ");
+  // « #C5829D » is the reference as people write it.
+  const value = trimmed.replace(/^#\s*/, "").replace(/\s+/g, " ");
   if (value.length < 2) return { ok: false, error: "Saisissez au moins 2 caractères." };
   if (value.length > 80) return { ok: false, error: "La recherche est limitée à 80 caractères." };
   if (!SEARCH_RE.test(value))
@@ -2122,7 +2217,7 @@ const NO_FILTERS: ListFilters = { status: "", category: "", urgency: "", q: "" }
 type PagePosition = { cursor: string | null; offset: number };
 const FIRST_PAGE: PagePosition = { cursor: null, offset: 0 };
 const SEARCH_HELP =
-  "2 à 80 caractères : lettres, chiffres, espaces, tirets et apostrophes. Un identifiant complet de dossier ouvre cette référence exacte.";
+  "Numéro du dossier (INT-C5829D ou C5829D), ville, code postal ou mot de la description. Les accents et les majuscules ne comptent pas.";
 
 // Row shape shared by the server list and the bounded overview list.
 type RowLike = Pick<AdminInterventionRow, "id" | "category" | "urgency" | "city" | "postal_code" | "status" | "created_at"> & {
@@ -2361,7 +2456,7 @@ function InterventionsView({
                 setSearch(e.target.value);
                 if (searchError) setSearchError("");
               }}
-              placeholder="Ville, code postal ou mot de la description"
+              placeholder="N° INT-…, ville ou mot"
               maxLength={120}
               aria-invalid={searchError ? true : undefined}
               aria-describedby="admin-dossier-search-help"
@@ -2506,10 +2601,10 @@ function BoundedInterventionsView({
   const [search, setSearch] = useState("");
   const interventions = overview?.interventions;
   const rows = useMemo(() => {
-    const q = search.trim().toLowerCase();
+    const q = searchFold(search.trim().replace(/^#\s*/, ""));
     return (interventions || [])
       .filter((i) => (status === "all" || i.status === status) && (urgency === "all" || i.urgency === urgency))
-      .filter((i) => !q || shortId(i.id).toLowerCase().includes(q) || i.city.toLowerCase().includes(q) || i.postal_code.includes(q))
+      .filter((i) => !q || searchFold(shortId(i.id)).includes(q) || searchFold(i.city).includes(q) || i.postal_code.includes(q))
       .sort(byNewest);
   }, [interventions, status, urgency, search]);
   const hide = (
@@ -2589,7 +2684,7 @@ function BoundedInterventionsView({
 
 // ---- Directories (contract WEB-PWA-ADMIN-DIRECTORIES-001) ----------------------------------
 const DIRECTORY_SEARCH_HELP =
-  "2 à 80 caractères : lettres, chiffres, espaces, tirets et apostrophes. Un identifiant complet ouvre cette fiche exacte.";
+  "2 à 80 caractères. Les accents et les majuscules ne comptent pas.";
 type Directory<K extends DirectoryKind> = {
   page: DirectoryPage<K> | null | undefined;
   rows: DirectoryItem<K>[];
@@ -3109,6 +3204,113 @@ export function ClientRecord({
   );
 }
 
+/** p5.8 — read-only record of an organisation: owner and the dossiers of its sites. */
+function OrganizationRecord({
+  session,
+  organization: o,
+  ownerName,
+  artisanName,
+  onOpenOwner,
+  onOpenDossier,
+  onClose,
+}: {
+  session: Session;
+  organization: DirectoryOrganization;
+  ownerName: string | undefined;
+  artisanName: (id: string | null | undefined) => string | undefined;
+  onOpenOwner: (id: string) => void;
+  onOpenDossier: (id: string) => void;
+  onClose: () => void;
+}) {
+  const sessionRef = useRef(session);
+  sessionRef.current = session;
+  const [owner, setOwner] = useState<DirectoryClient | null>(null);
+  const [position, setPosition] = useState<PagePosition>(FIRST_PAGE);
+  const [previous, setPrevious] = useState<PagePosition[]>([]);
+  // undefined = loading, null = unavailable.
+  const [page, setPage] = useState<AdminInterventionsPage | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
+  const requestId = useRef(0);
+  useEffect(() => {
+    let active = true;
+    void sessionRef.current.loadAdminDirectoryItem("clients", o.owner_id).then((item) => {
+      if (active) setOwner(item);
+    });
+    return () => {
+      active = false;
+    };
+  }, [o.owner_id]);
+  useEffect(() => {
+    const my = ++requestId.current;
+    setPage(undefined);
+    void sessionRef.current.loadAdminInterventions({ organization_id: o.id, limit: CLIENT_DOSSIERS_LIMIT, cursor: position.cursor }).then((result) => {
+      if (my === requestId.current) setPage(result);
+    });
+  }, [o.id, position, attempt]);
+  const rows = page?.interventions ?? [];
+  return (
+    <div data-organization-record={o.id}>
+      <Panel
+        title={o.name}
+        action={
+          <button type="button" className={styles.link} onClick={onClose}>
+            <Icon name="close" size={15} />
+            Fermer la fiche
+          </button>
+        }
+      >
+        <dl className={styles.definitions}>
+          <dt>Propriétaire</dt>
+          <dd>
+            <button type="button" className={`${styles.link} ${styles.inlineLink}`} onClick={() => onOpenOwner(o.owner_id)}>
+              {owner?.full_name || ownerName || "Fiche du propriétaire"}
+            </button>
+          </dd>
+          <dt>Téléphone</dt>
+          <dd>{owner?.phone ? <a className={styles.link} href={`tel:${owner.phone.replace(/[^\d+]/g, "")}`}>{owner.phone}</a> : "Non renseigné"}</dd>
+          <dt>Création</dt>
+          <dd>{date(o.created_at)}</dd>
+        </dl>
+      </Panel>
+      <Panel title={`Dossiers de ${o.name}`} count={page?.page.total} intro="Demandes faites pour les sites de cette organisation, de la plus récente à la plus ancienne.">
+        {page === undefined ? (
+          <Loader label="Chargement des dossiers de l’organisation…" />
+        ) : page === null ? (
+          <div className={styles.panelBody}>
+            <Unavailable title="Dossiers indisponibles" state={session.capabilities.adminLists} reason={session.capabilities.adminLists === "available" ? "La liste n’a pas pu être chargée. Réessayez dans un instant." : undefined} onRetry={() => setAttempt((n) => n + 1)} />
+          </div>
+        ) : rows.length ? (
+          <DossierTable rows={rows} caption={`Dossiers de ${o.name}`} artisanName={artisanName} onOpen={onOpenDossier} />
+        ) : (
+          <Empty icon="list" title="Aucun dossier pour cette organisation">
+            Les demandes d’intervention de ses sites apparaîtront ici.
+          </Empty>
+        )}
+        <DirectoryPager
+          directory={{
+            page,
+            rows,
+            position,
+            hasPrevious: previous.length > 0,
+            goNext: () => {
+              if (!page?.page.next_cursor) return;
+              setPrevious((stack) => [...stack, position]);
+              setPosition({ cursor: page.page.next_cursor, offset: position.offset + rows.length });
+            },
+            goPrevious: () => {
+              const last = previous[previous.length - 1];
+              if (!last) return;
+              setPrevious((stack) => stack.slice(0, -1));
+              setPosition(last);
+            },
+          }}
+          noun={{ one: "dossier", many: "dossiers" }}
+        />
+      </Panel>
+    </div>
+  );
+}
+
 // Two server-paginated directories: clients (particuliers and entreprises clientes) and
 // organisations, each with its own pager and total. A client row can restrict the organisations
 // to those it owns (owner_id); the owner of an organisation is named from the loaded clients.
@@ -3145,6 +3347,16 @@ function ClientsView({
     recordPanel.current?.scrollIntoView({ block: "start" });
   };
   const organizations = useDirectory(session, "organizations");
+  const [organization, setOrganization] = useState<DirectoryOrganization | null>(null);
+  const openOwner = (id: string) => {
+    record.open(id);
+    recordPanel.current?.scrollIntoView({ block: "start" });
+  };
+  const openOrganization = (o: DirectoryOrganization) => {
+    setOrganization(o);
+    organizationPanel.current?.scrollIntoView({ block: "start" });
+  };
+  const organizationPanel = useRef<HTMLDivElement>(null);
   const [owner, setOwner] = useState<{ id: string; name: string } | null>(null);
   const [showBounded, setShowBounded] = useState(false);
   const organizationsPanel = useRef<HTMLDivElement>(null);
@@ -3270,17 +3482,24 @@ function ClientsView({
             label: "Propriétaire",
             render: (o) => {
               const name = ownerName(o.owner_id);
-              return name ? (
-                <span className={styles.cellStack}>
-                  {name}
-                  <small className={styles.mono}>{shortUser(o.owner_id)}</small>
-                </span>
-              ) : (
-                <span className={styles.mono}>{shortUser(o.owner_id)}</span>
+              return (
+                <button type="button" className={`${styles.link} ${styles.inlineLink}`} onClick={() => openOwner(o.owner_id)} data-organization-owner={o.owner_id}>
+                  {name || "Fiche du propriétaire"}
+                </button>
               );
             },
           },
           { key: "created", label: "Création", render: (o) => date(o.created_at) },
+          {
+            key: "actions",
+            label: "Actions",
+            render: (o) => (
+              <button type="button" className={styles.rowAction} aria-pressed={organization?.id === o.id} aria-label={`Fiche de ${o.name}`} onClick={() => openOrganization(o)} data-organization-open={o.id}>
+                <Icon name="eye" size={15} />
+                Fiche et dossiers
+              </button>
+            ),
+          },
         ]}
         empty={null}
       />
@@ -3306,7 +3525,7 @@ function ClientsView({
       </div>
       <Panel title="Clients" count={clients.page?.page.total}>
         <form className={styles.filters} onSubmit={clients.submitSearch} noValidate>
-          <DirectorySearch id="admin-client-search" label="Recherche (nom ou identifiant complet)" placeholder="Nom du client" directory={clients} />
+          <DirectorySearch id="admin-client-search" label="Recherche par nom" placeholder="Nom du client" directory={clients} />
           <Segments
             label="Type de client"
             value={role}
@@ -3328,10 +3547,24 @@ function ClientsView({
         <DirectoryPager directory={clients} noun={{ one: "client", many: "clients" }} />
         <Basis>{DIRECTORY_TOTAL_NOTE} « Fiche client » ouvre le profil transmis par l’annuaire et tous les dossiers de ce client.</Basis>
       </Panel>
+      <div ref={organizationPanel} tabIndex={-1}>
+        {organization && (
+          <OrganizationRecord
+            key={organization.id}
+            session={session}
+            organization={organization}
+            ownerName={ownerName(organization.owner_id)}
+            artisanName={artisanName}
+            onOpenOwner={openOwner}
+            onOpenDossier={onOpenDossier}
+            onClose={() => setOrganization(null)}
+          />
+        )}
+      </div>
       <div ref={organizationsPanel} tabIndex={-1}>
         <Panel title="Organisations" count={organizations.page?.page.total}>
           <form className={styles.filters} onSubmit={organizations.submitSearch} noValidate>
-            <DirectorySearch id="admin-organization-search" label="Recherche (nom ou identifiant complet)" placeholder="Nom de l’organisation" directory={organizations} />
+            <DirectorySearch id="admin-organization-search" label="Recherche par nom" placeholder="Nom de l’organisation" directory={organizations} />
             <PageSizeSelect label="Organisations par page" directory={organizations} />
             <button type="button" className={styles.link} onClick={resetOrganizations}>
               <Icon name="refresh" size={15} />
@@ -3411,9 +3644,9 @@ function BoundedClientsView({
     >
       {(o) => {
         const clients = o.clients
-          .filter((c) => !q || c.full_name.toLowerCase().includes(q))
+          .filter((c) => !q || searchFold(c.full_name).includes(q))
           .sort((a, b) => Date.parse(b.created_at || "") - Date.parse(a.created_at || ""));
-        const organizations = o.organizations.filter((x) => !q || x.name.toLowerCase().includes(q));
+        const organizations = o.organizations.filter((x) => !q || searchFold(x.name).includes(q));
         return (
           <>
             <div className={styles.filters}>
@@ -3682,7 +3915,7 @@ function DossierView({
             {intervention.status === "cancelled" ? (
               <div className={styles.panelBody}>
                 <p>
-                  <Tag tone="red">Annulée</Tag> Le dossier a été annulé avant son règlement ; aucune étape ultérieure ne sera atteinte.
+                  <Tag tone="red">Annulée</Tag> Ce dossier a été annulé ou clôturé. Le journal ci-dessous indique par qui et quand.
                 </p>
               </div>
             ) : (
@@ -3797,6 +4030,7 @@ function DossierView({
           </Panel>
 
           <Panel title="Journal du dossier" intro="Actions enregistrées, de la plus récente à la plus ancienne.">
+            <div className={styles.panelBody}>
             {detailStale && <p role="status">La dernière lecture a échoué : ce journal provient de la lecture précédente.</p>}
             {detail?.audit?.status === "ok" ? <>
               {detail.audit.items.length ? <ul className={styles.checks}>
@@ -3810,6 +4044,7 @@ function DossierView({
               <p role="status">{demo ? "Le journal du dossier n’est pas simulé dans cette démonstration." : detail === undefined ? "Chargement du journal du dossier…" : "Le journal du dossier est momentanément indisponible."}</p>
               {!demo && <button type="button" className="button outline" onClick={() => setDetailAttempt(value => value + 1)}>Recharger le journal</button>}
             </>}
+            </div>
           </Panel>
 
           <Panel title="Messages du dossier" count={messages.length} intro="Échanges entre le client, l’artisan et l’exploitant.">
@@ -3911,6 +4146,7 @@ function DossierView({
             overviewFailed={overviewFailed}
             artisanName={artisanName}
           />
+          <CloseDossierPanel key={`close|${id}|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} session={session} intervention={intervention} />
         </aside>
       </div>
     </>
@@ -4022,21 +4258,26 @@ function ReassignPanel({
   const noChange = !target && !intervention.artisan_id ? "Le dossier est déjà en attente d’attribution." : "";
   const error = reasonError || sameArtisan || noChange;
   const targetName = target ? (live ? pickedName : artisans.find((a) => a.id === target)?.full_name) || "l’artisan choisi" : null;
+  const title = intervention.artisan_id ? "Réaffectation" : "Attribution";
+  const quoteAccepted = intervention.status === "accepted";
+  const consequence = quoteAccepted
+    ? "Le devis accepté par le client sera annulé et le rendez-vous supprimé."
+    : "Les devis envoyés seront refusés et le rendez-vous supprimé.";
 
   let body: ReactNode;
   if (capability === null) {
     body = overviewFailed ? (
-      <Unavailable title="Réaffectation" state={session.capabilities.adminOverview} reason="La vue d’ensemble n’a pas pu être chargée ; actualisez les données pour savoir si la réaffectation est possible." />
+      <Unavailable title={title} state={session.capabilities.adminOverview} reason="La vue d’ensemble n’a pas pu être chargée ; actualisez les données pour savoir si l’artisan peut être choisi ou changé." />
     ) : (
-      <Loader label="Lecture des capacités…" />
+      <Loader label="Chargement…" />
     );
   } else if (!capability) {
-    body = <Unavailable title="Réaffectation" reason="La réaffectation avant acceptation du devis n’est pas activée sur ce service." />;
+    body = <Unavailable title={title} reason="Le choix de l’artisan par l’administration n’est pas activé sur ce service." />;
   } else if (!eligible) {
     body = (
       <Unavailable
-        title="Réaffectation impossible à ce stade"
-        reason={`Possible uniquement avant l’acceptation du devis (statuts « ${STATUS.requested} », « ${STATUS.assigned} », « ${STATUS.quoted} »). Statut actuel : ${STATUS[intervention.status]}.`}
+        title="L’artisan ne peut plus être changé"
+        reason={`Possible uniquement avant le début des travaux. Statut actuel : ${STATUS[intervention.status]}.`}
       />
     );
   } else {
@@ -4058,7 +4299,7 @@ function ReassignPanel({
             }}
           />
         ) : (
-        <Field label="Nouvel artisan" hint="Seuls les artisans approuvés avec un dossier approuvé sont proposés.">
+        <Field label="Nouvel artisan" hint="Seuls les artisans approuvés sont proposés.">
           <select value={target} onChange={(e) => setTarget(e.target.value)}>
             <option value="">Remettre en attente d’attribution</option>
             {artisans.map((a) => (
@@ -4075,7 +4316,11 @@ function ReassignPanel({
           <textarea rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motif, partagé avec le client et les artisans concernés (l’artisan retiré le reçoit dans sa notification)" />
         </Field>
         <ul className={styles.effects}>
-          <li>Les devis envoyés et non acceptés sont refusés.</li>
+          <li>
+            {quoteAccepted
+              ? "Le devis accepté par le client est annulé : le nouvel artisan devra en envoyer un autre."
+              : "Les devis envoyés et non acceptés sont refusés."}
+          </li>
           <li>Le rendez-vous éventuel est supprimé.</li>
           <li>Le motif est partagé avec les participants du dossier.</li>
           <li>{target ? "Le dossier passe au statut « Artisan affecté »." : "Le dossier repasse en recherche d’un artisan."}</li>
@@ -4086,8 +4331,8 @@ function ReassignPanel({
             className="button primary"
             message={
               target
-                ? `${intervention.artisan_id ? "Réaffecter" : "Attribuer"} ce dossier à ${targetName} ? Les devis envoyés seront refusés et le rendez-vous supprimé.`
-                : "Remettre ce dossier en attente d’attribution ? Les devis envoyés seront refusés et le rendez-vous supprimé."
+                ? `${intervention.artisan_id ? "Réaffecter" : "Attribuer"} ce dossier à ${targetName} ? ${consequence}`
+                : `Remettre ce dossier en attente d’attribution ? ${consequence}`
             }
             confirmLabel={target && !intervention.artisan_id ? "Confirmer l’attribution" : "Confirmer la réaffectation"}
             busy={session.busy}
@@ -4108,15 +4353,74 @@ function ReassignPanel({
     );
   }
   return (
-    <Panel title="Réaffectation">
+    <Panel title={title}>
       <div className={styles.panelBody}>{body}</div>
     </Panel>
   );
 }
 
+/** A dossier that cannot be finished: closed by the administration, with a reason the client and the
+ *  artisan can read. The server refuses it once the dossier is settled or a payment exists. */
+function CloseDossierPanel({ session, intervention }: { session: Session; intervention: Intervention }) {
+  const [reason, setReason] = useState("");
+  const [touched, setTouched] = useState(false);
+  if (intervention.status === "paid" || intervention.status === "cancelled") return null;
+  const error = reason.trim().length < 10 ? "Expliquez pourquoi en 10 caractères au moins." : "";
+  return (
+    <Panel title="Clôturer le dossier" intro="Pour un dossier qui ne pourra pas aller à son terme. Cette décision est définitive.">
+      <div className={styles.panelBody} data-admin-close="">
+        <Field label="Motif de la clôture (obligatoire)" hint="Le client et l’artisan le liront dans les messages du dossier." error={touched ? error : undefined}>
+          <textarea rows={3} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        <ul className={styles.effects}>
+          <li>Le dossier passe au statut « {STATUS.cancelled} » et ne peut plus être rouvert.</li>
+          <li>Le devis en cours et le rendez-vous sont annulés.</li>
+          <li>Si le client a donné une empreinte de carte, sa libération est demandée : rien n’est débité.</li>
+          <li>Impossible si un paiement existe déjà : il se traite d’abord dans Finance.</li>
+        </ul>
+        {error ? (
+          <button type="button" className="button outline" disabled={session.busy} onClick={() => setTouched(true)}>
+            Clôturer ce dossier
+          </button>
+        ) : (
+          <ConfirmAction
+            danger
+            className="button outline"
+            label="Clôturer ce dossier"
+            message={`Clôturer définitivement le dossier ${shortId(intervention.id)} ? Le client et l’artisan seront prévenus et liront votre motif. Ce choix ne peut pas être annulé.`}
+            confirmLabel="Confirmer la clôture"
+            busy={session.busy}
+            onConfirm={async () => {
+              if (await session.operate(intervention.id, { action: "admin_close", reason: reason.trim() })) setReason("");
+            }}
+          />
+        )}
+      </div>
+    </Panel>
+  );
+}
+
 // ---- Assistance (contract WEB-PWA-SUPPORT-001) ---------------------------------------------
-// Private persistent tickets handled by the platform administration. The contract transmits
-// no name or email of the creator: a user is shown as "Utilisateur" plus a shortened identifier.
+// Private persistent tickets handled by the platform administration. The server names the creator
+// to the operators; without a name, the user is shown as "Utilisateur" plus a shortened identifier.
+/** Who asks: name, role and a link to the record of a client or an artisan. */
+function TicketCreator({ ticket: t, onNavigate }: { ticket: SupportDetail["ticket"]; onNavigate: (view: View, param: string) => void }) {
+  const role = t.creator_role as Role | null | undefined;
+  const record: View | null = role === "artisan" ? "admin-artisan" : role === "client" || role === "manager" ? "admin-clients" : null;
+  const name = t.creator_name || "Utilisateur";
+  return (
+    <span className={styles.cellStack} data-ticket-creator={t.creator_id}>
+      {record ? (
+        <button type="button" className={`${styles.link} ${styles.inlineLink}`} onClick={() => onNavigate(record, t.creator_id)} data-ticket-open-creator={record}>
+          {name}
+        </button>
+      ) : (
+        <span>{name}</span>
+      )}
+      <small>{role && ROLE_NAMES[role] ? ROLE_NAMES[role] : <span className={styles.mono}>{shortUser(t.creator_id)}</span>}</small>
+    </span>
+  );
+}
 const SUPPORT_STATUS: Record<SupportStatus, { label: string; tone: Tone }> = {
   open: { label: "Ouverte", tone: "blue" },
   in_progress: { label: "En cours", tone: "amber" },
@@ -4257,15 +4561,17 @@ function AssistanceCentre({
   onOpenTicket,
   onBack,
   onOpenDossier,
+  onNavigate,
 }: {
   session: Session;
+  onNavigate: (view: View, param: string) => void;
   ticketId: string;
   onOpenTicket: (id: string) => void;
   onBack: () => void;
   onOpenDossier: (id: string) => void;
 }) {
   const list = useSupportList(session, ticketId);
-  if (ticketId) return <SupportTicketView session={session} id={ticketId} onBack={onBack} onOpenDossier={onOpenDossier} />;
+  if (ticketId) return <SupportTicketView session={session} id={ticketId} onBack={onBack} onOpenDossier={onOpenDossier} onNavigate={onNavigate} />;
 
   const { page, rows, filters } = list;
   const filtering = Boolean(filters.status || filters.q);
@@ -4320,21 +4626,19 @@ function AssistanceCentre({
             label: "Sujet",
             wide: true,
             render: (t) => (
-              <button type="button" className={`${styles.link} ${styles.subjectLink}`} onClick={() => onOpenTicket(t.id)}>
-                {t.subject}
-              </button>
+              <span className={styles.cellStack}>
+                <button type="button" className={`${styles.link} ${styles.subjectLink}`} onClick={() => onOpenTicket(t.id)}>
+                  {t.subject}
+                </button>
+                <small className={styles.mono}>{supportReference(t.id)}</small>
+              </span>
             ),
           },
           { key: "status", label: "État", render: (t) => <SupportStatusTag status={t.status} /> },
           {
             key: "creator",
             label: "Demandeur",
-            render: (t) => (
-              <span className={styles.cellStack}>
-                Utilisateur
-                <small className={styles.mono}>{shortUser(t.creator_id)}</small>
-              </span>
-            ),
+            render: (t) => <TicketCreator ticket={t} onNavigate={onNavigate} />,
           },
           {
             key: "dossier",
@@ -4348,7 +4652,7 @@ function AssistanceCentre({
                 <span className={styles.muted}>Aucun</span>
               ),
           },
-          { key: "activity", label: "Dernière activité", render: (t) => dateTime(t.last_message_at) },
+          { key: "activity", label: "Dernière activité", render: (t) => dateTime(t.updated_at) },
         ]}
         empty={null}
       />
@@ -4359,7 +4663,7 @@ function AssistanceCentre({
     <Panel
       title="Demandes d’assistance"
       count={page?.page.total}
-      intro="Demandes privées envoyées par les utilisateurs depuis leur espace, traitées par l’administration. L’utilisateur est prévenu dans son espace ; aucun appel, e-mail ni SMS n’est envoyé."
+      intro="Demandes privées envoyées par les utilisateurs depuis leur espace, traitées par l’administration. Pour chaque réponse ou changement d’état, l’utilisateur est prévenu dans son espace ; cet écran n’envoie ni appel ni SMS."
     >
       <form className={styles.filters} onSubmit={list.submitSearch} noValidate>
         <DirectorySearch id="admin-support-search" label="Recherche sur le sujet" placeholder="Mot du sujet" directory={list} />
@@ -4404,11 +4708,13 @@ function SupportTicketView({
   id,
   onBack,
   onOpenDossier,
+  onNavigate,
 }: {
   session: Session;
   id: string;
   onBack: () => void;
   onOpenDossier: (id: string) => void;
+  onNavigate: (view: View, param: string) => void;
 }) {
   const sessionRef = useRef(session);
   sessionRef.current = session;
@@ -4557,7 +4863,7 @@ function SupportTicketView({
   const messageById = new Map(thread.messages.map((m) => [m.id, m]));
   const me = session.profileId;
   const authorOf = (m: SupportMessage) =>
-    m.author_kind === "admin" ? (m.author_id === me ? "Assistance (vous)" : "Assistance") : "Utilisateur";
+    m.author_kind === "admin" ? (m.author_id === me ? "Assistance (vous)" : "Assistance") : ticket.creator_name || "Utilisateur";
   const actorOf = (actorId: string) => (actorId === me ? "par vous" : "par l’assistance");
   const targets = SUPPORT_TRANSITIONS[ticket.status];
   const chosen = target && targets.includes(target) ? target : "";
@@ -4606,13 +4912,14 @@ function SupportTicketView({
           <div>
             <h2>{ticket.subject}</h2>
             <p>
-              Utilisateur <span className={styles.mono}>{shortUser(ticket.creator_id)}</span> · créée le {dateTime(ticket.created_at)} · dernière
-              activité {dateTime(ticket.last_message_at)}
+              Créée le {dateTime(ticket.created_at)} · dernière activité le {dateTime(ticket.updated_at)}
             </p>
           </div>
           <SupportStatusTag status={ticket.status} />
         </div>
         <dl className={styles.definitions}>
+          <dt>Demandeur</dt>
+          <dd><TicketCreator ticket={ticket} onNavigate={onNavigate} /></dd>
           <dt>Dossier lié</dt>
           <dd>
             {ticket.intervention_id ? (
@@ -4624,7 +4931,7 @@ function SupportTicketView({
             )}
           </dd>
           <dt>Référence</dt>
-          <dd className={styles.mono}>{shortId(ticket.id)}</dd>
+          <dd className={styles.mono}>{supportReference(ticket.id)}</dd>
           <dt>Historique</dt>
           <dd>
             {page.total_events} {page.total_events === 1 ? "événement" : "événements"} · {page.total_messages}{" "}

@@ -7,7 +7,7 @@ import { useCallback, useEffect, useId, useRef, useState } from "react";
 import styles from "./data-requests.module.css";
 
 type Step = { key: string; label: string; status: "done" | "kept" | "failed" | "none"; count: number; detail?: string };
-type Execution = { request_id: string; executed_at: string; executed_by: string | null; steps: Step[] };
+type Execution = { request_id: string; executed_at: string; executed_by: string | null; executed_by_name?: string | null; steps: Step[] };
 type Plan = { account_role: string; eligible: boolean; blockers: string[]; counts: { addresses: number; interventions_open: number; interventions_kept: number; interventions_erasable: number } };
 type Account = { id: string; full_name: string; created_at: string };
 type View = { request_state: string; account?: Account | null; execution: Execution | null; can_execute: boolean; administrator: boolean; plan: Plan | null; confirmation_word: string };
@@ -67,7 +67,7 @@ export function ErasureExecutionPanel({ id, requestState, fetcher, onExecuted }:
       command.current = null;
       setConfirming(false);
       setWord("");
-      setView({ ...view, execution: body.execution, can_execute: false, plan: null });
+      setView({ ...view, execution: { ...body.execution, executed_by_name: body.execution.executed_by_name ?? "vous" }, can_execute: false, plan: null });
       onExecuted?.();
     } catch {
       setError("La réponse du serveur n’est pas parvenue. Relisez la demande : si l’effacement a eu lieu, il apparaît ci-dessous.");
@@ -93,7 +93,7 @@ export function ErasureExecutionPanel({ id, requestState, fetcher, onExecuted }:
       {execution ? (
         <>
           <p className={styles.ok} role="status" data-erasure-executed="">
-            Effacement exécuté le {when(execution.executed_at)}{execution.executed_by ? ` par le compte administrateur ${execution.executed_by.slice(0, 8)}` : ""}. Le compte ne peut plus se connecter.
+            Effacement exécuté le {when(execution.executed_at)}{execution.executed_by ? ` par ${execution.executed_by_name || "un administrateur dont le nom n’est pas connu"}` : ""}. Le compte ne peut plus se connecter.
           </p>
           <ul className={styles.list}>
             {execution.steps.map((step) => (
@@ -123,7 +123,7 @@ export function ErasureExecutionPanel({ id, requestState, fetcher, onExecuted }:
           )}
           {view.plan && (
             <p className={styles.meta} data-erasure-plan="">
-              Contenu du compte : {view.plan.counts.addresses} adresse(s) enregistrée(s), {view.plan.counts.interventions_erasable} dossier(s) sans paiement à rendre anonyme(s), {view.plan.counts.interventions_kept} dossier(s) conservé(s) pour obligation comptable.
+              Contenu du compte : {view.plan.counts.addresses} {view.plan.counts.addresses > 1 ? "adresses enregistrées" : "adresse enregistrée"}, {view.plan.counts.interventions_erasable} {view.plan.counts.interventions_erasable > 1 ? "dossiers" : "dossier"} sans paiement à rendre anonyme, {view.plan.counts.interventions_kept} {view.plan.counts.interventions_kept > 1 ? "dossiers conservés" : "dossier conservé"} pour obligation comptable.
             </p>
           )}
           {view.plan && !view.plan.eligible ? (

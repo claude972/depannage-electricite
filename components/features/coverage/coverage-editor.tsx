@@ -7,6 +7,7 @@
 // 401/403 clear everything. Demo: honest note, zero calls. Logic in ./model.
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { EDITOR_COPY, EDITOR_INITIAL, MAX_CODES, createEditor, parseCodes, sortedCodes, tabStore, type Context, type EditorView, type Store } from "./model";
+import { PlatformMfaConfirm } from "../platform-operations/platform-mfa-panel";
 import styles from "./coverage.module.css";
 
 const uuid = (): string | null => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
@@ -80,8 +81,8 @@ function Editor({ fetcher, store = tabStore, newId = uuid, context }: CoverageEd
     const out = parseCodes(entry, codes);
     setCodes(sortedCodes([...codes, ...out.added]));
     const parts: string[] = [];
-    if (out.added.length) parts.push(`${out.added.length} code(s) ajouté(s).`);
-    if (out.invalid.length) parts.push(`Ignoré(s), pas cinq chiffres : ${out.invalid.join(", ")}.`);
+    if (out.added.length) parts.push(out.added.length === 1 ? "1 code ajouté." : `${out.added.length} codes ajoutés.`);
+    if (out.invalid.length) parts.push(`Ignoré, car il faut cinq chiffres : ${out.invalid.join(", ")}.`);
     if (out.duplicates.length) parts.push(`Déjà dans la liste : ${out.duplicates.join(", ")}.`);
     if (out.overflow) parts.push(`Limite de ${MAX_CODES} codes atteinte.`);
     if (!parts.length) parts.push("Saisissez un ou plusieurs codes postaux de cinq chiffres.");
@@ -149,7 +150,7 @@ function Editor({ fetcher, store = tabStore, newId = uuid, context }: CoverageEd
             <div className={styles.confirm} role="group" aria-labelledby="coverage-confirm" data-coverage-confirm={confirm}>
               <p id="coverage-confirm">
                 {confirm === "publish"
-                  ? `Publier ${codes.length} code(s) postal(aux) en version ${data.version + 1} : cette liste remplace la liste publiée et devient visible du public sous « Tarifs ». Elle n’engage aucune disponibilité ni aucun délai.`
+                  ? `Publier ${codes.length === 1 ? "1 code postal" : `${codes.length} codes postaux`} en version ${data.version + 1} : cette liste remplace la liste publiée et devient visible du public sous « Tarifs ». Elle n’engage aucune disponibilité ni aucun délai.`
                   : `Retirer la zone publiée (version ${data.version + 1}) : le public verra « zone non encore publiée ». Aucune demande n’est bloquée.`}
               </p>
               <div className={styles.actions}>
@@ -173,7 +174,8 @@ function Editor({ fetcher, store = tabStore, newId = uuid, context }: CoverageEd
       )}
       {view.busy && <p className={styles.hint} role="status">Envoi…</p>}
       {view.notice && <p className={styles.ok} role="status" data-coverage-notice="">{view.notice}</p>}
-      {view.phase !== "error" && view.error && (
+      {view.mfa && view.pending && <PlatformMfaConfirm userId={context.userId() ?? ""} onVerified={() => void c.retry()} />}
+      {view.phase !== "error" && view.error && !view.mfa && (
         <div className={styles.note} role="alert" data-coverage-error="">
           <p className={styles.error}>{view.error}{view.pending && wait && view.waitS ? ` (réessayez dans ${view.waitS} s)` : ""}</p>
           {view.pending && (

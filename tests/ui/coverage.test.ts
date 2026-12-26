@@ -106,7 +106,7 @@ test("publication : commande triée, stockée sous courant-private-coverage:<uid
   assert.equal(JSON.stringify(post.body), JSON.stringify({ action: "publish", command_id: CID(1), expected_version: 3, postal_codes: ["97100", "97233"] }));
   assert.equal(JSON.parse(seen!).command.command_id, CID(1), "persisted before the POST");
   assert.equal(h.mem.map.size, 0, "cleared after success");
-  assert.match(h.view().notice, /2 code\(s\) postal\(aux\), version 4/);
+  assert.match(h.view().notice, /2 codes postaux, version 4/);
   assert.equal(h.calls[h.calls.length - 1].method, "GET", "reloaded");
   assert.equal(await h.c.publish([]), false, "empty list never sent");
 });
@@ -139,6 +139,17 @@ test("stockage absent / relecture fausse / pas d’UUID ⇒ 0 POST", async () =>
   assert.equal(noId.view().error, m.EDITOR_COPY.noUuid);
 });
 
+test("p6.o5 : un refus expliqué par le serveur (code hors de la zone annoncée) est affiché tel quel ; un refus court garde le texte de l’écran", async () => {
+  const sentence = "La zone annoncée au public est « Martinique ». Le code 75001 n’en fait pas partie : retirez-le avant de publier. Rien n’a été publié.";
+  const h = editor((method, _body, n) => (method === "GET" ? json(STATE) : json({ error: n === 2 ? sentence : "Paramètres inattendus." }, 422)));
+  await h.c.load();
+  assert.equal(await h.c.publish(["97200", "75001"]), false);
+  assert.equal(h.view().error, sentence);
+  assert.equal(h.view().pending, null, "nothing kept for a replay");
+  assert.equal(await h.c.publish(["97200", "97233"]), false);
+  assert.equal(h.view().error, m.EDITOR_COPY.invalid);
+  assert.equal(m.serverRefusal({ status: 409, body: { error: sentence }, retryAfterS: null }), null);
+});
 test("503 + Retry-After / réponse perdue ⇒ même commande ; 401/403 ⇒ tout effacé ; 409 ⇒ honnête + relecture, pas de rejeu", async () => {
   const h = editor((method, body, n) => (method === "GET" ? json(STATE) : n === 2 ? json({}, 503, { "Retry-After": "7" }) : n === 3 ? Promise.reject(new TypeError("lost")) : receipt(4, (body as { postal_codes: string[] }).postal_codes)));
   await h.c.load();

@@ -8,6 +8,7 @@ import { CONTRACT_MESSAGES } from "../app/api";
 import { operatorViewAllowed, platformViewAllowed, type OperatorView } from "../app/features";
 import { SupportCenter } from "./support-tickets";
 import { OperatorDataRequests } from "../features/data-requests/operator-data-requests";
+import { PlatformMfaInvite, PlatformMfaStepUp } from "../features/platform-operations/platform-mfa-panel";
 import { OperatorCallbacks } from "../features/public-callback/operator-callbacks";
 import { Forbidden, PageTitle, Unavailable } from "../app/ui";
 import { homeFor } from "../app/session";
@@ -18,7 +19,7 @@ import { FeatureUnavailable } from "./feature-unavailable";
 
 export const PLATFORM_TITLES: Record<OperatorView, { title: string; subtitle: string }> = {
   "platform-operators": { title: "Opérateurs de plateforme", subtitle: "Habilitations, super-administrateurs et journal" },
-  "platform-finance": { title: "Finance plateforme", subtitle: "Rapprochement, ledger, factures, remboursements et litiges" },
+  "platform-finance": { title: "Finance plateforme", subtitle: "Paiements, factures, remboursements et litiges" },
   "platform-moderation": { title: "Modération des avis", subtitle: "Avis masqués, contestations et décisions" },
   "platform-audit": { title: "Journal d’audit", subtitle: "Actions sensibles enregistrées, lecture seule" },
   "support-queue": { title: "File d’assistance", subtitle: "Demandes de tous les comptes ; réponse et statut selon vos habilitations" },
@@ -37,6 +38,16 @@ export function PlatformPage({
   const access = session.platformAccess;
   const heading = PLATFORM_TITLES[view];
   const title = withTitle ? <PageTitle title={heading.title} subtitle={heading.subtitle} /> : null;
+  const mfa = session.mode === "demo" ? undefined : access?.mfa;
+  const afterMfa = () => session.reprobeFeature("platformOperations");
+  // The server closes every platform right until this session gives its code: ask for it first.
+  if (mfa?.step_up_required)
+    return (
+      <>
+        {title}
+        <PlatformMfaStepUp userId={session.profileId} onVerified={afterMfa} />
+      </>
+    );
   if (view === "support-queue") {
     // A5: the assistance queue reuses the existing support leaf in "all" mode. Opened only by the
     // server capability `support` (support_read or super admin); per-ticket rights come from the
@@ -114,6 +125,7 @@ export function PlatformPage({
   return (
     <>
       {title}
+      {mfa?.enrolled === false && view !== "platform-audit" && <PlatformMfaInvite userId={session.profileId} onVerified={afterMfa} />}
       {view === "platform-operators" ? (
         <PlatformOperatorsView {...common} />
       ) : view === "platform-finance" ? (

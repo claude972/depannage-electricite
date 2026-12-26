@@ -19,7 +19,7 @@ import { PLATFORM_DEMO } from "../lib/features/platform-operations/demo";
 import { demoNotificationPage } from "../lib/features/notifications/demo";
 import { createRevalidationScheduler, startAccessRevalidation } from "./app/revalidate";
 import { createRefreshCoordinator, refreshContextKey, type ReadResult, type RefreshCoordinator } from "./app/workspace-refresh";
-import { cancelHoldNotice, safeCheckoutUrl } from "./app/booking-status";
+import { cancelHoldNotice, closedHoldNote, safeCheckoutUrl } from "./app/booking-status";
 import { CARD_RETURN_COPY, PENDING_COPY, cancelCardReturn, cardAction, lookupPending, sameReturn, verifyCardReturn, type CardReturn } from "./app/card-return";
 import { createWorkspaceReader, loadInitialWorkspace, shownError } from "./app/workspace-reader";
 import {
@@ -183,6 +183,8 @@ const ACTION_NOTICES: Record<string, string> = {
   sign_report: "Compte rendu signé.",
   release_mission: "Mission rendue : elle ne vous est plus attribuée.",
   add_report_addendum: "Complément ajouté au compte rendu.",
+  reassign: "Attribution du dossier modifiée.",
+  admin_close: "Dossier clôturé. Le client est prévenu et le motif figure dans les messages du dossier.",
 };
 /** p3.12: result of an artisan dossier action, named after what was really recorded. */
 export function artisanNotice(body: ArtisanCommand): string {
@@ -1208,12 +1210,12 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
             updated_at: new Date().toISOString(),
           };
         } else if (body.action === "reassign") {
-          if (!["requested", "assigned", "quoted"].includes(i.status))
-            throw new Error("La réaffectation n’est possible qu’avant l’acceptation du devis.");
+          if (!["requested", "assigned", "quoted", "accepted"].includes(i.status))
+            throw new Error("L’artisan ne peut être changé qu’avant le début des travaux.");
           next = {
             ...data,
             quotes: data.quotes.map((x) =>
-              x.intervention_id === id && x.status === "sent" ? { ...x, status: "rejected" } : x,
+              x.intervention_id === id && x.status !== "rejected" ? { ...x, status: "rejected" } : x,
             ),
             interventions: data.interventions.map((x) =>
               x.id === id
@@ -1237,6 +1239,18 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
             ],
           };
           delete entry.appointment;
+        } else if (body.action === "admin_close") {
+          if (["paid", "cancelled"].includes(i.status)) throw new Error("Ce dossier est déjà réglé ou annulé : il ne peut plus être clôturé.");
+          next = {
+            ...data,
+            quotes: data.quotes.map((x) => (x.intervention_id === id && x.status !== "rejected" ? { ...x, status: "rejected" } : x)),
+            interventions: data.interventions.map((x) => (x.id === id ? { ...x, status: "cancelled" } : x)),
+            messages: [
+              ...data.messages,
+              { id: uid(), intervention_id: id, author_id: DEMO_IDS.admin, body: `Clôture par l’administration : ${body.reason}`, created_at: new Date().toISOString() },
+            ],
+          };
+          delete entry.appointment;
         }
         ops[id] = entry;
         saveDemoOps(ops);
@@ -1244,8 +1258,9 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         ctx.notice(actionNotice(body.action, true));
         return;
       }
+      let hold: unknown;
       try {
-        await api(`/api/interventions/${id}/operations`, body);
+        hold = (await api<{ card_hold?: unknown }>(`/api/interventions/${id}/operations`, body))?.card_hold;
         ctx.when(setCapabilities)((c) => ({ ...c, operations: "available" }));
       } catch (e) {
         const state = contractStateFromError(e);
@@ -1253,7 +1268,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         throw e;
       }
       if (ctx.alive()) await refresh();
-      ctx.notice(actionNotice(body.action, false));
+      ctx.notice(`${actionNotice(body.action, false)}${body.action === "admin_close" ? closedHoldNote(hold) : ""}`);
     });
   }
 
@@ -2047,6 +2062,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
             (!params.site_id || i.site_id === params.site_id) &&
             (!params.artisan_id || i.artisan_id === params.artisan_id) &&
             (!params.client_id || i.client_id === params.client_id) &&
+            (!params.organization_id || data.sites.some((s) => s.id === i.site_id && s.organization_id === params.organization_id)) &&
             (!params.q ||
               `${i.description} ${i.city} ${i.postal_code}`.toLowerCase().includes(params.q.toLowerCase())),
         )
@@ -2081,7 +2097,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       const q = new URLSearchParams();
       q.set("limit", String(limit));
       if (params.cursor) q.set("cursor", params.cursor);
-      for (const key of ["status", "category", "urgency", "site_id", "artisan_id", "client_id", "created_from", "created_to", "q"] as const) {
+      for (const key of ["status", "category", "urgency", "site_id", "artisan_id", "client_id", "organization_id", "created_from", "created_to", "q"] as const) {
         const value = params[key];
         if (value) q.set(key, String(value));
       }
@@ -2167,6 +2183,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       if (params.approved !== undefined) search.set("approved", String(params.approved));
       if (params.role) search.set("role", params.role);
       if (params.owner_id) search.set("owner_id", params.owner_id);
+      if (params.for_intervention) search.set("for_intervention", params.for_intervention);
       const result = await api<DirectoryPage<K>>(`/api/admin/directory?${search}`);
       if (my !== seq.current) return null;
       setCapabilities((c) => ({ ...c, adminDirectory: "available" }));

@@ -194,6 +194,6 @@ test("câblage : le hook interroge les vraies routes via la session et la vue Cl
   assert.match(src, /artisanName=\{artisanName\}\s*onOpenDossier=\{openDossier\}/);
   // The session forwards client_id to the API (it was dropped before).
   const app = readFileSync("components/courant-app.tsx", "utf8");
-  assert.match(app, /\["status", "category", "urgency", "site_id", "artisan_id", "client_id", "created_from", "created_to", "q"\] as const/);
+  assert.match(app, /\["status", "category", "urgency", "site_id", "artisan_id", "client_id", "organization_id", "created_from", "created_to", "q"\] as const/);
   assert.match(app, /\(!params\.client_id \|\| i\.client_id === params\.client_id\)/);
 });

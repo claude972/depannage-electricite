@@ -68,7 +68,7 @@ test("F3 : confirmation explicite, charge utile figée, cible exacte affichée ;
   // Toute modification d’un champ annule la confirmation ouverte.
   assert.match(src, /const onInput = \(next: \{ basis\?: typeof basis; paymentId\?: string \}\) => \{ setConfirm\(null\);/);
   for (const setter of ["setInvoiceId", "setAmount", "setReason"]) assert.match(src, new RegExp(`const ${setter} = \\(v: string\\) => \\{ setConfirm\\(null\\);`));
-  assert.match(src, /const setBps = \(v: string\) => \{ setRateConfirm\(null\);/);
+  assert.match(src, /const setRate = \(v: string\) => \{ setRateConfirm\(null\);/);
   // request_id : celui du formulaire (même clé en cas de nouvel essai) ; renouvelé seulement après succès.
   for (const form of ["issueInvoice", "issueCreditNote"]) {
     const at = src.indexOf(`ctx.client.command.${form}({ ...confirm.payload })`);
@@ -121,4 +121,27 @@ test("F4: inherited names as label VALUES (« __proto__ », « constructor », �
     assert.ok(r.rows.every((row) => typeof row.value === "string" && !row.value.includes("function") && row.value !== "[object Object]"), bad);
     assert.equal(r.rows.some((row) => row.label === "Origine" || row.label === "Origine du taux"), false, `${bad} not shown as a label`);
   }
+});
+
+test("p6.2 : le taux se saisit en pourcentage, plafonné à 50 %, et la confirmation dit ce qui change", () => {
+  same(view.commissionRateBps("12,5"), { ok: true, bps: 1250 });
+  same(view.commissionRateBps(" 50 % "), { ok: true, bps: 5000 });
+  assert.equal(view.commissionRateBps("50,01").ok, false);
+  assert.equal(view.commissionRateBps("1000").ok, false, "l’ancienne saisie en points de base est refusée");
+  for (const bad of ["", "abc", "-1", "1,234"]) assert.equal(view.commissionRateBps(bad).ok, false, bad);
+  const lines = view.commissionSummary(3000, 1200, 1200).join(" ");
+  assert.match(lines, /Nouveau taux : 30 %/);
+  assert.match(lines, /Taux actuel : 12 %/);
+  assert.match(lines, /écart avec le taux actuel est important/);
+  assert.match(lines, /paiements par carte reste de 12 %/);
+});
+
+test("p6.7 / donnees.13 : la personne à facturer est nommée ; la mention de TVA absente est signalée sans bloquer", () => {
+  const subject = { subject_kind: "profile" as const, subject_id: PAY, name: "Lina Volcy", suggested_address: "1 rue X", recorded: false };
+  const missing = render(createElement(view.ReadinessResult, { readiness: { ready: false, missing: ["billing_contact"], preview: { billing_subject: subject } }, paymentId: PAY, busy: false, onIssue() {}, onRecheck() {}, onBilling() {} }));
+  assert.match(text(missing), /coordonnées de facturation manquantes : Lina Volcy/);
+  assert.match(missing, /data-finance-billing-subject/);
+  const warned = render(createElement(view.ReadinessResult, { readiness: { ready: true, missing: [], warnings: ["vat_exemption_note_missing"], preview: { total_cents: 100, tax_cents: 0, subtotal_cents: 100, billing_subject: null } }, paymentId: PAY, busy: false, onIssue() {}, onRecheck() {} }));
+  assert.match(warned, /data-finance-vat-warning/);
+  assert.match(text(warned), /Émettre/);
 });

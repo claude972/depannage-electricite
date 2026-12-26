@@ -9,7 +9,7 @@ import type { PlatformDemo } from "../../../lib/features/platform-operations/dem
 import { EmptyState, ErrorBox, Field, Gate, Loading, Pager, Panel, ReadOnly, commandRefused, dateTime, errorText, scopeKey, shortId, useLoad } from "./shared";
 import { ApiRequestError } from "../../app/api";
 import { platformMfaRequired } from "../../../shared/platform-mfa";
-import { PlatformMfaPanel } from "./platform-mfa-panel";
+import { PlatformMfaPanel, PlatformMfaStepUp } from "./platform-mfa-panel";
 import styles from "./platform-operations.module.css";
 
 export type PlatformOperatorsViewProps = { state: ContractState; unavailableMessage: string; scope: PlatformViewScope; client: PlatformClient; demo?: PlatformDemo; onNavigate?: (view: string, param?: string) => void };
@@ -45,6 +45,7 @@ function Inner({ scope, client, demo, onNavigate }: PlatformOperatorsViewProps) 
   }, [busy, mfaRequired, demo, list, me]);
   if (me.loading && !me.data) return <Loading label="Chargement des droits…" />;
   if (me.error && !me.data) return <ErrorBox message={me.error} onRetry={me.reload} />;
+  if (me.data?.mfa?.step_up_required) return <PlatformMfaStepUp userId={scope.userId} onVerified={() => { me.reload(); list.reload(); }} />;
   if (!me.data?.super_admin) return <div className="forbidden"><strong>Gestion des opérateurs réservée aux super administrateurs.</strong><p>Vos droits actuels : {me.data?.scopes.length ? me.data.scopes.map((s) => SCOPE_LABELS[s]).join(", ") : "aucun droit sur la plateforme"}.</p></div>;
   return (
     <div className={styles.view} data-module="platform-operations" data-platform-view="operators">

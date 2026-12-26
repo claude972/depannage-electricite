@@ -67,7 +67,7 @@ test("Chromium : « Non vérifié » avant lecture ; compteur > tableau ⇒ jama
     await page.locator("[data-pending]").first().waitFor();
     assert.equal(await page.locator("[data-kpi-pending]").innerText(), "9");
     assert.equal(await page.locator("[data-pending]").count(), 2);
-    assert.match(await page.locator("[data-more]").innerText(), /9 candidature\(s\) comptée\(s\), 2 affichable\(s\)/);
+    assert.match(await page.locator("[data-more]").innerText(), /2 candidatures affichées ici sur 9/);
     assert.equal(await page.locator("[data-empty]").count(), 0, "count > array ⇒ never « aucune »");
     // Identity change with a pending read ⇒ « Non vérifié », never the previous frame.
     await page.evaluate(() => { (window as unknown as { S: S }).S.hold = true; (window as unknown as { switchIdentity: () => void }).switchIdentity(); });

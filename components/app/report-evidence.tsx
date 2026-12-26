@@ -210,8 +210,8 @@ export function ReportReceiptForm({ revision, scope, busy, onSign }: { revision:
       <fieldset disabled={saving || busy} style={{ border: 0, padding: 0, margin: 0, minWidth: 0 }}>
         <legend style={{ fontWeight: 600, marginBottom: 8 }}>Accusé de réception du compte rendu</legend>
         <label style={{ display: "flex", gap: 8, alignItems: "flex-start", minHeight: 44 }}>
-          <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} data-report-receipt-ack style={{ marginTop: 4 }} />
-          <span>J’ai pris connaissance de ce compte rendu.</span>
+          <input type="checkbox" checked={checked} onChange={(e) => setChecked(e.target.checked)} data-report-receipt-ack style={{ marginTop: 4, flex: "none" }} />
+          <span style={{ flex: "1 1 0", minWidth: 0 }}>J’ai pris connaissance de ce compte rendu.</span>
         </label>
         <label className="field">
           <span>Votre nom (signature)</span>

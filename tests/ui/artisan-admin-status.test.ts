@@ -34,7 +34,7 @@ test("statut : libellé distinct et décisions autorisées par statut (soumis �
   ];
   for (const [status, approved, label, action] of cases) {
     const html = list([row(status, approved)]);
-    assert.match(html, new RegExp(`${label} — `), String(status));
+    assert.match(html, new RegExp(`${label} · inscrit le `), String(status));
     assert.deepEqual(buttons(html), action ? action.split("|") : [], String(status));
   }
 });
@@ -58,7 +58,7 @@ test("ADM-02 · décision négative : motif obligatoire, refus et réouverture d
   assert.doesNotMatch(src, /(?:approve|reactivate): \{[^}]*reasonRequired: true/);
   assert.match(src, /reject: \{[^}]*action: "request_changes",[^}]*definitive: true/);
   const refused = renderToString(createElement(f.ArtisanApplicationsList as never, { rows: [{ ...row("changes_requested"), refused: true }], truncated: false, limit: null, busy: false, onDecide: async () => {} } as never));
-  assert.match(refused, /<p>Candidature refusée(?:<!-- -->)? — /);
+  assert.match(refused, /<p>Candidature refusée(?:<!-- -->)? · inscrit le /);
   assert.deepEqual(buttons(refused), ["Rouvrir la candidature"]);
   assert.equal(f.parseArtisanApplications({ artisans: [{ ...row("changes_requested"), refused: true }] }).rows[0].refused, true);
   assert.equal(f.parseArtisanApplications({ artisans: [row("changes_requested")] }).rows[0].refused, undefined);

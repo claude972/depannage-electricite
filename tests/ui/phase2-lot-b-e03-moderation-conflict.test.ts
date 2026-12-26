@@ -30,11 +30,11 @@ window.scenarios = {
     btn(div, "Masquer").click(); await tick(20);
     version = 2; // another operator moderated meanwhile
     setInput(div.querySelector("textarea"), "Propos injurieux envers l’artisan");
-    btn(div, "Confirmer").click();
+    btn(div, "Masquer l’avis").click();
     await tick(300);
     const kept = div.querySelector("textarea")?.value ?? null;
     const alert = txt(div.querySelector("[role=alert]"));
-    btn(div, "Confirmer")?.click();
+    btn(div, "Masquer l’avis")?.click();
     await tick(300);
     return { posts: window.posts, kept, alert };
   },

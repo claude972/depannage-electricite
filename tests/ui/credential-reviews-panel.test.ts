@@ -150,7 +150,7 @@ test("historique paginé : before/next_before, jamais présenté comme exhaustif
   const h = harness({ reads: [res(200, page(120)), res(200, page(120, {}, 71)), res(200, page(121, {}, 21))] });
   await h.c.load();
   same([h.get().reviews.length, h.get().nextBefore], [50, 71]);
-  assert.match(render({ initial: h.get() }), /50 décision\(s\) affichée\(s\) sur 120\..*Afficher les décisions précédentes/);
+  assert.match(render({ initial: h.get() }), /50 décisions affichées sur 120\..*Afficher les décisions précédentes/);
   await h.c.more();
   same([h.get().reviews.length, h.get().nextBefore, h.calls.map((c) => c.before)], [100, 21, [null, 71]]);
   await h.c.more();

@@ -10,7 +10,7 @@ import styles from "./platform-operations.module.css";
 type Factor = { id: string; label: string };
 type Enrollment = { id: string; qr: string; secret: string };
 
-export function PlatformMfaPanel({ userId, onVerified }: { userId: string; onVerified: () => void }) {
+export function PlatformMfaPanel({ userId, onVerified, message = PLATFORM_MFA_MESSAGE }: { userId: string; onVerified: () => void; message?: string }) {
   const titleId = useId();
   const title = useRef<HTMLHeadingElement>(null);
   const mounted = useRef(false);
@@ -90,7 +90,7 @@ export function PlatformMfaPanel({ userId, onVerified }: { userId: string; onVer
   return (
     <section className={styles.panel} aria-labelledby={titleId} data-platform-mfa="">
       <h3 ref={title} tabIndex={-1} id={titleId}>Vérification à deux étapes</h3>
-      <p>{PLATFORM_MFA_MESSAGE}</p>
+      <p>{message}</p>
       {problem && <p className={styles.error} role="alert">{problem}</p>}
       {!factors && <div className={styles.actions}><button type="button" className={styles.button} onClick={() => void open()} disabled={busy}>Commencer la vérification</button></div>}
       {factors?.length === 0 && !enrollment && <>
@@ -123,4 +123,37 @@ export function PlatformMfaPanel({ userId, onVerified }: { userId: string; onVer
       </form>}
     </section>
   );
+}
+
+/** securite.3 — the account is protected by a second factor and this session has not given the code:
+ *  the server closes every administration right, so nothing else is shown (never an empty screen). */
+export function PlatformMfaStepUp({ userId, onVerified }: { userId: string; onVerified: () => void }) {
+  return (
+    <div className={styles.view} data-module="platform-operations" data-platform-mfa-step-up="">
+      <PlatformMfaPanel userId={userId} onVerified={onVerified} message="Votre compte est protégé par une vérification en deux étapes. Tant que le code n’est pas saisi dans cette session, vos droits d’administration restent fermés : dossiers, comptes et paiements ne sont pas affichés. Ouvrez votre application d’authentification et saisissez le code à six chiffres." />
+    </div>
+  );
+}
+
+/** p6.o3 — no second factor yet: said once, clearly, with what stays closed until it is set up. */
+export const MFA_CLOSED_WITHOUT_FACTOR = ["Factures, avoirs et coordonnées de facturation", "Décisions sur les litiges et les avis contestés", "Remboursements", "Droits des opérateurs et des super-administrateurs", "Commission et réglages de la plateforme", "Zone desservie et conditions de garantie"];
+export function PlatformMfaInvite({ userId, onVerified }: { userId: string; onVerified: () => void }) {
+  const [open, setOpen] = useState(false);
+  const id = useId();
+  if (open) return <div className={`${styles.view} ${styles.invite}`} data-module="platform-operations" data-platform-mfa-invite="open"><PlatformMfaPanel userId={userId} onVerified={onVerified} message="Il vous faut une application d’authentification sur votre téléphone. Elle affiche un code à six chiffres, demandé ensuite à chaque nouvelle connexion à l’administration." /></div>;
+  return (
+    <div className={`${styles.view} ${styles.invite}`} data-module="platform-operations" data-platform-mfa-invite="closed">
+      <section className={styles.panel} aria-labelledby={id}>
+        <h3 id={id}>Protégez votre compte d’administration</h3>
+        <p>La vérification en deux étapes n’est pas activée sur ce compte. Vous pouvez consulter l’administration, mais ces actions restent fermées tant qu’elle ne l’est pas :</p>
+        <ul className={styles.bullets}>{MFA_CLOSED_WITHOUT_FACTOR.map((line) => <li key={line}>{line}</li>)}</ul>
+        <div className={styles.actions}><button type="button" className={`${styles.button} ${styles.primary}`} onClick={() => setOpen(true)} data-platform-mfa-activate="">Activer la vérification en deux étapes</button></div>
+      </section>
+    </div>
+  );
+}
+
+/** A command refused until the second factor is verified (forms outside the finance screens). */
+export function PlatformMfaConfirm({ userId, onVerified }: { userId: string; onVerified: () => void }) {
+  return <div className={styles.view} data-module="platform-operations" data-platform-mfa-confirm=""><PlatformMfaPanel userId={userId} onVerified={onVerified} /></div>;
 }
