@@ -1714,7 +1714,8 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
     versions.some((v) => v.id === viewQuoteId) ? viewQuoteId : undefined,
   );
   const stage: TravelStage = ops?.travel_stage ?? i.travel_stage ?? "planned";
-  const canAppoint = ["assigned", "quoted", "accepted"].includes(i.status);
+  // The slot is settled before the trip: once on the way it no longer moves (the database refuses it too).
+  const canAppoint = ["assigned", "quoted", "accepted"].includes(i.status) && !(i.status === "accepted" && stage !== "planned");
   const canTravel = ["accepted", "in_progress"].includes(i.status);
   const canReport = ["in_progress", "completed", "paid"].includes(i.status);
   const state = session.capabilities.operations;
@@ -1784,7 +1785,7 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
             context={session.mutationContext}
             demo={session.mode === "demo"}
           />}
-          <AppointmentPanel
+          {i.status !== "cancelled" && <AppointmentPanel
             appointment={ops?.appointment ?? null}
             loaded={ops !== null}
             pending={pending}
@@ -1807,7 +1808,7 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
                 demo={session.mode === "demo"}
               />
             }
-          />
+          />}
           {canTravel && (
             <TravelPanel
               stage={stage}
@@ -2105,10 +2106,10 @@ function AppointmentPanel({
       )}
       {loaded && !pending && !editable && (
         <p className={styles.sectionNote} style={{ marginTop: 10 }}>
-          Le créneau ne se modifie qu’avant le début des travaux.
+          Le créneau ne se modifie qu’avant votre départ.
         </p>
       )}
-      {open && (
+      {open && editable && (
         <form onSubmit={submit} style={{ marginTop: 14 }}>
           <Field label="Début du créneau (heure de Martinique)" error={error}>
             <input

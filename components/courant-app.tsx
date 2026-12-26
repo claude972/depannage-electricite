@@ -1178,6 +1178,8 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         } else if (body.action === "save_appointment") {
           if (!["assigned", "quoted", "accepted"].includes(i.status))
             throw new Error("Un rendez-vous ne peut être fixé qu’avant le début des travaux.");
+          if (i.status === "accepted" && (entry.travel_stage ?? i.travel_stage ?? "planned") !== "planned")
+            throw new Error("L’artisan est déjà en route : le créneau ne peut plus être modifié.");
           if (Date.parse(body.ends_at) <= Date.parse(body.starts_at))
             throw new Error("La fin du créneau doit suivre son début.");
           entry.appointment = {

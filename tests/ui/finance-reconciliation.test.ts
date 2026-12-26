@@ -62,7 +62,7 @@ test("libellés : une observation n’est jamais un paiement, un versement ou un
   assert.match(m.REASON_LABEL.linked_transfer_observation, /n’est pas la preuve d’un versement bancaire/);
   assert.match(m.REASON_LABEL.aggregate_payout_unallocated, /jamais réparti entre dossiers/);
   assert.match(m.COPY.intro, /ni un paiement, ni un versement, ni un remboursement[\s\S]*Consulter cette page n’envoie rien au prestataire/);
-  assert.match(m.COPY.paging, /50 au plus[\s\S]*ni un solde/);
+  assert.match(m.COPY.paging, /50 au plus[\s\S]*pas un solde/);
   assert.equal(m.amountText(12345, "eur"), "123,45 €");
   assert.equal(m.amountText(5, "eur"), "0,05 €");
   assert.equal(m.amountText(500, "jpy"), "500 (plus petite unité) JPY");

@@ -63,6 +63,7 @@ import type {
   View,
 } from "../app/types";
 import { api } from "../app/api";
+import { siteAddressParts } from "../app/site-address";
 import { Icon } from "../app/icons";
 import { InstallPanel } from "../app/install-panel";
 import { AccountDataPanel } from "../features/account-data/account-data-panel";
@@ -3272,6 +3273,33 @@ function OrganizationRecord({
           <dd>{date(o.created_at)}</dd>
         </dl>
       </Panel>
+      <OrganizationList
+        session={session}
+        organization={o}
+        part="members"
+        title="Membres"
+        noun={{ one: "membre", many: "membres" }}
+        keyOf={(m) => m.user_id}
+        columns={[
+          { key: "name", label: "Nom", wide: true, render: (m) => <strong>{m.full_name || "Nom non renseigné"}</strong> },
+          { key: "role", label: "Rôle", render: (m) => ORGANIZATION_ROLE[m.role] ?? "Membre" },
+        ]}
+        empty="Aucun membre"
+      />
+      <OrganizationList
+        session={session}
+        organization={o}
+        part="sites"
+        title="Sites"
+        noun={{ one: "site", many: "sites" }}
+        keyOf={(site) => site.id}
+        columns={[
+          { key: "name", label: "Site", wide: true, render: (site) => <><strong>{site.name}</strong>{site.archived_at && <> <Tag tone="neutral">Archivé</Tag></>}</> },
+          { key: "city", label: "Commune", render: (site) => siteAddressParts(site.address)?.city || site.address },
+          { key: "type", label: "Type", render: (site) => SITE_TYPES[site.type] ?? "Autre" },
+        ]}
+        empty="Aucun site"
+      />
       <Panel title={`Dossiers de ${o.name}`} count={page?.page.total} intro="Demandes faites pour les sites de cette organisation, de la plus récente à la plus ancienne.">
         {page === undefined ? (
           <Loader label="Chargement des dossiers de l’organisation…" />
@@ -3306,6 +3334,80 @@ function OrganizationRecord({
           }}
           noun={{ one: "dossier", many: "dossiers" }}
         />
+      </Panel>
+    </div>
+  );
+}
+
+const ORGANIZATION_ROLE: Record<string, string> = { owner: "Propriétaire", manager: "Gestionnaire", viewer: "Lecture seule" };
+type OrganizationPart = {
+  members: { user_id: string; full_name: string | null; role: string };
+  sites: { id: string; name: string; type: string; address: string; archived_at: string | null };
+};
+/** Members or sites of one organisation, read page by page under the administrator's own rights. */
+function OrganizationList<P extends keyof OrganizationPart>({ session, organization: o, part, title, noun, keyOf, columns, empty }: {
+  session: Session;
+  organization: DirectoryOrganization;
+  part: P;
+  title: string;
+  noun: { one: string; many: string };
+  keyOf: (row: OrganizationPart[P]) => string;
+  columns: Column<OrganizationPart[P]>[];
+  empty: string;
+}) {
+  const demo = session.mode === "demo";
+  const [position, setPosition] = useState<PagePosition>(FIRST_PAGE);
+  const [previous, setPrevious] = useState<PagePosition[]>([]);
+  // undefined = loading, null = unavailable.
+  const [page, setPage] = useState<{ items: OrganizationPart[P][]; page: AdminInterventionsPage["page"] } | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (demo) return;
+    let active = true;
+    setPage(undefined);
+    api<{ items: OrganizationPart[P][]; page: AdminInterventionsPage["page"] }>(`/api/admin/organizations/${encodeURIComponent(o.id)}?part=${part}&offset=${position.offset}`)
+      .then((result) => active && setPage(result), () => active && setPage(null));
+    return () => {
+      active = false;
+    };
+  }, [demo, o.id, part, position, attempt]);
+  const rows = page?.items ?? [];
+  return (
+    <div data-organization-part={part}>
+      <Panel title={title} count={page?.page.total}>
+        {demo ? (
+          <div className={styles.panelBody}><DemoNote>Cette liste n’est pas disponible en démonstration.</DemoNote></div>
+        ) : page === undefined ? (
+          <Loader label="Chargement…" />
+        ) : page === null ? (
+          <div className={styles.panelBody}>
+            <Unavailable title="Liste indisponible" reason="La liste n’a pas pu être chargée. Réessayez dans un instant." onRetry={() => setAttempt((n) => n + 1)} />
+          </div>
+        ) : (
+          <DataTable caption={`${title} — ${o.name}`} rows={rows} keyOf={keyOf} columns={columns} empty={<Empty icon="building" title={empty} />} />
+        )}
+        {!demo && (
+          <DirectoryPager
+            directory={{
+              page,
+              rows,
+              position,
+              hasPrevious: previous.length > 0,
+              goNext: () => {
+                if (!page?.page.next_cursor) return;
+                setPrevious((stack) => [...stack, position]);
+                setPosition({ cursor: page.page.next_cursor, offset: position.offset + rows.length });
+              },
+              goPrevious: () => {
+                const last = previous[previous.length - 1];
+                if (!last) return;
+                setPrevious((stack) => stack.slice(0, -1));
+                setPosition(last);
+              },
+            }}
+            noun={noun}
+          />
+        )}
       </Panel>
     </div>
   );
@@ -3587,7 +3689,7 @@ function ClientsView({
           {organizationsBody}
           <DirectoryPager directory={organizations} noun={{ one: "organisation", many: "organisations" }} />
           <Basis>
-            {DIRECTORY_TOTAL_NOTE} Le propriétaire est nommé lorsqu’il figure dans la page de clients chargée ; sinon seul son identifiant abrégé est affiché. Les membres et sites des organisations ne sont pas transmis.
+            {DIRECTORY_TOTAL_NOTE} Le propriétaire est nommé lorsqu’il figure dans la page de clients chargée ; sinon ouvrez sa fiche. « Fiche et dossiers » montre les membres, les sites et les dossiers de l’organisation.
           </Basis>
         </Panel>
       </div>

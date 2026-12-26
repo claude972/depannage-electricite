@@ -1012,7 +1012,9 @@ function DetailView({
     return <DossierPhoto key={d.id} id={d.id} label={`${origin}, le ${dateTime(d.created_at)}`} caption={`${origin} · ${dateTime(d.created_at)}${demo ? ` · ${d.name}` : ""}`} context={demo ? undefined : session.mutationContext} />;
   };
   const stepIndex = currentStepIndex(i.status, i.paid_at);
-  const canSchedule = ["assigned", "quoted", "accepted"].includes(i.status);
+  // The slot is settled before the trip: once the artisan is on the way it no longer moves.
+  const travelling = i.status === "accepted" && (ops?.travel_stage || i.travel_stage || "planned") !== "planned";
+  const canSchedule = ["assigned", "quoted", "accepted"].includes(i.status) && !travelling;
   const slotOrigin = appointmentOrigin({ updatedBy: ops?.appointment?.updated_by, viewerId: session.profileId, artisanId: i.artisan_id, editable: canSchedule });
   const travelStage = ops?.travel_stage || i.travel_stage || "planned";
   const opsState = session.capabilities.operations;
@@ -1432,7 +1434,7 @@ function DetailView({
         )}
       </section>
 
-      <div className={styles.cardHead}>
+      {i.status !== "cancelled" && <><div className={styles.cardHead}>
         <h2>
           <Icon name="calendar" size={20} />
           Rendez-vous
@@ -1501,12 +1503,14 @@ function DetailView({
               <p className="form-note">
                 {["requested"].includes(i.status)
                   ? "Le créneau se fixe une fois un artisan attribué."
-                  : "Le créneau ne peut plus être modifié : l’intervention a démarré ou est clôturée."}
+                  : travelling
+                    ? "Le créneau ne peut plus être modifié : l’artisan est en route ou sur place."
+                    : "Le créneau ne peut plus être modifié : l’intervention a démarré ou est clôturée."}
               </p>
             )}
           </>
         )}
-      </section>
+      </section></>}
 
       {["accepted", "in_progress"].includes(i.status) && (
         <>
