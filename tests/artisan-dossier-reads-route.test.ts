@@ -11,7 +11,7 @@ const get = async (file: string, answers: Record<string, Rpc>, id = JOB) => {
   // Every table read of the operations route answers empty, except the dossier itself.
   const table = (name: string) => {
     const chain: Record<string, unknown> = { maybeSingle: async () => ({ data: name === "interventions" ? { id: JOB, travel_stage: "planned", report_evidence_required: false } : null, error: null }), limit: async () => ({ data: [], error: null }) };
-    for (const k of ["select", "eq", "order"]) chain[k] = () => chain;
+    for (const k of ["select", "eq", "in", "order"]) chain[k] = () => chain;
     return chain;
   };
   const db = { from: table, rpc: async (name: string, args: unknown) => { calls.push({ name, args }); const a = answers[name] ?? {}; return { data: a.data ?? null, error: a.error ?? null }; } };
