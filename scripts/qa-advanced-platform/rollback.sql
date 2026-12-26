@@ -135,15 +135,21 @@ begin
  perform pg_temp.qa_note(format('run %s ; admins avant recette : %s', run, admins_before));
 end $$;
 
--- Artisans QA approuvés par le super admin temporaire (SIRET synthétiques dérivés du run).
+-- Artisans QA approuvés par le super admin temporaire (SIRET synthétiques dérivés du run, clé de
+-- contrôle juste, et trois pièces obligatoires sans fichier : migration 20261226120002).
 do $$
-declare a text; k text; siret text; i integer := 0;
+declare a text; k text; siret text; piece text; doc uuid; i integer := 0;
 begin
  foreach k in array array['artisan','otherArtisan'] loop
   i := i+1;
-  siret := lpad(((('x'||left(md5(pg_temp.qa_get('run')||k),12))::bit(48)::bigint) % 10000000000000)::text, 14, '7');
+  siret := lpad(((('x'||left(md5(pg_temp.qa_get('run')||k),12))::bit(48)::bigint) % 1000000000000)::text, 13, '7');
+  select siret||c into siret from generate_series(0,9) c where public.siret_key_valid(siret||c) limit 1;
   perform pg_temp.qa_set(k||'_siret', siret);
   perform pg_temp.qa_call(pg_temp.qa_id(k),'authenticated',format($q$select public.save_artisan_profile('Entreprise QA %s',%L,'EI',0,'12 rue du Test QA',array['97200'],array['panel']) v$q$, i, siret));
+  foreach piece in array array['registration','liability','qualification'] loop
+   insert into public.documents(owner_id,name,path,mime_type) values(pg_temp.qa_id(k),'QA pièce.pdf',pg_temp.qa_id(k)::text||'/'||gen_random_uuid()::text,'application/pdf') returning id into doc;
+   perform pg_temp.qa_call(pg_temp.qa_id(k),'authenticated',format('select public.link_artisan_credential(%L,%L,null) v', doc, piece));
+  end loop;
   perform pg_temp.qa_call(pg_temp.qa_id(k),'authenticated','select public.submit_artisan_application() v');
   perform pg_temp.qa_exec(pg_temp.qa_id('admin'),'authenticated',format('select public.decide_artisan_application(%1$L,''approve'',(select application_version from public.artisan_profiles where user_id=%1$L),gen_random_uuid())', pg_temp.qa_id(k)));
   perform pg_temp.qa_call(pg_temp.qa_id(k),'authenticated','select public.set_artisan_availability(true) v');
@@ -755,7 +761,7 @@ begin
  v := pg_temp.qa_call(artisan,'authenticated',format($q$select public.propose_quote_amendment(%L,'[{"label":"Câblage","quantity":1,"unit_price_cents":7000}]'::jsonb,20,'Travaux supplémentaires constatés sur place',null) v$q$,bq));
  over := (v->>'id')::uuid;
  perform pg_temp.qa_refused(viewer,'authenticated',format($q$select public.decide_quote_amendment(%L,'accepted','')$q$,over),'42501','015 viewer : décision d’avenant');
- perform pg_temp.qa_refused(manager,'authenticated',format($q$select public.decide_quote_amendment(%L,'accepted','')$q$,over),'P0001','015 seuil d’approbation du site bloque l’acceptation');
+ perform pg_temp.qa_refused(delegate,'authenticated',format($q$select public.decide_quote_amendment(%L,'accepted','')$q$,over),'P0001','015 seuil d’approbation du site bloque l’acceptation par un gestionnaire sans le rôle requis');
  perform pg_temp.qa_check((select status from public.quote_amendments where id=over)='proposed', '015 avenant au-delà du seuil reste proposé');
  perform pg_temp.qa_check((pg_temp.qa_call(manager,'authenticated',format($q$select public.decide_quote_amendment(%L,'rejected','Au-delà du seuil') v$q$,over)))->>'status'='rejected', '015 avenant rejeté explicitement');
  delete from public.organization_members where organization_id=org and user_id=viewer;
