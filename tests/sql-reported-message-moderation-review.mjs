@@ -38,7 +38,10 @@ try {
   const alerts = (await db.query("select recipient_id,title,body,payload,support_ticket_id from public.notifications where payload->>'subject'='message_reported'")).rows;
   assert.deepEqual(alerts.map(a => a.recipient_id).sort(), [admin.id, enrolled.id, reader.id, agent.id].sort());
   assert.ok(alerts.every(a => a.support_ticket_id === ticket && !JSON.stringify(a).includes("Texte déplacé")));
-  assert.equal(await asUser(db, admin, "select count(*)::int v from public.notifications where payload->>'subject'='message_reported'"), 1);
+  for (const recipient of [admin, enrolled, reader, agent, client, artisan]) {
+    const expected = recipient === client || recipient === artisan ? 0 : 1;
+    assert.equal(await asUser(db, recipient, "select count(*)::int v from public.notifications where payload->>'subject'='message_reported'"), expected);
+  }
   await asUser(db, client, "select public.block_message_author($1) v", [message]);
   assert.equal((await one("select count(*)::int n from public.notifications where payload->>'subject'='user_blocked'")).n, 4);
   console.log("PASS: a report and a block notify the administration once each, without the text of the message");
@@ -95,6 +98,15 @@ try {
   // A removed message cannot be reported again; a photo without text and a very long text come back whole.
   await asUser(db, client, "select public.unblock_user($1) v", [artisan.id]);
   await db.exec("delete from public.action_limits");
+  const photoOnly = randomUUID();
+  await asUser(db, artisan, "select to_jsonb(public.send_message_with_photo($1,$2,$3,'')) v", [photoOnly, job, photo]);
+  const photoTicket = (await report(client, photoOnly)).ticket_id, photoQuote = await quoteOf(photoTicket);
+  await act(admin, photoTicket, "remove");
+  assert.deepEqual(await files(client, path), { documents: 0, objects: 0 });
+  assert.equal((await bodyOf(client, photoOnly)).body, REMOVED);
+  assert.ok((await quoteOf(photoTicket)).endsWith(`« ${REMOVED} »`));
+  await act(admin, photoTicket, "restore");
+  assert.deepEqual([(await bodyOf(client, photoOnly)).body, (await bodyOf(client, photoOnly)).attachment_id, await quoteOf(photoTicket)], ["", photo, photoQuote]);
   const long = "é".repeat(4000), second = (await asUser(db, artisan, "select to_jsonb(public.send_message($1,$2,$3)) v", [job, long, randomUUID()])).id;
   const longTicket = (await report(client, second)).ticket_id, longQuote = await quoteOf(longTicket);
   await act(admin, longTicket, "remove");

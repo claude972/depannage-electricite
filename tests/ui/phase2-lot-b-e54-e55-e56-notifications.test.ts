@@ -30,6 +30,7 @@ function mount(server) {
       features: { notifications: client }, mutationContext: { generation: () => 1, userId: () => "c0000000-0000-4000-8000-000000000001" },
       reprobeFeature: async (key) => { if (key === "notifications") { calls.summary++; await client.summary(); } },
       openIntervention: () => {},
+      go: (...args) => { calls.destination = args; },
     }, { get: (t, k) => (k in t ? t[k] : typeof k === "string" ? () => null : undefined) });
     return h(NotificationsPage, { session });
   }
@@ -37,6 +38,13 @@ function mount(server) {
   return { div, calls };
 }
 window.scenarios = {
+  async moderation() {
+    const alert = { ...row(1), kind: "support_status_changed", title: "Message signalé", payload: { subject: "message_reported" }, support_ticket_id: "44444444-4444-4444-8444-444444444444" };
+    const { div, calls } = mount(async () => ({ notifications: [alert], page: { limit: 25, total: 1, has_more: false, next_cursor: null }, unread_count: 1, filters: { unread: false } }));
+    await until(() => btn(div, "Voir la demande"));
+    btn(div, "Voir la demande").click();
+    return calls.destination;
+  },
   async e56() {
     let expired = false;
     const server = async (path) => {
@@ -118,6 +126,13 @@ test("E54 · 503 à la sauvegarde ⇒ centre et formulaire conservés, saisie ga
     assert.equal(r.form, true, "le formulaire reste affiché");
     assert.equal(r.unchecked, true, "la modification saisie est conservée");
     assert.match(r.alert, /indisponible|Réessayez/i);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test("une alerte de signalement ouvre la demande dans la file d’assistance", { skip }, async () => {
+  await withScenarios(ENTRY, async (run, { errors }) => {
+    assert.deepEqual(await run("moderation"), ["support-queue", "44444444-4444-4444-8444-444444444444"]);
     assert.deepEqual(errors, []);
   });
 });

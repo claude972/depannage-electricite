@@ -144,6 +144,20 @@ window.scenarios = {
     const list = div.querySelector(".message-history");
     return { overflows: list.scrollHeight > list.clientHeight + 100, top: list.scrollTop };
   },
+  async blockedWhileSending() {
+    const div = open([msg(1)], { onSubmit: async () => { safety.writing_blocked = true; return false; } });
+    await until(() => div.querySelector("#message-body"));
+    setInput(div.querySelector("#message-body"), "  Texte à garder.  ");
+    await tick(50);
+    div.querySelector(".message-compose button[type=submit]").click();
+    await until(() => div.querySelector("[data-message-writing-blocked]"));
+    const draft = div.querySelector("textarea[readonly]");
+    if (!draft) return null;
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: undefined });
+    btn(div, "Copier mon texte").click();
+    await tick(50);
+    return { text: draft.value, selected: draft.value.slice(draft.selectionStart, draft.selectionEnd), sends: sends.length, writable: !!div.querySelector("#message-body") };
+  },
   async refused() {
     const div = open([msg(1)]);
     safety = { ...safety, writing_blocked: true };
@@ -193,6 +207,7 @@ test("the conversation: read once shown, time, lost reply, report and block", { 
     assert.equal(older.overflows, true);
     assert.ok(older.top < 50, `older messages asked for are shown, not skipped (${older.top})`);
 
+    assert.deepEqual(await run("blockedWhileSending"), { text: "  Texte à garder.  ", selected: "  Texte à garder.  ", sends: 1, writable: false });
     const refused = await run("refused");
     assert.match(refused.note, /a bloqué vos messages/);
     assert.equal(refused.compose || refused.photo || refused.rule, false);

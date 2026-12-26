@@ -55,7 +55,7 @@ function ConversationThread({id,token,profileId}:{id:string;token:string;profile
   const refused=safety.safety?.writing_blocked===true, writable=!closed&&!waiting&&!refused;
   // Réponse d’envoi perdue, mais message arrivé : le brouillon n’invite pas à l’envoyer deux fois.
   const arrived=!busy&&Boolean(intent.current&&messages.some(item=>item.id===intent.current?.id));
-  useEffect(()=>{if(!arrived)return;intent.current=null;setBody('');setError(null);},[arrived]);
+  useEffect(()=>{if(!arrived)return;const sentBody=intent.current?.body;intent.current=null;setBody(current=>current.trim()===sentBody?'':current);setError(null);},[arrived]);
   // Identité des participants (client, artisan attribué) ; sans elle le libellé générique reste affiché.
   const people=useResource('/api/interventions/'+id+'/operations',participantsView,token,profileId).data?.participants??[];
   function author(authorId:string){
@@ -105,6 +105,11 @@ function ConversationThread({id,token,profileId}:{id:string;token:string;profile
       {closed?<Copy kind="muted">Ce dossier est annulé : la conversation reste lisible, sans nouvel envoi. Pour toute question, écrivez à l’assistance depuis le dossier.</Copy>
         :waiting?<Copy kind="muted">Vous pourrez écrire ici dès qu’un artisan sera attribué au dossier.</Copy>
         :refused?<Copy>{SAFETY_COPY.writingBlocked}</Copy>:null}
+      {refused&&!!body.trim()&&<Card>
+        <Copy kind="label">{SAFETY_COPY.draftLabel}</Copy>
+        <Copy>{SAFETY_COPY.draftKept}</Copy>
+        <Copy selectable>{body}</Copy>
+      </Card>}
       {writable&&<>
         <Field label="Votre message" value={body} onChangeText={setBody} multiline maxLength={4000} editable={!busy}/>
         <Action label={busy?'Envoi…':'Envoyer'} disabled={busy||!body.trim()} onPress={()=>void send()}/>

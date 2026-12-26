@@ -172,3 +172,35 @@ test("p6.14 : les libellés des étapes du client ne se touchent pas à 390 px",
     assert.ok(gaps.every((g: number) => g >= 3), JSON.stringify(gaps));
   });
 });
+
+for (const view of ["admin-messages", "support-queue"]) {
+  test("signalement dans " + view + " : lecture, retrait motivé et rétablissement", { skip }, async () => {
+    await mounted(`window.view = "${view}"; window.param = "${D}";
+const ticket = { id: window.param, creator_id: "${C}", creator_name: "Marie Test", creator_role: "client", intervention_id: "${O}", subject: "Message signalé, dossier TEST", status: "open", version: 1, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-24T10:00:00Z" };
+window.seed = { session: { platformAccess: { capabilities: { support: true, support_status: true } }, loadSupportTicket: async () => ({ ticket, events: [], messages: [], permissions: { can_set_status: true, can_reply: true }, page: { total_messages: 0, total_events: 0, has_more: false, next_after_version: null } }) } };
+window.commands = [];
+const message = { id: "${C}", intervention_id: "${O}", reference: "TEST", author_name: "Exemple", created_at: ticket.created_at, body: "${LONG}", photo: false, reports: 1, removal: null };
+window.respond = (url, init) => {
+  if (url !== "/api/support/" + window.param + "/message") return Response.json({ error: "Indisponible" }, { status: 503 });
+  if (init.body) {
+    const cmd = JSON.parse(init.body); window.commands.push(cmd);
+    message.removal = cmd.action === "remove" ? { reason: cmd.reason, removed_at: ticket.updated_at, removed_by: "Admin" } : null;
+  }
+  return Response.json({ can_moderate: true, message });
+};`, async (page) => {
+      const button = (name: string) => page.getByRole("button", { name, exact: true });
+      const reason = page.getByLabel("Motif du retrait", { exact: true });
+      await reason.waitFor();
+      assert.equal(await button("Retirer le message").isDisabled(), true);
+      await reason.fill("Insultes");
+      await button("Retirer le message").click();
+      assert.deepEqual(await page.evaluate("window.commands"), []);
+      await button("Confirmer le retrait").click();
+      await button("Rétablir le message").click();
+      await button("Confirmer le rétablissement").click();
+      await reason.waitFor();
+      assert.deepEqual(await page.evaluate("window.commands"), [{ action: "remove", reason: "Insultes" }, { action: "restore", reason: "" }]);
+      assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth));
+    }, view === "admin-messages" ? 390 : 1280);
+  });
+}

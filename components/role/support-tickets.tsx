@@ -1,4 +1,5 @@
 "use client";
+import { ReportedMessage } from "../features/message-safety/reported-message";
 // Assistance privée persistante (contrat WEB-PWA-SUPPORT-001), partagée par les espaces
 // particulier, artisan et entreprise. Tout passe par session.loadSupportTickets /
 // loadSupportTicket / createSupportTicket / supportCommand ; aucun état n'est imposé par
@@ -920,6 +921,7 @@ function TicketDetail({
         <span>{HONEST_NOTE}</span>
       </div>
 
+      {queue === "all" && <ReportedMessage key={reloadKey} session={session} ticket={ticket} onChanged={reread} />}
       <section className="panel" aria-labelledby="support-history-title">
         <h2 id="support-history-title" style={{ fontSize: 17, marginBottom: 12 }}>
           Historique

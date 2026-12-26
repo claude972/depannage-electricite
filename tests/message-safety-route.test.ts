@@ -79,3 +79,44 @@ test("the screen offers only what the server allows, and nothing on an unusable 
   assert.equal(parseMessageSafety({ writing_blocked: false }), null);
   assert.equal(parseMessageSafety("x"), null);
 });
+
+test("moderation: the original, private photo, permission checks and confirmed state", async () => {
+  const stamp = "2026-12-26T14:00:00+00:00";
+  const message = { id: MESSAGE, intervention_id: JOB, author_name: "Exemple", author_role: "artisan", reference: "INT-200000", body: "Contenu", photo_path: "private/photo.jpg", created_at: stamp, removal: null, reports: 1 };
+  const removed = { ...message, removal: { removed_at: stamp, removed_by: "Agent", reason: "Insultes" } };
+  const calls: unknown[] = [], signed: string[] = [];
+  let denied = true;
+  const db = { rpc: async (name: string, args: Record<string, unknown>) => {
+    calls.push([name, args]);
+    return denied ? { error: { code: "42501" } } : { data: { can_moderate: true, message: args.p_action === "remove" ? removed : message } };
+  } };
+  const route = loadModule("app/api/support/[id]/message/route.ts", {
+    "@/lib/supabase/server": { ...fakeServerHelpers({ db }), adminClient: () => db },
+    "@/lib/features/documents/signed-url": { signPrivateDocument: async (_db: unknown, path: string) => { signed.push(path); return "https://example.test/signed"; } },
+  });
+  const call = (query = "", body?: unknown) => {
+    const method = body === undefined ? "GET" : "POST";
+    const request = new Request("https://app.example/api/support/" + TICKET + "/message" + query, {
+      method, headers: { "content-type": "application/json", origin: "https://app.example" }, body: JSON.stringify(body),
+    });
+    return (route[method] as (request: Request, context: unknown) => Promise<Response>)(request, { params: Promise.resolve({ id: TICKET }) });
+  };
+  assert.equal((await call("?photo=1")).status, 403);
+  assert.deepEqual(signed, []);
+  denied = false;
+  const response = await call();
+  assert.equal(response.headers.get("cache-control"), "private, no-store");
+  const { photo_path, ...visible } = message;
+  assert.deepEqual(await response.json(), { can_moderate: true, message: { ...visible, photo: true } });
+  assert.equal((await call("?photo=1")).status, 200);
+  assert.deepEqual(signed, [photo_path]);
+  assert.equal((await call("?photo=1&x=1")).status, 422);
+  assert.equal((await call("", { action: "remove", reason: "  " })).status, 422);
+  assert.equal(calls.length, 3);
+  assert.equal((await (await call("", { action: "remove", reason: " Insultes " })).json()).message.removal.reason, "Insultes");
+  assert.equal((await (await call("", { action: "restore" })).json()).message.removal, null);
+  assert.deepEqual(plain(calls.slice(-2)), [
+    ["moderate_reported_message", { p_ticket: TICKET, p_action: "remove", p_reason: "Insultes" }],
+    ["moderate_reported_message", { p_ticket: TICKET, p_action: "restore", p_reason: "" }],
+  ]);
+});
