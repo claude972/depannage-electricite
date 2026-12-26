@@ -195,3 +195,120 @@ window.seed.session.loadArtisanDossier = async () => ({ artisan_profile: { user_
     assert.match(await page.evaluate("document.body.innerText") as string, /Votre candidature est en cours d’examen/);
   });
 });
+
+const OFFER = (n: number) => ({ id: `30000000-0000-4000-8000-${String(n).padStart(12, "0")}`, category: "socket", city: "Fort-de-France", postal_code: "972**", urgency: "urgent", status: "requested", estimate_min_cents: 8000, estimate_max_cents: 18000, created_at: "2026-11-06T12:00:00+00:00" });
+const PROFILE = { user_id: "a0000000-0000-4000-8000-000000000001", company_name: "Atelier Recette", siret: "", legal_status: "SAS ou SASU", employee_count: 3, address: "3 rue des Ateliers, Fort-de-France", postal_codes: ["97200"], categories: ["panel"], available: true, application_status: "approved" };
+const PAGE = (items: unknown[], eligible = true) => ({ items, eligible, captured_at: "2026-11-06T12:30:00+00:00", page: { limit: 50, has_more: false, next_cursor: null }, projection: "anonymized", order: "oldest_first", distance: "not_calculated" });
+const missions = (list: unknown, profile: object = {}, more = "") => setup({}, {}, `
+window.view = "missions"; window.param = ""; window.seed.data.interventions = []; window.actions = []; window.commands = [];
+window.seed.session.loadArtisanDossier = async () => ({ artisan_profile: { ...${JSON.stringify(PROFILE)}, ...${JSON.stringify(profile)} }, credentials: [] });
+window.seed.session.artisanCommand = async (body) => { window.commands.push(body); return true; };
+window.seed.session.action = async (id, a) => { window.actions.push([id, a]); return true; };
+window.respond = async (url) => {
+  if (url.startsWith("/api/artisan/missions?id=")) return json({ ...${JSON.stringify(PAGE([]))}, items: [${JSON.stringify(OFFER(0))}].map((o) => ({ ...o, id: new URL(url, "http://x").searchParams.get("id") })), net_estimate: null });
+  if (url.startsWith("/api/artisan/missions")) return json(${JSON.stringify(list)});
+  if (url === "/api/payments/connect") return json({ linked: true, transfers: "inactive", message: "" });
+  return json({ error: "x" }, 503);
+};
+${more}`);
+
+test("p4.1, p4.4, paiement.2 : l’offre touchée s’ouvre sous sa ligne, visible ; accepter se confirme", { skip }, async () => {
+  await withPage(missions(PAGE(Array.from({ length: 13 }, (_, n) => OFFER(n + 1)))), async (page) => {
+    const last = page.locator("[data-available-offer]").last();
+    await last.click();
+    const accept = page.locator("[data-available-accept]");
+    await accept.waitFor();
+    const summary = page.locator("[data-available-point=ready]");
+    const box = (await summary.boundingBox())!;
+    assert.ok(box.y >= 0 && box.y < 844, `résumé visible (y = ${box.y})`);
+    assert.equal(await page.evaluate("document.activeElement.hasAttribute('data-available-point')"), true, "focus sur le résumé");
+    assert.equal(await last.evaluate((el: Element) => el.closest("li")?.querySelector("[data-available-point]") !== null), true, "sous la ligne touchée");
+    await accept.click();
+    assert.deepEqual(await page.evaluate("window.actions"), [], "rien n’est envoyé avant la confirmation");
+    await page.getByRole("button", { name: "Annuler" }).click();
+    await accept.click();
+    await page.locator("[data-available-accept-confirm]").click();
+    await page.waitForFunction("window.actions.length === 1");
+    assert.deepEqual(await page.evaluate("window.actions[0]"), [OFFER(13).id, "accept_mission"]);
+    assert.match(await page.locator("[data-payout-warning]").innerText(), /compte de versement est incomplet/);
+  });
+});
+test("p3.7 : approuvé mais indisponible ⇒ la vraie raison et le bouton pour l’activer", { skip }, async () => {
+  await withPage(missions(PAGE([], false), { available: false }), async (page) => {
+    const why = page.locator("[data-available-ineligible]");
+    await why.waitFor();
+    assert.match(await why.innerText(), /Votre compte est approuvé\. Activez votre disponibilité/);
+    await why.getByRole("button", { name: "Activer ma disponibilité" }).click();
+    assert.deepEqual(await page.evaluate("window.commands"), [{ action: "set_availability", available: true }]);
+  });
+});
+test("p3.2 à p3.5 : SIRET collé avec espaces, clé fausse refusée ; pièce envoyée et ajoutée en une fois", { skip }, async () => {
+  const more = (view: string) => `window.view = "${view}"; const upload = window.respond; window.respond = async (url, init) => url === "/api/documents" && init?.method === "POST" ? json({ document: { id: "b2000000-0000-4000-8000-000000000001", name: "kbis.pdf", mime_type: "application/pdf", created_at: "2026-11-05T10:00:00Z" } }, 201) : upload(url);`;
+  await withPage(missions(PAGE([]), { application_status: "draft" }, more("application")), async (page) => {
+    const siret = page.getByLabel(/^SIRET/);
+    await siret.fill("123 456 789 01234");
+    assert.equal(await siret.inputValue(), "12345678901234", "aucun chiffre perdu");
+    await page.getByRole("button", { name: /Enregistrer le brouillon/ }).first().click();
+    assert.match(await page.evaluate("document.body.innerText") as string, /Ce SIRET n’est pas valide : vérifiez les 14 chiffres\./);
+    assert.deepEqual(await page.evaluate("window.commands"), []);
+    const order = await page.locator("section[aria-labelledby^='app-s']").evaluateAll((els: Element[]) => els.map((el) => [el.getAttribute("aria-labelledby"), el.getBoundingClientRect().top] as const).sort((a, b) => a[1] - b[1]).map(([id]) => id));
+    assert.deepEqual(order, ["app-s1", "app-s2", "app-s3", "app-s4", "app-s5"], "sections dans l’ordre à 390 px");
+  });
+  await withPage(missions(PAGE([]), { application_status: "draft" }, more("documents")), async (page) => {
+    await page.getByRole("button", { name: /Ajouter le document/ }).first().click();
+    const title = page.locator("#link-credential");
+    assert.equal(await page.evaluate("document.activeElement.id"), "link-credential");
+    assert.ok((await title.boundingBox())!.y < 844, "le formulaire est à l’écran");
+    const form = page.locator("form[aria-labelledby=link-credential]");
+    await form.locator("input[type=file]").setInputFiles({ name: "kbis.pdf", mimeType: "application/pdf", buffer: Buffer.from("%PDF-1.4 test") });
+    await form.getByLabel(/Date d’expiration/).fill("2027-06-30");
+    await form.getByRole("button", { name: "Envoyer le document" }).click();
+    await page.waitForFunction("window.commands.length === 1");
+    assert.deepEqual(await page.evaluate("window.commands"), [{ action: "link_credential", document_id: "b2000000-0000-4000-8000-000000000001", kind: "registration", expires_on: "2027-06-30" }]);
+  });
+});
+test("p3.11 : liste vide avec un rayon actif ⇒ le rayon est nommé et s’efface sur place", { skip }, async () => {
+  const more = `
+let pref = { reference_code: "97209", radius_km: 5, version: 3 }; window.radiusPosts = [];
+const others = window.respond;
+window.respond = async (url, init) => {
+  if (!url.startsWith("/api/artisan/mission-radius")) return others(url);
+  if (init?.method === "POST") { window.radiusPosts.push(JSON.parse(init.body)); pref = { reference_code: null, radius_km: null, version: 4 }; }
+  return json({ preference: pref, options: [{ code: "97209", name: "Fort-de-France" }, { code: "97213", name: "Le Lamentin" }], source: { url: "https://geo.api.gouv.fr/communes", retrieved_at: "2026-11-01" }, basis: "commune_centres", unknown_postal_policy: "postal_only" });
+};`;
+  await withPage(missions(PAGE([]), {}, more), async (page) => {
+    const empty = page.locator("[data-available-empty=radius]");
+    await empty.waitFor();
+    assert.match(await empty.innerText(), /Aucune offre dans un rayon de 5 km autour de Fort-de-France/);
+    await empty.getByRole("button", { name: "Effacer le rayon" }).click();
+    await page.waitForFunction("window.radiusPosts.length === 1");
+    assert.equal((await page.evaluate("window.radiusPosts[0].radius_km")) as null, null);
+    await empty.waitFor({ state: "detached" });
+  });
+});
+test("p3.8, p4.3 : accueil ⇒ refus annoncé sans consigne périmée ; mission d’équipe ouverte d’un geste", { skip }, async () => {
+  const TEAM = "70000000-0000-4000-8000-000000000001", JOB = "20000000-0000-4000-8000-000000000001", at = "2026-12-20T10:00:00.000Z";
+  const row = { id: TEAM, name: "Équipe Nord", owner_id: "a0000000-0000-4000-8000-000000000009", version: 4, role: "technician", active: true };
+  const assignment = { version: 1, technician_id: "a0000000-0000-4000-8000-000000000001", state: "assigned", updated_at: at };
+  const mission = { team_id: TEAM, intervention: { id: JOB, category: "panel", status: "accepted", description: "Le tableau disjoncte.", address: "12 rue des Alizés", postal_code: "97200", city: "Fort-de-France", access_details: "Portail bleu" }, appointment: null, assignment: { ...assignment, note: "" }, holder: { full_name: "Paul Titulaire", phone: "0696 00 00 01" }, client_phone: null, permissions: { can_assign: false, can_acknowledge: true, can_complete: false } };
+  const more = `window.view = "overview";
+const others = window.respond;
+window.respond = async (url) => {
+  if (url.startsWith("/api/provider-team-invitations")) return json({ records: [], next_after: null });
+  if (url.includes("/missions/")) return json(${JSON.stringify(mission)});
+  if (url.startsWith("/api/provider-teams/")) { const section = new URL(url, "http://x").searchParams.get("section"); return json({ team: ${JSON.stringify(row)}, section, records: section === "missions" ? [${JSON.stringify({ id: JOB, category: "panel", status: "accepted", city: "Fort-de-France", assignment })}] : [], next_after: null }); }
+  if (url.startsWith("/api/provider-teams")) return json({ records: [${JSON.stringify(row)}], next_after: null });
+  return others(url);
+};`;
+  const refused = more + `window.seed.session.profile = { id: window.uid, role: "artisan", full_name: "A", phone: "", created_at: "2024-01-15T10:00:00Z", artisan_approved: false };`;
+  await withPage(missions(PAGE([]), { application_status: "changes_requested", refused_at: at }, refused), async (page) => {
+    await page.getByText("Votre candidature a été refusée").waitFor();
+    assert.doesNotMatch(await page.evaluate("document.body.innerText") as string, /soumettez-le à nouveau/);
+    await page.getByRole("button", { name: "Voir le motif" }).waitFor();
+  });
+  await withPage(missions(PAGE([]), {}, more), async (page) => {
+    await page.locator("[data-team-missions] button").first().click();
+    await page.getByText("Portail bleu").waitFor();
+    assert.equal(await page.locator('a[href="tel:0696000001"]').count(), 1, "téléphone du titulaire");
+  });
+});
