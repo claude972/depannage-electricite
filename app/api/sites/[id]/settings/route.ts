@@ -9,7 +9,7 @@ function refuseQuery(request: Request) {
 
 export async function GET(request: Request, context: RouteContext) {
   try {
-    const { db } = await authenticatedClient(request);
+    const { db, user } = await authenticatedClient(request);
     refuseQuery(request);
     const id = await routeId(context);
     const result = await db.from("sites").select(siteColumns).eq("id", id).maybeSingle();
@@ -20,7 +20,14 @@ export async function GET(request: Request, context: RouteContext) {
     const permission = await db.rpc("can_manage_site", { p_site_id: id });
     dbError(permission.error);
     if (typeof permission.data !== "boolean") throw unavailable();
-    return Response.json({ site: parsed.data, can_write: permission.data && parsed.data.archived_at === null }, { headers: privateHeaders });
+    // Only the owner of the organisation may bring an archived site back (the command checks it again).
+    let restorable = false;
+    if (permission.data && parsed.data.archived_at !== null) {
+      const owned = await db.from("organizations").select("id").eq("id", parsed.data.organization_id).eq("owner_id", user.id).maybeSingle();
+      dbError(owned.error);
+      restorable = owned.data !== null;
+    }
+    return Response.json({ site: parsed.data, can_write: permission.data && parsed.data.archived_at === null, can_restore: restorable }, { headers: privateHeaders });
   } catch (error) {
     return fail(error);
   }

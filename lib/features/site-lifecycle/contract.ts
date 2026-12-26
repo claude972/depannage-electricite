@@ -36,6 +36,7 @@ const key = {
 export const siteCommand = z.discriminatedUnion("action", [
   z.object({ ...key, action: z.literal("save"), values: siteValues }).strict(),
   z.object({ ...key, action: z.literal("archive") }).strict(),
+  z.object({ ...key, action: z.literal("restore") }).strict(),
 ]);
 
 export const siteColumns = "id,organization_id,name,address,type,budget_cents,settings_version,access_notes,opening_hours,archived_at,created_at";
