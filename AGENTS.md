@@ -1,5 +1,7 @@
 # Instructions du projet
 
+> **Reprise du 26 décembre 2026 : lire d'abord `docs/RELAIS_CHATGPT.md`** (état exact, ce qu'il reste à faire, dans l'ordre).
+
 ## Sources et état initial
 - Lire ce fichier et `DESIGN.md` avant tout travail.
 - Référence fonctionnelle : `SPECIFICATION_COMPLETE_FINALE_PROJET.pdf` (une page).
