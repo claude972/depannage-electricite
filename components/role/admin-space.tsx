@@ -4624,9 +4624,12 @@ function AssistanceCentre({
             label: "Sujet",
             wide: true,
             render: (t) => (
-              <button type="button" className={`${styles.link} ${styles.subjectLink}`} onClick={() => onOpenTicket(t.id)}>
-                {t.subject}
-              </button>
+              <span className={styles.cellStack}>
+                <button type="button" className={`${styles.link} ${styles.subjectLink}`} onClick={() => onOpenTicket(t.id)}>
+                  {t.subject}
+                </button>
+                <small className={styles.mono}>{supportReference(t.id)}</small>
+              </span>
             ),
           },
           { key: "status", label: "État", render: (t) => <SupportStatusTag status={t.status} /> },

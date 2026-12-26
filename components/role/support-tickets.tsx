@@ -312,7 +312,7 @@ function TicketList({ session, queue }: { session: Session; queue: SupportQueue 
               </button>
             }
           >
-            {`${page.page.total} demande(s) au total ; modifiez l’état ou la recherche.`}
+            {`${page.page.total} ${page.page.total > 1 ? "demandes" : "demande"} au total ; modifiez l’état ou la recherche.`}
           </Empty>
         ) : (
           <Empty level={level === 1 ? 2 : 3} icon="help" title="Aucune demande d’assistance" action={newButton}>
@@ -377,6 +377,7 @@ function TicketRow({ ticket: t, queue, onOpen }: { ticket: SupportTicket; queue:
       </span>
       <span className={styles.rowMeta}>
         <Tag tone={meta.tone}>{meta.label}</Tag>
+        <span>{supportReference(t.id)}</span>
         {queue === "all" && <span>Demandeur : {creatorLabel(t)}</span>}
         {t.intervention_id && <span>Dossier {shortId(t.intervention_id)}</span>}
         <span>Dernière activité : {dateTime(t.updated_at)}</span>

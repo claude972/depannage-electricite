@@ -67,6 +67,52 @@ window.seed = { session: {
   });
 });
 
+test("donnees.1 : clôture d’un dossier accepté — motif exigé, confirmation, une seule commande", { skip }, async () => {
+  await mounted(`${dossier}
+const accepted = { ...dossier, status: "accepted", artisan_id: "${O}", description: "Panne", address: "1 rue Test" };
+window.view = "detail"; window.param = "${D}"; window.ops = [];
+window.seed = { data: { interventions: [accepted] }, session: { selectedId: "${D}", loadAdminIntervention: async () => ({ intervention: accepted, quotes: [], quotes_limit: 50, quotes_limited: false }), operate: async (id, op) => { window.ops.push([id, op]); return true; } } };`, async (page) => {
+    const panel = page.locator("[data-admin-close]");
+    await panel.getByRole("button", { name: "Clôturer ce dossier" }).click();
+    await panel.getByText("Expliquez pourquoi en 10 caractères au moins.").waitFor();
+    await panel.getByLabel("Motif de la clôture (obligatoire)").fill("Client injoignable depuis un mois");
+    await panel.getByRole("button", { name: "Clôturer ce dossier" }).click();
+    assert.deepEqual(await page.evaluate("window.ops"), [], "nothing before the confirmation");
+    await page.getByRole("button", { name: "Confirmer la clôture" }).click();
+    assert.deepEqual(await page.evaluate("window.ops"), [[D, { action: "admin_close", reason: "Client injoignable depuis un mois" }]]);
+  });
+});
+
+for (const [name, mfa, expected] of [
+  ["sans second facteur : invitation et contenu", { enrolled: false, verified: false, step_up_required: false }, "Protégez votre compte d’administration"],
+  ["second facteur actif, session sans code : le code est demandé dès l’entrée", { enrolled: true, verified: false, step_up_required: true }, null],
+] as const)
+  test(`securite.3 / p6.o3 : ${name}`, { skip }, async () => {
+    await mounted(`window.view = "admin-warranty"; window.seed = { session: { platformAccess: { mfa: ${JSON.stringify(mfa)} } } };`, async (page) => {
+      if (expected) await page.getByRole("heading", { name: expected }).waitFor();
+      else {
+        await page.locator('[data-module="platform-operations"]').first().waitFor();
+        assert.match(await page.locator("main").innerText(), /deux étapes|code/i);
+        assert.equal(await page.getByRole("heading", { name: "Protégez votre compte d’administration" }).count(), 0);
+      }
+      assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+    });
+  });
+
+test("p5.5, p5.o2, p5.16 : la file d’assistance nomme le demandeur et ouvre sa fiche", { skip }, async () => {
+  await mounted(`window.view = "admin-messages";
+const ticket = { id: "44444444-4444-4444-8444-444444444444", creator_id: "${C}", creator_name: "Marie Test", creator_role: "client", intervention_id: null, subject: "Question", status: "open", version: 1, created_at: "2026-12-01T10:00:00Z", updated_at: "2026-12-24T10:00:00Z", last_message_at: "2026-12-01T10:00:00Z" };
+window.seed = { session: { loadSupportTickets: async () => ({ tickets: [ticket], page: { limit: 25, total: 1, has_more: false, next_cursor: null }, filters: {} }) } };`, async (page) => {
+    const name = page.locator(`[data-ticket-creator="${C}"]`).first();
+    await name.getByRole("button", { name: "Marie Test" }).waitFor();
+    const text = await page.locator("main").innerText();
+    assert.match(text, /AST-444444/);
+    assert.match(text, /24 déc/);
+    await name.getByRole("button", { name: "Marie Test" }).click();
+    assert.deepEqual(await page.evaluate("window.gone"), [["admin-clients", C]]);
+  });
+});
+
 test("p6.14 : les libellés des étapes du client ne se touchent pas à 390 px", { skip }, async () => {
   await withApp(async (open) => {
     const { page } = await open("client-detail.demo-001", 390);

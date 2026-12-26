@@ -127,7 +127,7 @@ test("Chromium : éditeur — liste vide, ajout/dédoublonnage/retrait, confirma
       assert.equal(layout.sw, 360, theme);
       assert.deepEqual(layout.small, [], theme);
       await page.getByRole("button", { name: "Publier cette liste" }).click();
-      assert.match(await page.locator('[data-coverage-confirm="publish"]').innerText(), /Publier 2 code\(s\)[\s\S]*version 3[\s\S]*n’engage aucune disponibilité/);
+      assert.match(await page.locator('[data-coverage-confirm="publish"]').innerText(), /Publier 2 codes postaux[\s\S]*version 3[\s\S]*n’engage aucune disponibilité/);
       const before = (await page.evaluate(() => (window as unknown as W).calls)).length;
       await page.getByRole("button", { name: "Confirmer la publication" }).click();
       await page.locator("[data-coverage-notice]").waitFor();
