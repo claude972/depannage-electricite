@@ -10,7 +10,7 @@ import { fakeSmtp } from "./smtp-server.ts";
 const { PGlite } = await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
 const db = new PGlite(), smtp = await fakeSmtp();
 let checks = 0;
-const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
+const eq = (a, b) => { assert.deepEqual(a, b); checks++; };
 const q = async (sql, p = []) => (await db.query(sql, p)).rows;
 const one = async (sql, p = []) => (await q(sql, p))[0]?.v;
 const refused = async (work, code) => { await assert.rejects(work, (e) => e.code === code); checks++; };
@@ -92,7 +92,7 @@ try {
   // Messages : un seul e-mail tant que le premier n'est pas lu, puis de nouveau après lecture.
   const m1 = await notify("message_received"), m2 = await notify("message_received");
   eq(await pass(), { processed: 2, accepted: 1, uncertain: 0, skipped: 1, unconfirmed: 0 });
-  eq((await row(m2)).status, "cancelled");
+  eq([(await row(m1)).status, (await row(m2)).status].sort(), ["accepted", "cancelled"]); // même instant : ordre libre
   await q("update public.notifications set read_at=now() where id=any($1)", [[m1, m2]]);
   await notify("message_received"); eq((await pass()).accepted, 1);
 
