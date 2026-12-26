@@ -1,6 +1,7 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { z } from "zod";
 import { hasEmptyDispatchBody } from "./dispatch-request";
+import { dispatchSmtpNotifications, smtpNotificationConfiguration } from "./smtp";
 import { processExternalNotifications, type IdempotentAdapter, type Outcome, type RpcClient } from "./worker";
 
 const headers = { "Cache-Control": "private, no-store" };
@@ -67,13 +68,17 @@ export async function handleEmailDispatch(request: Request, env: Environment, cr
   if (!secret || !secretPattern.test(secret) || supplied.length !== expected.length || !timingSafeEqual(supplied, expected))
     return Response.json({ error: "Accès refusé." }, { status: 403, headers });
   const config = resendConfiguration(env);
-  if (!config) return Response.json({ error: "Envoi e-mail indisponible." }, { status: 503, headers });
+  const smtp = config ? null : smtpNotificationConfiguration(env);
+  if (!config && !smtp) return Response.json({ error: "Envoi e-mail indisponible." }, { status: 503, headers });
   if (new URL(request.url).searchParams.size || !(await hasEmptyDispatchBody(request)))
     return Response.json({ error: "Aucun paramètre attendu." }, { status: 422, headers });
 
   try {
     const db = createDb();
-    const report = await processExternalNotifications(db, resendAdapter(db, config, fetcher), { limit: 4, timeoutMs: 8000 });
+    const report = config
+      ? await processExternalNotifications(db, resendAdapter(db, config, fetcher), { limit: 4, timeoutMs: 8000 })
+      : await dispatchSmtpNotifications(db, smtp!);
+    if (!report) return Response.json({ error: "Le compte d’envoi des e-mails ne répond pas." }, { status: 503, headers });
     return Response.json(report, { status: report.unconfirmed ? 503 : 200, headers });
   } catch {
     return Response.json({ error: "Le traitement n’a pas pu être vérifié." }, { status: 503, headers });

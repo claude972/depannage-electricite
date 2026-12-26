@@ -2,8 +2,9 @@ import { adminClient, authenticatedClient, apiError, ApiError, assertOrigin, dbE
 import { validated } from "@/lib/supabase/validation";
 import { preferencesSchema } from "@/lib/features/notifications/schemas";
 import { kindsForRole, preferenceLabel } from "@/lib/features/notifications/kinds";
-import { CHANNELS_NOTE, detectChannels } from "@/lib/features/notifications/channels";
+import { AVAILABLE_NOTE, CHANNELS_NOTE, detectChannels } from "@/lib/features/notifications/channels";
 import { resendConfiguration } from "@/lib/features/notifications/external-delivery/resend";
+import { smtpNotificationConfiguration } from "@/lib/features/notifications/external-delivery/smtp";
 import { webPushConfiguration } from "@/lib/features/notifications/external-delivery/web-push";
 // Preferences are the recipient's own row (version 0 = not yet saved). Reading them never sends.
 export const dynamic = "force-dynamic";
@@ -19,7 +20,7 @@ async function roleOf(db: Db, userId: string): Promise<string | null> {
 }
 async function view(preferences: unknown, emailVerified: boolean, pushEligible: boolean, origin: string, role: string | null) {
   const channels = detectChannels();
-  const emailConfigured = resendConfiguration(process.env) !== null;
+  const emailConfigured = resendConfiguration(process.env) !== null || smtpNotificationConfiguration(process.env) !== null;
   const pushConfigured = webPushConfiguration(process.env)?.origin === origin;
   if (emailConfigured) channels.reasons.email = emailVerified ? "L’envoi des notifications e-mail est désactivé." : "Confirmez votre adresse e-mail pour recevoir des notifications.";
   if (pushConfigured) channels.reasons.push = "Les notifications du navigateur sont indisponibles pour le moment.";
@@ -40,7 +41,7 @@ async function view(preferences: unknown, emailVerified: boolean, pushEligible: 
       // Preferences and in-app notifications still work when external readiness is unknown.
     }
   }
-  return { preferences, kinds: kindsForRole(role).map((kind) => ({ kind, label: preferenceLabel(kind) })), channels, channels_note: CHANNELS_NOTE };
+  return { preferences, kinds: kindsForRole(role).map((kind) => ({ kind, label: preferenceLabel(kind) })), channels, channels_note: channels.email === "available" || channels.push === "available" ? AVAILABLE_NOTE : CHANNELS_NOTE };
 }
 export async function GET(request: Request) {
   try {

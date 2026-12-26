@@ -26,3 +26,4 @@ mv "$N" "$ENV_FICHIER"
 dc up -d --no-build --wait comptes site
 dc restart porte >/dev/null
 echo "✓ C'est branché. Regardez la boîte $EXPEDITEUR : l'e-mail d'essai doit y être."
+"$ICI/notifications.sh" || echo "Les e-mails de compte et d'invitation partent, mais pas les notifications. Relancez serveur/notifications.sh après correction."

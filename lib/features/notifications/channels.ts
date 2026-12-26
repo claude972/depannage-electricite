@@ -56,6 +56,9 @@ export function detectChannels(env: Readonly<Record<string, string | undefined>>
 }
 export const CHANNELS_NOTE =
   "Les notifications sont consultables dans cet espace. Aucun e-mail, SMS ni notification push n’est envoyé tant qu’aucun fournisseur n’est configuré ; vos préférences sont conservées pour une activation ultérieure.";
+/** Once at least one external channel really works on this server. */
+export const AVAILABLE_NOTE =
+  "Les notifications restent consultables dans cet espace. Un canal « Disponible » envoie seulement si vous le cochez et enregistrez ; les événements décochés ci-dessus ne sont pas envoyés.";
 /** Guarded send: refuses explicitly instead of pretending. */
 export async function sendExternal(
   channel: ExternalChannel,

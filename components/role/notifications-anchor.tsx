@@ -41,7 +41,7 @@ export function NotificationsPage({
       {withTitle && (
         <PageTitle
           title="Notifications"
-          subtitle="Événements de vos dossiers, enregistrés par la plateforme ; aucun envoi externe."
+          subtitle="Événements de vos dossiers, enregistrés par la plateforme."
         />
       )}
       {state === "unavailable" ? (
@@ -58,6 +58,7 @@ export function NotificationsPage({
             : undefined
         }
         context={session.mutationContext}
+        initialPreferences={session.param === "preferences"}
         onMarked={() => void session.reprobeFeature("notifications")}
         onNavigate={(view, param) => {
           if (view === "intervention" && param) session.openIntervention(param);

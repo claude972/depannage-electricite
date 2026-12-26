@@ -47,3 +47,13 @@ Le membre choisit un navigateur après avoir enregistré sa préférence push. L
 La migration du déclencheur installe `depannage_external_notification_dispatch_v1` à l’état inactif. Le job demande au plus un traitement par canal et par minute, uniquement lorsque la porte de livraison est ouverte et que la file contient des éléments à traiter. Les deux routes gardent leurs vérifications de droits, de bail et de résultat fournisseur.
 
 Dans Vault, `depannage_notification_dispatch_origin` contient l’origine HTTPS de l’application, et `depannage_notification_dispatch_secret` contient la valeur serveur de `NOTIFICATION_DELIVERY_SECRET`. L’origine doit désigner le déploiement prévu pour cet environnement. Les rôles API doivent être privés de lecture et d’écriture sur les secrets déchiffrés et la file HTTP de pg_net. L’activation de la porte et du job intervient pendant la recette de l’environnement. [Supabase Cron et Vault](https://supabase.com/docs/guides/functions/schedule-functions)
+
+## Envoi par le compte SMTP du serveur
+
+La migration `20261226140000_smtp_notification_email.sql` et `lib/features/notifications/external-delivery/smtp.ts` ajoutent le fournisseur `smtp`, avec les réglages `SMTP_*` déjà utilisés pour les e-mails de compte et les invitations. Il s’applique quand `NOTIFICATIONS_EMAIL_PROVIDER` est vide ou vaut `smtp`. La porte SQL et la tâche planifiée restent fermées jusqu’à `serveur/notifications.sh`, appelé par `serveur/courriels.sh`.
+
+- Doublons : SMTP n’a pas de clé de déduplication. Un e-mail peut-être parti (coupure, délai dépassé, arrêt du site) finit « incertain » et n’est jamais refait. Seul un refus explicite du serveur d’envoi est réessayé, après 15 puis 30 minutes. Compte d’envoi injoignable ou mot de passe refusé : rien n’est réservé, la file attend.
+- Utilité : pas d’e-mail après 12 heures d’attente, ni pour une notification déjà lue. Pour les messages d’un même dossier, un seul e-mail tant que le premier message annoncé n’est pas lu (24 heures au plus).
+- Limites : `NOTIFICATIONS_EMAIL_MAX_HEURE` (40) et `NOTIFICATIONS_EMAIL_MAX_JOUR` (300), en fenêtres glissantes, quatre e-mails au plus par minute. Les e-mails de compte et d’invitation ne sont pas comptés.
+- Contenu : type d’événement, lien vers le dossier, lien vers les préférences. Aucun nom, montant, adresse ni texte du dossier. `authorize_smtp_notification` ne transmet rien d’autre au site.
+- Adresse d’appel de la tâche : `http://site:3000` dans le réseau interne du serveur, `http://host.docker.internal:3190` en copie locale.

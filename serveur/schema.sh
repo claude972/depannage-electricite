@@ -15,10 +15,12 @@ for f in "$RACINE"/supabase/migrations/*.sql; do
   sql -c "insert into supabase_migrations.schema_migrations(version,name) values('$version','${nom#*_}')"
   N=$((N + 1))
 done
-# Destination et secret des envois planifiés. Les envois restent fermés par défaut en base.
+# Destination et secret des envois planifiés. Les envois restent fermés par défaut en base (notifications.sh les ouvre).
+# La base joint le site par le réseau interne ; en copie locale, le site tourne sur le Mac.
+ORIGINE=http://site:3000; [ -z "${COMPOSE_LOCAL:-}" ] || ORIGINE=http://host.docker.internal:3190
 sql >/dev/null <<FIN
 do \$\$ declare r record; begin
- for r in select * from (values ('depannage_notification_dispatch_origin','https://$(lire_env HOTE_SITE)'),('depannage_notification_dispatch_secret','$(lire_env NOTIFICATION_DELIVERY_SECRET)')) v(nom,valeur) loop
+ for r in select * from (values ('depannage_notification_dispatch_origin','$ORIGINE'),('depannage_notification_dispatch_secret','$(lire_env NOTIFICATION_DELIVERY_SECRET)')) v(nom,valeur) loop
   if exists(select 1 from vault.secrets where name=r.nom) then perform vault.update_secret((select id from vault.secrets where name=r.nom),r.valeur);
   else perform vault.create_secret(r.valeur,r.nom); end if;
  end loop; end \$\$;
