@@ -23,7 +23,7 @@ import { CoverageNotice } from '@/components/coverage-notice';
 import { EnterpriseSlaCard } from '@/components/enterprise-sla-card';
 import { dossierAmount, dossierStep, DOSSIER_STEPS, jobStatus, paymentLabel } from '@/lib/job-presentation';
 import { useSession } from '@/lib/session';
-import { stripeMode, supabaseOrigin } from '@/lib/config';
+import { apiOrigin, stripeMode, supabaseOrigin } from '@/lib/config';
 import { trustedCheckoutUrl } from '@/lib/checkout-url';
 import { ReviewForm } from '@/components/review-form';
 import { WarrantyCard } from '@/components/warranty-card';
@@ -32,6 +32,8 @@ import { orderReference } from '../../../../../shared/order-reference';
 
 const uuid=z.uuid();
 const bookingOptions=z.object({test_checkout_available:z.boolean().optional(),live_checkout_available:z.boolean().optional()});
+// Mode de règlement réservé avec la demande : une empreinte de carte se finalise sur le site, pas ici.
+const bookingPayment=z.object({payment:z.object({method:z.string()})});
 export default function Dossier() {
   const params=useLocalSearchParams<{id:string;retourPaiement?:string}>(), router=useRouter();
   const auth=useSession().session;
@@ -58,6 +60,8 @@ export default function Dossier() {
   const sections = useRef({ quotes: 0, report: 0, travel: 0 });
   const showSection = (section: keyof typeof sections.current) => scroll.current?.scrollTo({ y: Math.max(0, sections.current[section] - 16), animated: true });
   const job=data.data?.intervention;
+  const bookedPayment=useResource(token&&id&&job?.status==='completed'&&job.client_id===auth?.user.id?`/api/bookings/status?intervention_id=${id}`:null,bookingPayment,token,auth?.user.id);
+  const cardHold=bookedPayment.data?.payment.method==='card_hold';
   const owner=Boolean(job?.client_id&&job.client_id===auth?.user.id), artisan=Boolean(job?.artisan_id&&job.artisan_id===auth?.user.id);
   const reload=()=>{data.reload();ops.reload();};
   async function run(work:()=>Promise<unknown>, refresh=true) {
@@ -161,7 +165,10 @@ export default function Dossier() {
         {owner && job.status === 'quoted' && <Action label="Examiner le devis" disabled={!quotes?.length} onPress={() => showSection('quotes')} />}
         {owner && ['accepted','in_progress'].includes(job.status) && <Copy>{job.status === 'accepted' ? 'Votre devis est accepté. Retrouvez le rendez-vous et le suivi ci-dessous.' : 'L’intervention est en cours. Le compte rendu apparaîtra après sa rédaction.'}</Copy>}
         {owner && job.status === 'completed' && <>
-          {accepted && (stripeMode==='live' ? paymentOptions.data?.live_checkout_available : paymentOptions.data?.test_checkout_available) ? <Action label={stripeMode==='live' ? 'Régler par carte' : 'Régler sur Stripe en mode test'} disabled={busy} onPress={() => pay(accepted.id)} /> : <Copy kind="muted">{paymentOptions.loading ? 'Vérification de la disponibilité du règlement…' : 'Le paiement en ligne est momentanément indisponible. Aucun montant n’a été débité ; réessayez plus tard ou écrivez à l’assistance.'}</Copy>}
+          {cardHold ? <>
+            <Copy>Ce dossier a été réservé avec une empreinte de carte. Finalisez ce règlement sur le site : il ne peut pas être validé depuis l’application.</Copy>
+            {apiOrigin && <Action secondary label="Ouvrir le dossier sur le site" onPress={() => void Linking.openURL(`${apiOrigin}/#detail/${id}`).catch(() => setError('Le site n’a pas pu être ouvert depuis cet appareil.'))} />}
+          </> : accepted && (stripeMode==='live' ? paymentOptions.data?.live_checkout_available : paymentOptions.data?.test_checkout_available) ? <Action label={stripeMode==='live' ? 'Régler par carte' : 'Régler sur Stripe en mode test'} disabled={busy} onPress={() => pay(accepted.id)} /> : <Copy kind="muted">{paymentOptions.loading ? 'Vérification de la disponibilité du règlement…' : 'Le paiement en ligne est momentanément indisponible. Aucun montant n’a été débité ; réessayez plus tard ou écrivez à l’assistance.'}</Copy>}
           {report && !receipt && <Action secondary label="Consulter et signer le compte rendu" onPress={() => showSection('report')} />}
         </>}
         {artisan && job.status === 'assigned' && <Action label="Préparer le devis" onPress={() => showSection('quotes')} />}
