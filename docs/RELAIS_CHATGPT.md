@@ -1,5 +1,7 @@
 # Relais pour ChatGPT / Codex — DomDépannage
 
+> Mise à jour après reprise du 26 décembre. Les deux lots sont intégrés. Voir [le journal de vérification](PROGRESS.md#reprise-après-claude--26-décembre-2026) et [ce qui reste à livrer](RESTE_A_LIVRER_ACTUEL.md) avant de reprendre les étapes ci-dessous. Le texte de Claude est conservé pour mémoire.
+
 Document à lire en premier. Rédigé le 26 décembre 2026 par Claude, à la demande du propriétaire.
 État : Claude s'est arrêté à la demande du propriétaire. **ChatGPT finit.** Aucun agent de Claude ne travaille plus sur ce code.
 

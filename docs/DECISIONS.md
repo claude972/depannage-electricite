@@ -25,3 +25,10 @@ Décision du propriétaire : uniquement le VPS, ni Supabase hébergé ni Vercel.
 ## Isolement sur le VPS — 24 décembre 2026
 
 Le propriétaire demande que DomDépannage soit sur le VPS mais isolé. La porte quitte le réseau Docker partagé `edge`, d'où elle pouvait joindre les autres projets ; le Caddy partagé l'atteint par l'adresse interne de la machine. Chaque conteneur reçoit des limites de processeur, de mémoire et de nombre de processus, et ne peut pas gagner de privilèges. Restent communs : la machine elle-même et le Caddy qui tient les ports 80 et 443.
+
+## Reprise du 26 décembre 2026 après le relais de Claude
+
+- La branche de livraison reste `claude/livraison-stores-20261223`. Les travaux de modération et de finitions y sont intégrés. Le VPS isolé demeure la seule cible publique.
+- Les inscriptions par e-mail sur le site et dans la nouvelle application transmettent la version affichée des conditions et des règles des messages après accord explicite. Une version absente ou différente est refusée par ces deux routes. Pas de preuve rétroactive pour les anciens comptes. Le texte fonctionnel et sa version restent à faire relire avant publication.
+- Le numéro d’un brouillon public peut exister avant la tentative d’envoi. Le marqueur `unsent` permet de vérifier le tarif dès le premier clic et de réserver l’avertissement d’envoi incertain aux tentatives réelles. Un ancien brouillon numéroté sans marqueur reste traité avec prudence.
+- La publication du devis et de sa validité se fait dans la même transaction si la date est fournie. Les deux éditeurs web exigent une date, le mobile permet de la préciser. Les anciens appels sans date restent compatibles.

@@ -1,4 +1,18 @@
-# Reste à livrer — inventaire du code du 6 novembre 2026
+# DomDépannage — état de livraison au 26 décembre 2026
+
+Les lots `finition/moderation` et `finition/finitions` sont réunis sur `claude/livraison-stores-20261223`. Voir [le journal de reprise](PROGRESS.md#reprise-après-claude--26-décembre-2026) et [le relais](RELAIS_CHATGPT.md) pour les consignes et les preuves.
+
+## Avant toute ouverture publique
+
+1. Obtenir la validation Tailscale. Contrôler le serveur et vérifier immédiatement l’artisan d’essai au 97200. Le rendre indisponible s’il est encore présent et identifier les éventuelles demandes réelles à réattribuer. Ne pas confondre la machine de répétition et le serveur public.
+2. Compléter les parcours à l’écran, notamment la candidature jusqu’à la décision, les attributions et le devis sans appels directs à l’API, les litiges, les garanties et les approbations d’entreprise. Refaire les contrôles d’installation web, les essais sur téléphones physiques et la répétition de déploiement avec la dernière correction visuelle. Les huit parcours ont été ouverts, mais certaines étapes seulement ont été rejouées.
+3. Vérifier l’espace disponible et la sauvegarde, appliquer la version testée sur le VPS du propriétaire, contrôler le site et l’API, effectuer le nettoyage et la restauration séparée. Le propriétaire doit créer son compte administrateur puis activer le second facteur. Aucun changement du Caddy partagé sans son accord.
+4. Configurer les e-mails et Stripe avec le propriétaire dans les outils prévus. Vérifier les envois et les paiements. Confirmer les informations légales et commerciales, la garantie, la conservation et la sauvegarde hors serveur. Faire relire les conditions et les règles des messages.
+5. Pour les magasins, finaliser les comptes développeurs, les notifications Android, les captures et les versions signées. Vérifier les anciens clients mobiles sans version des conditions avant une mise à jour coordonnée. Les versions intermédiaires et les essais sur simulateur ne sont pas une soumission. Revoir les demandes de fusion ouvertes avant intégration dans main.
+
+## Historique de novembre
+
+### Inventaire du code du 6 novembre 2026
 
 Objectif : application entière ; seules liaisons fournisseur Stripe/SMS différées. Inventaire source, pas preuve de panne hébergée et pas reprise des anciens pourcentages. Référence initiale fe4f24c ; interfaces zones et backend copropriété intégrés depuis en3402f64.
 
