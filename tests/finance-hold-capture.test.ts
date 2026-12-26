@@ -27,7 +27,7 @@ function fixture(o: Options = {}) {
       executeSettlement: async () => { calls.push("execute"); ledger.status = "paid"; },
     },
   }) as { financeHoldCapture(r: Request, c: { params: Promise<{ id: string }> }): Promise<Response>; pendingHoldSettlements(r: Request): Promise<Response> };
-  const post = (origin = "https://app.example") => module.financeHoldCapture(new Request(`https://app.example/api/platform-operations/finance/hold-settlements/${JOB}/capture`, { method: "POST", headers: { origin } }), { params: Promise.resolve({ id: JOB }) });
+  const post = (origin = "https://app.example", id = JOB) => module.financeHoldCapture(new Request(`https://app.example/api/platform-operations/finance/hold-settlements/${JOB}/capture`, { method: "POST", headers: { origin } }), { params: Promise.resolve({ id }) });
   return { calls, post, list: () => module.pendingHoldSettlements(new Request("https://app.example/api/platform-operations/finance/hold-settlements")) };
 }
 
@@ -67,4 +67,9 @@ test("paiement.4 : Finance voit les empreintes non réglées et si l’encaissem
   assert.equal(closed.capture_open, false);
   assert.deepEqual(closed.settlements.map((s: { intervention_id: string }) => s.intervention_id), [JOB]);
   assert.equal((await (await fixture({ open: true }).list()).json()).capture_open, true);
+});
+
+test("paiement.4 : un identifiant de dossier en majuscules désigne le même dossier", async () => {
+  const f = fixture({ open: true });
+  assert.equal((await f.post(undefined, JOB.toUpperCase())).status, 200);
 });

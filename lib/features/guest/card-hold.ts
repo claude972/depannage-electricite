@@ -156,30 +156,46 @@ export async function releaseCancelledDossierHold(actor: string, interventionId:
  * paiement.3 — the provider reports a completed hold page (signed event). The authorization is read
  * again at the provider, then the booking is confirmed by the same writer as the browser return.
  *   "confirmed" — the dossier exists (created now, or already created by the browser return);
- *   "cancelled" — the customer cancelled meanwhile: nothing to create;
+ *   "cancelled" — the customer cancelled meanwhile, or the authorization is no longer capturable;
  *   "unknown"   — no such booking here (another environment on the same provider account);
  *   "released"  — the booking can no longer be created: the authorization was freed at the provider.
- * A temporary failure throws: the provider delivers the event again.
+ * A temporary failure throws: the provider delivers the event again. A delivery that finds a release
+ * already begun finishes it: acknowledging it would leave the money blocked on the card.
  */
 export async function confirmHoldFromProvider(actor: string, request: string): Promise<"confirmed" | "cancelled" | "unknown" | "released"> {
-  const context = cardHoldContext();
+  const context = cardHoldContext(), started = Date.now();
+  let status: string;
   try {
-    await authorizeCardHold(actor, request, context);
+    const { b } = await booking(actor, request);
+    // Replay long after the dossier was created (the hold may be captured since): nothing to read.
+    if (b.intervention_id !== null) return "confirmed";
+    if (b.status === "cancelled") return "cancelled";
+    status = b.status;
   } catch (error) {
     if (error instanceof ApiError && error.status === 404) return "unknown";
-    // 409: cancelled meanwhile, or the authorization is no longer capturable — nothing to confirm.
-    if (error instanceof ApiError && error.status === 409) return "cancelled";
     throw error;
   }
   const admin = adminClient();
-  const confirmed = await admin.rpc("confirm_authorized_phone_booking", { p_actor: actor, p_request_id: request });
-  if (!confirmed.error) return confirmed.data === "cancelled" ? "cancelled" : "confirmed";
-  // A definitive refusal (the request can no longer become a dossier): free the customer's card.
-  if (confirmed.error.code !== "P0001" && confirmed.error.code !== "42501") throw unavailable();
-  const begun = await admin.rpc("begin_phone_booking_release", { p_actor: actor, p_request_id: request });
-  dbError(begun.error);
-  if (begun.data === "confirmed") return "confirmed";
-  if (begun.data === "cancelled") return "cancelled";
+  if (status !== "cancelling") {
+    try {
+      await authorizeCardHold(actor, request, context);
+    } catch (error) {
+      if (error instanceof ApiError && error.status === 409) return "cancelled";
+      throw error;
+    }
+    const confirmed = await admin.rpc("confirm_authorized_phone_booking", { p_actor: actor, p_request_id: request });
+    if (!confirmed.error) return confirmed.data === "cancelled" ? "cancelled" : "confirmed";
+    // A definitive refusal (the request can no longer become a dossier): free the customer's card.
+    if (confirmed.error.code !== "P0001" && confirmed.error.code !== "42501") throw unavailable();
+    // The proof just recorded is only valid for 30 seconds: a slow server is not a refusal.
+    if (confirmed.error.code === "42501" && Date.now() - started > 20000) throw unavailable();
+    const begun = await admin.rpc("begin_phone_booking_release", { p_actor: actor, p_request_id: request });
+    dbError(begun.error);
+    if (begun.data === "confirmed") return "confirmed";
+    if (begun.data === "cancelled") return "cancelled";
+  }
   await releaseCardHold(actor, request, context);
+  const closed = await admin.rpc("complete_phone_booking_release", { p_actor: actor, p_request_id: request });
+  dbError(closed.error);
   return "released";
 }

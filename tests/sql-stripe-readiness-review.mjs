@@ -43,6 +43,10 @@ try {
   // No payout account yet: refused BEFORE any ledger exists, and the artisan is told once.
   await denied(begin(a.quote), "P0001");
   eq((await one("select count(*)::int n from public.platform_checkouts")).n, 0);
+  // A suspended artisan is refused for another reason: the payout account is not blamed.
+  await db.query("update public.profiles set artisan_approved=false where id=$1", [artisan.id]);
+  eq(await service("select public.notify_recipient_account_required($1) v", [a.quote]), false);
+  await db.query("update public.profiles set artisan_approved=true where id=$1", [artisan.id]);
   eq(await service("select public.notify_recipient_account_required($1) v", [a.quote]), true);
   eq(await service("select public.notify_recipient_account_required($1) v", [a.quote]), false);
   const notice = await rows("select recipient_id,kind,intervention_id,body from public.notifications where dedupe_key like 'payout_account_required:%'");
@@ -151,7 +155,16 @@ try {
   await denied(asUser(db, other, "select public.begin_phone_booking_release($1,$2) v", [other.id, rb.key]), "42501");
   eq(await service("select public.begin_phone_booking_release($1,$2) v", [other.id, rb.key]), "cancelling");
   eq(await confirmHold(rb.key), "cancelled");
+  // The customer is told once, and the booking stays blocked until the provider is read as cancelled.
+  eq(await service("select public.begin_phone_booking_release($1,$2) v", [other.id, rb.key]), "cancelling");
+  const told = await rows("select kind,body from public.notifications where recipient_id=$1 and dedupe_key like 'booking_not_created:%'", [other.id]);
+  eq(told.length, 1); assert.match(told[0].body, /rien ne sera débité/); checks++;
+  const complete = key => service("select public.complete_phone_booking_release($1,$2) v", [other.id, key]);
+  await denied(complete(rb.key), "42501");
+  await denied(complete(hb.key), "42501"); // a created dossier is never closed
   await service("select public.record_phone_booking_provider($1,$2,$3,$4,'release',null,null,'canceled')", [other.id, rb.key, "cs_test_QAHold" + rb.key.slice(0, 8), "pi_QAHold" + rb.key.slice(0, 8)]);
+  await denied(asUser(db, other, "select public.complete_phone_booking_release($1,$2) v", [other.id, rb.key]), "42501");
+  eq(await complete(rb.key), "cancelled"); eq(await complete(rb.key), "cancelled");
   eq(await jobsOf(), 1);
 
   // ---- paiement.9 / paiement.o1 : the mode is recorded by the script only; test -> real releases test references ----
@@ -166,7 +179,9 @@ try {
   eq([firstMode.changed, firstMode.payout_accounts_cleared, firstMode.checkouts_released], [true, 0, 0]);
   eq((await sqlMode(false)).changed, false);
   eq((await one("select stripe_account_id from public.profiles where id=$1", [artisan.id])).stripe_account_id, "acct_QAReady");
-  // A test Checkout is open and a test payout account exists when the real key arrives.
+  // A test Checkout is open, a test payout account exists and a test hold was left unfinished when the real key arrives.
+  const lostHold = await booking();
+  const bookingStatus = async key => (await one("select status from public.phone_booking_requests where request_id=$1", [key])).status;
   const m = await completedJob();
   const open = await begin(m.quote);
   await service("select public.qualify_platform_checkout($1,$2,'acct_QAReady',1000,'https://example.test')", [open, client.id]);
@@ -178,10 +193,12 @@ try {
   const asked = await sqlMode(true);
   eq([asked.changed, asked.needs_reset, asked.payout_accounts_cleared, asked.checkouts_released], [false, true, 1, 1]);
   eq((await state()).live_mode, false);
-  eq(await status(open), "open");
+  eq(await status(open), "open"); assert.notEqual(await bookingStatus(lostHold.key), "cancelled"); checks++;
   const switched = await sqlMode(true, true);
   eq([switched.changed, switched.live_mode, switched.payout_accounts_cleared, switched.checkouts_released], [true, true, 1, 1]);
   eq(await status(open), "expired");
+  eq([await bookingStatus(lostHold.key), await bookingStatus(hb.key)], ["cancelled", "confirmed"]); // the customer may book again; the dossier is kept
+  eq((await one("select details from public.platform_audit where action='stripe_mode_changed' order by id desc limit 1")).details.test_holds_closed, 1);
   eq((await one("select status,failure_code from public.payments where session_id='cs_test_QAMode'")), { status: "failed", failure_code: "expired" });
   eq((await one("select stripe_account_id from public.profiles where id=$1", [artisan.id])).stripe_account_id, null);
   const after = await state();
@@ -220,6 +237,7 @@ try {
   eq(await service("select public.emit_hold_settlement_reminders(100) v"), 0);
   eq(await notices(), ["hold_settlement_due", "hold_settlement_reminder"]);
   await denied(asUser(db, other, "select public.emit_hold_settlement_reminders(100) v"), "42501");
+  assert.doesNotMatch((await rows("select body from public.notifications where recipient_id=$1 and kind='payment_reminder'", [other.id])).map(n => n.body).join(" "), /depuis hier|Tant que vous/); checks++;
   const pendingHolds = await asUser(db, operator, "select public.finance_pending_hold_settlements() v");
   eq(pendingHolds.map(x => [x.intervention_id, x.settlement_status]), [[holdJob, null]]);
   await denied(asUser(db, other, "select public.finance_pending_hold_settlements() v"), "42501");
@@ -236,6 +254,14 @@ try {
   eq(await one("select actor_id,amount_cents,status from public.guest_settlements where id=$1", [ledgerId]), { actor_id: other.id, amount_cents: 10850, status: "processing" });
   eq(await service("select public.begin_guest_settlement_for($1,$2) v", [holdJob, other.id]), ledgerId); // replay: same ledger
   eq((await one("select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),'none') v")).v, "none");
+  // A renewed hold keeps its retired ledger: the dossier stays listed once, with the active ledger.
+  await db.exec("begin");
+  await db.exec("set local session_replication_role = replica");
+  await db.query("update public.guest_settlements set status='needs_review',retired_at=now() where id=$1", [ledgerId]);
+  eq((await rows("select intervention_id,settlement_status from public.pending_hold_settlements()")), [{ intervention_id: holdJob, settlement_status: null }]);
+  await db.query("insert into public.guest_settlements(intervention_id,actor_id,quote_id,artisan_id,request_id,session_id,intent_id,authorized_max,amount_cents,amendments,status,generation) select intervention_id,actor_id,quote_id,artisan_id,gen_random_uuid(),'cs_test_QARenewed','pi_QARenewed',authorized_max,amount_cents,amendments,'processing',2 from public.guest_settlements where id=$1", [ledgerId]);
+  eq((await rows("select intervention_id,settlement_status from public.pending_hold_settlements()")), [{ intervention_id: holdJob, settlement_status: "processing" }]);
+  await db.exec("rollback");
 
   // A hold capture in flight freezes the artisan's account: the mode switch is refused as a whole, nothing is cleared.
   await denied(db.query("select public.set_stripe_mode(false,true)"), "P0001");

@@ -38,13 +38,13 @@ export async function financeHoldCapture(request: Request, context: { params: Pr
   try {
     assertOrigin(request);
     const { db } = await authenticatedClient(request);
-    const { id } = await context.params;
+    const id = (await context.params).id.toLowerCase();
     if (!uuid.safeParse(id).success) throw new ApiError(404, "Dossier introuvable.");
     // Setting and configuration are checked BEFORE any authorization, audit or ledger write.
     if (!financeHoldCaptureOpen()) throw new ApiError(409, FINANCE_CAPTURE_CLOSED);
     if (!settlementConfigured()) throw new ApiError(503, "Le règlement par empreinte n’est pas encore configuré.");
     const p = settlementProvider();
-    const authorized = await db.rpc("authorize_finance_hold_capture", { p_intervention_id: id.toLowerCase() });
+    const authorized = await db.rpc("authorize_finance_hold_capture", { p_intervention_id: id });
     if (authorized.error?.code === "P0001" && authorized.error.message === "Hold settlement is not pending")
       throw new ApiError(409, "Ce dossier n’a pas d’empreinte à encaisser : il n’est pas terminé, ou il est déjà réglé.");
     platformWriteError(authorized.error);
