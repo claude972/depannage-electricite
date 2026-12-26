@@ -216,7 +216,7 @@ function CenterBody({ state, unavailableMessage, scope, client, demo, onNavigate
           <ul className={styles.list}>
             {list.items.map((n) => (
               <li key={n.id}>
-                <NotificationItem notification={n} pending={pending === n.id} locked={pending !== null} writable={writable} error={itemError?.id === n.id ? itemError.message : null} onMark={(action) => mark({ action, ids: [n.id] }, n.id)} openLabel={n.kind === "mission_offered" ? "Voir les offres" : "Ouvrir le dossier"} onOpen={!onNavigate ? undefined : n.kind === "mission_offered" ? () => onNavigate("missions") : n.intervention_id ? () => onNavigate("intervention", n.intervention_id!) : undefined} />
+                <NotificationItem notification={n} pending={pending === n.id} locked={pending !== null} writable={writable} error={itemError?.id === n.id ? itemError.message : null} onMark={(action) => mark({ action, ids: [n.id] }, n.id)} openLabel={n.kind === "mission_offered" ? "Voir les offres" : n.kind === "team_updated" ? "Voir mon équipe" : "Ouvrir le dossier"} onOpen={!onNavigate ? undefined : n.kind === "mission_offered" || (n.kind === "team_updated" && scope.role === "artisan") ? () => onNavigate("missions") : n.intervention_id ? () => onNavigate("intervention", n.intervention_id!) : undefined} />
               </li>
             ))}
           </ul>

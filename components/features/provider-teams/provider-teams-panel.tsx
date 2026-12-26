@@ -17,6 +17,7 @@ import {
   canAssignStatus,
   createPtApi,
   createRunner,
+  defaultExpiry,
   futureInstant,
   parseMission,
   parseMyInvitations,
@@ -44,6 +45,8 @@ export type ProviderTeamsPanelProps = {
    *  invited into a team — no creation, and the block exists only when the server returns an
    *  invitation or a membership for this account (no promotion, no new right). */
   audience?: "artisan" | "member";
+  /** Team (and mission) to open at once, chosen on the home page. */
+  target?: { teamId: string; jobId: string } | null;
   demo?: boolean;
   api?: PtApi;
   store?: () => Store | null;
@@ -140,7 +143,7 @@ function PagesFooter({ state, onMore, onRetry, name, label = COPY.more }: { stat
   );
 }
 
-function Live({ context, audience = "artisan", api, store = tabStore, newId = ptUuid, now = Date.now }: ProviderTeamsPanelProps) {
+function Live({ context, audience = "artisan", target = null, api, store = tabStore, newId = ptUuid, now = Date.now }: ProviderTeamsPanelProps) {
   const member = audience === "member";
   const [invitationCount, setInvitationCount] = useState<number | null>(null);
   const latest = useRef({ api, store, newId, now });
@@ -156,6 +159,15 @@ function Live({ context, audience = "artisan", api, store = tabStore, newId = pt
   const teams = usePages({ context, fetchPage: (after) => deps.api().teams(after), parse: parseTeams });
   // The opened team stays open when a page-1 re-read no longer lists it (it sat on a later page).
   const [selected, setSelected] = useState<Team | null>(null);
+  const targeted = useRef<string | null>(null);
+  useEffect(() => {
+    const key = target ? `${target.teamId}|${target.jobId}` : null;
+    if (!key || targeted.current === key || teams.state.phase !== "ready") return;
+    const row = teams.state.records.find((r) => r.id.toLowerCase() === target!.teamId.toLowerCase());
+    if (!row) return;
+    targeted.current = key;
+    setSelected(row);
+  }, [target, teams.state]);
   const uid = useId();
   const create = useRunner(deps, "create", () => teams.reset(), () => teams.forbid());
   const [name, setName] = useState("");
@@ -209,7 +221,7 @@ function Live({ context, audience = "artisan", api, store = tabStore, newId = pt
           <RunnerFeedback state={create.state} onRetry={create.retry} />
         </>
       )}
-      {team && t.phase !== "forbidden" && <TeamDetail key={team.id.toLowerCase()} deps={deps} initialTeam={team} onTeamChanged={() => void teams.reset()} />}
+      {team && t.phase !== "forbidden" && <TeamDetail key={team.id.toLowerCase()} deps={deps} initialTeam={team} initialJob={target && target.teamId.toLowerCase() === team.id.toLowerCase() ? target.jobId : null} onTeamChanged={() => void teams.reset()} />}
     </section>
   );
 }
@@ -259,7 +271,7 @@ function MyInvitations({ deps, onAccepted, onCount }: { deps: Deps; onAccepted: 
   );
 }
 
-function TeamDetail({ deps, initialTeam, onTeamChanged }: { deps: Deps; initialTeam: Team; onTeamChanged: () => void }) {
+function TeamDetail({ deps, initialTeam, initialJob = null, onTeamChanged }: { deps: Deps; initialTeam: Team; initialJob?: string | null; onTeamChanged: () => void }) {
   const uid = useId();
   const teamId = initialTeam.id;
   const [team, setTeam] = useState<Team>(initialTeam);
@@ -267,7 +279,7 @@ function TeamDetail({ deps, initialTeam, onTeamChanged }: { deps: Deps; initialT
   latestTeam.current = team;
   const [lost, setLost] = useState(false);
   const [tab, setTab] = useState<Section>("missions");
-  const [openMission, setOpenMission] = useState<string | null>(null);
+  const [openMission, setOpenMission] = useState<string | null>(initialJob);
   const actions = teamActions(team);
   // Each section keeps its own cursor, read, error and generation (a section never wipes another).
   const members = usePages({ context: deps.context, fetchPage: (after) => deps.api().team(teamId, "members", after), parse: (b, after) => parseTeamPage(b, teamId, "members", after), onPage: (p) => setTeam(p.team) });
@@ -324,7 +336,7 @@ function TeamDetail({ deps, initialTeam, onTeamChanged }: { deps: Deps; initialT
     return cmd ? runner.run(cmd) : Promise.resolve("ignored" as const);
   };
   const locked = runner.state.busy || !!runner.state.pending;
-  const [invite, setInvite] = useState({ email: "", role: "technician" as "coordinator" | "technician", expires: "" });
+  const [invite, setInvite] = useState({ email: "", role: "technician" as "coordinator" | "technician", expires: defaultExpiry(deps.now()) });
   const [inviteError, setInviteError] = useState("");
   const [rename, setRename] = useState("");
   const [assignTo, setAssignTo] = useState<Record<string, string>>({});
@@ -458,7 +470,7 @@ function TeamDetail({ deps, initialTeam, onTeamChanged }: { deps: Deps; initialT
                 const invitationId = deps.newId();
                 if (!invitationId) return;
                 setInviteError("");
-                void run((cid) => ({ kind: "team", teamId: team.id, body: { action: "invite", command_id: cid, expected_version: team.version, invitation_id: invitationId.toLowerCase(), email, role: invite.role, expires_at: expires } })).then((o) => o === "ok" && setInvite({ email: "", role: "technician", expires: "" }));
+                void run((cid) => ({ kind: "team", teamId: team.id, body: { action: "invite", command_id: cid, expected_version: team.version, invitation_id: invitationId.toLowerCase(), email, role: invite.role, expires_at: expires } })).then((o) => o === "ok" && setInvite({ email: "", role: "technician", expires: defaultExpiry(deps.now()) }));
               }}
             >
               <h4 className={styles.subtitle}>Inviter une personne nommée</h4>
@@ -472,7 +484,7 @@ function TeamDetail({ deps, initialTeam, onTeamChanged }: { deps: Deps; initialT
               <label className={styles.label} htmlFor={`${uid}-exp`}>Expiration de l’invitation</label>
               <input id={`${uid}-exp`} className={styles.input} type="datetime-local" value={invite.expires} onChange={(e) => setInvite({ ...invite, expires: e.target.value })} disabled={locked} />
               <small className={styles.muted}>{COPY.expiresNote}</small>
-              {inviteError && <small className={styles.error}>{inviteError}</small>}
+              {inviteError && <small className={styles.error} role="alert" data-pt-invite-error="">{inviteError}</small>}
               <button type="submit" className={`${styles.button} ${styles.primary}`} disabled={locked}>Inviter</button>
             </form>
           )}
@@ -536,6 +548,10 @@ function TeamDetail({ deps, initialTeam, onTeamChanged }: { deps: Deps; initialT
   );
 }
 
+function PhoneLink({ value }: { value: string }) {
+  return /^[+\d][\d\s.-]{5,}$/.test(value.trim()) ? <a className={styles.phone} href={`tel:${value.replace(/[\s.-]/g, "")}`}>{value}</a> : <>{value}</>;
+}
+
 /** Technician follow-up of ONE mission: intervention facts, appointment, assignment; no price,
  *  payment or document exists in this contract. Acknowledge / done only with server permissions. */
 export function MissionFollowUp({ deps, teamId, jobId, run, locked, initial, onRefused }: { deps: Deps; teamId: string; jobId: string; run: (build: (cid: string) => AnyCommand | null) => Promise<unknown>; locked: boolean; initial?: Mission; onRefused?: () => void }) {
@@ -575,6 +591,28 @@ export function MissionFollowUp({ deps, teamId, jobId, run, locked, initial, onR
       <dl className={styles.kv}>
         <dt>Adresse</dt>
         <dd>{i.address}, {i.postal_code} {i.city}</dd>
+        {i.access_details && (
+          <>
+            <dt>Accès</dt>
+            <dd>{i.access_details}</dd>
+          </>
+        )}
+        {m.holder && (m.holder.full_name || m.holder.phone) && (
+          <>
+            <dt>Artisan responsable</dt>
+            <dd>
+              {m.holder.full_name}
+              {m.holder.full_name && m.holder.phone && " · "}
+              {m.holder.phone && <PhoneLink value={m.holder.phone} />}
+            </dd>
+          </>
+        )}
+        {m.client_phone && (
+          <>
+            <dt>Téléphone du client</dt>
+            <dd><PhoneLink value={m.client_phone} /></dd>
+          </>
+        )}
         <dt>Rendez-vous</dt>
         <dd>{m.appointment ? `${when(m.appointment.starts_at)} – ${when(m.appointment.ends_at)}` : "Aucun créneau enregistré"}</dd>
         <dt>Suivi interne</dt>

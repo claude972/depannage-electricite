@@ -162,7 +162,7 @@ export const COPY = {
   assignClosed: "Dossier terminé : l’affectation n’est plus possible.",
   assignNote: "L’affectation interne concerne uniquement un dossier déjà attribué à l’artisan titulaire ; elle ne change ni le devis ni le paiement.",
   doneNote: "« Terminé » clôt votre suivi interne ; il ne termine pas le dossier commercial.",
-  expiresNote: "Date d’expiration choisie explicitement, dans le futur ; aucune durée n’est imposée.",
+  expiresNote: "Passé cette date, l’invitation ne peut plus être acceptée. Vous pouvez la changer.",
   conflict: "Les données de l’équipe ont changé entre-temps ou la commande a déjà servi : rien n’est renvoyé automatiquement. L’état actuel a été relu.",
   invalid: "Le serveur refuse cette commande : vérifiez la saisie.",
   notFound: "Cet élément n’est plus accessible.",
@@ -326,6 +326,13 @@ export function createRunner({ api, store, context, scope, get, set, after, onFo
 }
 
 // ---- Form helpers ---------------------------------------------------------------------------------
+/** p4.12: default expiry of an invitation, seven days from now, as a local « datetime-local » value. */
+export const INVITATION_DAYS = 7;
+export function defaultExpiry(now = Date.now()): string {
+  const d = new Date(now + INVITATION_DAYS * 86_400_000);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+}
 /** Local datetime → ISO instant strictly in the future; null otherwise (the owner chooses it). */
 export function futureInstant(local: string, now = Date.now()): string | null {
   if (!local) return null;
