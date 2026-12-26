@@ -200,7 +200,7 @@ export const EDITOR_COPY = {
   noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : aucune publication n’est possible ici.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être renvoyée à l’identique.",
   replayed: "Cette action avait déjà été enregistrée (même commande) : rien n’a été publié deux fois.",
-  published: (n: number, v: number) => `Zone publiée : ${n} code(s) postal(aux), version ${v}.`,
+  published: (n: number, v: number) => `Zone publiée : ${n === 1 ? "1 code postal" : `${n} codes postaux`}, version ${v}.`,
   withdrawn: (v: number) => `Zone retirée (version ${v}) : le public voit « zone non encore publiée ».`,
 } as const;
 export type EditorView = {
@@ -216,6 +216,12 @@ export type EditorView = {
 };
 export const EDITOR_INITIAL: EditorView = { phase: "loading", data: null, busy: false, error: "", notice: "", pending: null, waitS: null };
 
+/** The server's own sentence when it explains a refusal (a code outside the announced zone for
+ *  example); its short generic answers keep the editor's wording. */
+export function serverRefusal(r: Result): string | null {
+  const text = r.status === 422 && r.body && typeof r.body === "object" ? (r.body as { error?: unknown }).error : null;
+  return typeof text === "string" && text.trim().length >= 40 && text.length <= 600 ? text.trim() : null;
+}
 export function createEditor({ fetcher, store, newId, context, get, set }: { fetcher: () => typeof fetch; store: () => Store | null; newId: () => string | null; context: Context; get: () => EditorView; set: (v: EditorView) => void }) {
   let inFlight = false;
   let loadSeq = 0;
@@ -298,7 +304,7 @@ export function createEditor({ fetcher, store, newId, context, get, set }: { fet
     if (r.status === 409 || r.status === 422 || r.status === 400) {
       clearStored(id);
       pendingFor = null;
-      set({ ...get(), busy: false, pending: null, error: r.status === 409 ? EDITOR_COPY.conflict : EDITOR_COPY.invalid });
+      set({ ...get(), busy: false, pending: null, error: r.status === 409 ? EDITOR_COPY.conflict : serverRefusal(r) ?? EDITOR_COPY.invalid });
       if (r.status === 409) await load();
       return false;
     }

@@ -380,6 +380,10 @@
   min-width: 0;
   overflow-wrap: anywhere;
 }
+/* A button keeps its word whole (« Réessayer » was cut in two); it still folds a word wider than its line. */
+.detailGrid button:not(.link) {
+  overflow-wrap: break-word;
+}
 .panel {
   background: var(--surface);
   border: 1px solid var(--line);

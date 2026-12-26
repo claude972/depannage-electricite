@@ -140,9 +140,9 @@ export const MFA_CLOSED_WITHOUT_FACTOR = ["Factures, avoirs et coordonnées de f
 export function PlatformMfaInvite({ userId, onVerified }: { userId: string; onVerified: () => void }) {
   const [open, setOpen] = useState(false);
   const id = useId();
-  if (open) return <div className={styles.view} data-module="platform-operations" data-platform-mfa-invite="open"><PlatformMfaPanel userId={userId} onVerified={onVerified} message="Il vous faut une application d’authentification sur votre téléphone. Elle affiche un code à six chiffres, demandé ensuite à chaque nouvelle connexion à l’administration." /></div>;
+  if (open) return <div className={`${styles.view} ${styles.invite}`} data-module="platform-operations" data-platform-mfa-invite="open"><PlatformMfaPanel userId={userId} onVerified={onVerified} message="Il vous faut une application d’authentification sur votre téléphone. Elle affiche un code à six chiffres, demandé ensuite à chaque nouvelle connexion à l’administration." /></div>;
   return (
-    <div className={styles.view} data-module="platform-operations" data-platform-mfa-invite="closed">
+    <div className={`${styles.view} ${styles.invite}`} data-module="platform-operations" data-platform-mfa-invite="closed">
       <section className={styles.panel} aria-labelledby={id}>
         <h3 id={id}>Protégez votre compte d’administration</h3>
         <p>La vérification en deux étapes n’est pas activée sur ce compte. Vous pouvez consulter l’administration, mais ces actions restent fermées tant qu’elle ne l’est pas :</p>

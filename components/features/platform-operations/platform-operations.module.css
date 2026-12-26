@@ -138,6 +138,7 @@
 .toolbar label { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
 .toolbar select, .toolbar input, .form select, .form input, .form textarea { min-width: 0; max-width: 100%; }
 .bullets { display: grid; gap: 4px; margin: 0; padding-left: 20px; }
+.invite { margin-bottom: 20px; }
 .view > *, .panel > *, .card > * { min-width: 0; }
 .card, .panel p, .form label { overflow-wrap: anywhere; }
 /* p5.12 — on a phone a journal row is a card: nothing is cut and nothing scrolls sideways. */

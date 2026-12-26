@@ -172,7 +172,7 @@ export const CR_COPY = {
   noId: "Identifiant de commande impossible à générer sur cet appareil : aucune décision n’est envoyée.",
   noStorage: "La commande ne peut pas être conservée dans cet onglet : aucune décision n’est envoyée (une reprise sûre serait impossible).",
   replyUnreadable: "Réponse illisible : l’issue est inconnue. Réessayez avec la même commande.",
-  partial: (shown: number, total: number) => `${shown} décision(s) affichée(s) sur ${total}.`,
+  partial: (shown: number, total: number) => `${shown === 1 ? "1 décision affichée" : `${shown} décisions affichées`} sur ${total}.`,
 } as const;
 
 // ---- State --------------------------------------------------------------------------------------

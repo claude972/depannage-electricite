@@ -49,6 +49,30 @@ window.seed = { data: { interventions: [dossier] }, session: { selectedId: "${D}
   });
 });
 
+test("relecture : dans la fiche, un bouton d’un seul mot n’est jamais coupé et le journal garde sa marge", { skip }, async () => {
+  await mounted(`${dossier}
+const plain = { ...dossier, description: "Panne", address: "1 rue Test" };
+window.view = "detail"; window.param = "${D}";
+window.seed = { data: { interventions: [plain] }, session: { selectedId: "${D}", loadAdminIntervention: async () => ({ intervention: plain, quotes: [], quotes_limit: 50, quotes_limited: false, audit: { status: "ok", limit: 50, limited: false, items: [{ id: "a1", actor_id: "${C}", action: "create", created_at: "2026-12-20T10:00:00Z" }] } }) } };`, async (page) => {
+    await page.getByText("Toutes les actions du journal sont affichées.").waitFor();
+    await page.getByRole("button", { name: "Réessayer" }).first().waitFor();
+    // « Réessayer » was written « Réessaye / r » : a single word stays on one line.
+    const cut = await page.evaluate(() => [...document.querySelectorAll("main button")].filter((b) => {
+      const text = (b.textContent || "").trim();
+      if (!text || /\s/.test(text)) return false;
+      const range = document.createRange(); range.selectNodeContents(b);
+      return new Set([...range.getClientRects()].filter((r) => r.width > 1).map((r) => Math.round(r.top))).size > 1;
+    }).map((b) => b.textContent));
+    assert.deepEqual(cut, []);
+    const inset = await page.evaluate(() => {
+      const line = [...document.querySelectorAll("main p")].find((p) => p.textContent === "Toutes les actions du journal sont affichées.")!;
+      const panel = line.closest("section")!;
+      return Math.round(line.getBoundingClientRect().left - panel.getBoundingClientRect().left);
+    });
+    assert.ok(inset >= 12, `journal inset ${inset}`);
+  });
+});
+
 test("p5.8 : une organisation s’ouvre : propriétaire nommé et dossiers de ses sites", { skip }, async () => {
   await mounted(`${dossier}
 window.view = "admin-clients"; window.queries = [];

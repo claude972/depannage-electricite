@@ -4030,6 +4030,7 @@ function DossierView({
           </Panel>
 
           <Panel title="Journal du dossier" intro="Actions enregistrées, de la plus récente à la plus ancienne.">
+            <div className={styles.panelBody}>
             {detailStale && <p role="status">La dernière lecture a échoué : ce journal provient de la lecture précédente.</p>}
             {detail?.audit?.status === "ok" ? <>
               {detail.audit.items.length ? <ul className={styles.checks}>
@@ -4043,6 +4044,7 @@ function DossierView({
               <p role="status">{demo ? "Le journal du dossier n’est pas simulé dans cette démonstration." : detail === undefined ? "Chargement du journal du dossier…" : "Le journal du dossier est momentanément indisponible."}</p>
               {!demo && <button type="button" className="button outline" onClick={() => setDetailAttempt(value => value + 1)}>Recharger le journal</button>}
             </>}
+            </div>
           </Panel>
 
           <Panel title="Messages du dossier" count={messages.length} intro="Échanges entre le client, l’artisan et l’exploitant.">
