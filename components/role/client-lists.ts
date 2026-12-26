@@ -59,6 +59,16 @@ export function quoteLineCells(line: { quantity: number; unit_price_cents: numbe
   return { unit: `${line.quantity} × ${money(line.unit_price_cents)}`, total_cents: Math.round(line.quantity * line.unit_price_cents) };
 }
 
+type PhotoFacts = { clientId?: string | null; viewerId: string; artisanId?: string | null; beforeId?: string | null; afterId?: string | null; messagePhotoIds: ReadonlySet<string> };
+/** Où une photo du dossier a été ajoutée, et par qui : seulement ce que les données enregistrées prouvent. */
+export function photoOrigin(photo: { id: string; owner_id?: string }, f: PhotoFacts): string {
+  if (photo.id === f.beforeId) return "Compte rendu : avant l’intervention, par l’artisan";
+  if (photo.id === f.afterId) return "Compte rendu : après l’intervention, par l’artisan";
+  const author = !photo.owner_id ? "" : photo.owner_id === f.viewerId ? "par vous" : photo.owner_id === f.artisanId ? "par l’artisan" : photo.owner_id === f.clientId ? "par le demandeur" : "";
+  const where = f.messagePhotoIds.has(photo.id) ? "Conversation" : photo.owner_id && photo.owner_id === f.clientId ? "Votre demande" : "Dossier";
+  return author ? `${where} : ajoutée ${author}` : `${where} : photo jointe`;
+}
+
 /** État de décision d’un devis affiché, à partir des versions réelles du dossier. */
 export type QuoteDecisionState = "active" | "superseded" | "accepted" | "closed";
 export function quoteDecisionState(
@@ -107,22 +117,22 @@ export interface HistoryEntry {
  */
 export function detailHistory(
   i: Pick<Intervention, "status" | "created_at" | "completed_at" | "paid_at">,
-  dates: { quoteReceivedAt?: string | null; quoteAcceptedAt?: string | null; appointmentStartsAt?: string | null },
+  dates: { quoteReceivedAt?: string | null; quoteAcceptedAt?: string | null; appointmentStartsAt?: string | null; assignedAt?: string | null; startedAt?: string | null; cancelledAt?: string | null },
   format: (iso: string) => string,
 ): HistoryEntry[] {
   if (i.status === "cancelled")
     return [
       { label: "Demande créée", when: format(i.created_at), state: "done" },
-      { label: "Demande annulée", when: "—", state: "done" },
+      { label: "Demande annulée", when: dates.cancelledAt ? format(dates.cancelledAt) : "—", state: "done" },
     ];
   const reached = progressIndex(i.status);
   const progress = i.status === "accepted" || i.status === "completed" ? reached + 1 : reached;
   const rows: [string, string][] = [
     ["Demande créée", format(i.created_at)],
-    ["Artisan attribué", "—"],
+    ["Artisan attribué", dates.assignedAt ? format(dates.assignedAt) : "—"],
     ["Devis reçu", dates.quoteReceivedAt ? format(dates.quoteReceivedAt) : "—"],
     ["Devis accepté", dates.quoteAcceptedAt ? format(dates.quoteAcceptedAt) : "—"],
-    ["Intervention", dates.appointmentStartsAt ? `Créneau ${format(dates.appointmentStartsAt)}` : "—"],
+    ["Intervention", dates.startedAt ? `Commencée ${format(dates.startedAt)}` : dates.appointmentStartsAt ? `Créneau ${format(dates.appointmentStartsAt)}` : "—"],
     ["Intervention terminée", i.completed_at ? format(i.completed_at) : "—"],
     ["Règlement", i.paid_at ? format(i.paid_at) : "—"],
   ];

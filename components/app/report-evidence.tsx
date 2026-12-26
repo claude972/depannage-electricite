@@ -6,8 +6,9 @@
 // typed name for one revision (409 when the revision changed). The client acknowledgement never
 // blocks completion nor payment; only the two photos of a new intervention gate « Terminer ».
 // Legacy / demo dossiers (flag absent or false) keep their previous behaviour.
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
 import type { InterventionReport, Operations, ReportReceipt, StoredDocument } from "./types";
+import { MARTINIQUE_TIME_ZONE } from "../../shared/martinique-time";
 import { reportDeclarant } from "./report-declarant";
 import { api } from "./api";
 import { PHOTO_COPY, uploadPhoto } from "./message-photo";
@@ -102,16 +103,17 @@ const when = (iso?: string | null) => {
   const d = new Date(iso);
   return Number.isNaN(d.getTime())
     ? ""
-    : d.toLocaleString("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
+    : d.toLocaleString("fr-FR", { timeZone: MARTINIQUE_TIME_ZONE, day: "2-digit", month: "2-digit", year: "numeric", hour: "2-digit", minute: "2-digit" });
 };
 
 /**
  * Read-only evidence block shared by every role: declared name (never a client signature), the
  * before/after photos when recorded, and the acknowledgement state of the current revision.
  */
-export function ReportEvidenceSummary({ ops, report, photos, noteClass, declarant = true, openContext, receiptVisible }: {
+export function ReportEvidenceSummary({ ops, report, photos, noteClass, declarant = true, openContext, renderPhoto, receiptVisible }: {
   ops: Operations; report: InterventionReport; photos?: readonly EvidencePhoto[]; noteClass?: string; declarant?: boolean;
   /** Live session: photos open through the private document link. Absent (demo) ⇒ names only. */ openContext?: OpenContext;
+  /** Both photos shown side by side in the page (DossierPhoto) instead of a link each. */ renderPhoto?: (id: string, title: string) => ReactNode;
   /**
    * Whether this reader may see the acknowledgement state: only the requester and the assigned
    * artisan (receipt RLS). Other readers (super admin, non-requesting members) get
@@ -125,7 +127,15 @@ export function ReportEvidenceSummary({ ops, report, photos, noteClass, declaran
   return (
     <div data-report-evidence={receipt ? "signed" : versioned ? "pending" : receiptVisible ? "legacy" : "hidden"}>
       {declarant && <p className={noteClass ?? "form-note"}>{reportDeclarant(report.signature_name, report.updated_at ? when(report.updated_at) : undefined)}</p>}
-      {(report.before_photo_id || report.after_photo_id || evidenceRequired(ops)) && (
+      {renderPhoto && (report.before_photo_id || report.after_photo_id) ? (
+        <ul data-report-photos style={{ listStyle: "none", padding: 0, margin: "12px 0", display: "grid", gap: 12, gridTemplateColumns: "repeat(2, minmax(0, 1fr))" }}>
+          {([["before", "Avant l’intervention", report.before_photo_id], ["after", "Après l’intervention", report.after_photo_id]] as const).map(([key, title, id]) => (
+            <li key={key} data-report-photo={key}>
+              {id ? renderPhoto(id, title) :<p className="form-note">{title} : photo non fournie</p>}
+            </li>
+          ))}
+        </ul>
+      ) : (report.before_photo_id || report.after_photo_id || evidenceRequired(ops)) && (
         <ul className={noteClass ?? "form-note"} data-report-photos style={{ listStyle: "none", padding: 0, margin: "8px 0 0" }}>
           <li data-report-photo="before">
             Photo avant : {report.before_photo_id ? name(report.before_photo_id) : "non fournie"}

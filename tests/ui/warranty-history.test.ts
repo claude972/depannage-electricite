@@ -114,7 +114,7 @@ test("wiring : identity fence passed by every caller; out-of-cache paid dossier 
   assert.match(ent, /ownerId=\{intervention\.client_id\}/);
   assert.match(ent, /ownerId=\{presence\.detail\.intervention\.client_id\}/);
   const forms = readFileSync(path.join(ROOT, "components/app/forms.tsx"), "utf8");
-  assert.match(forms, /: claimRole && isOwner && claimAllowed\(hs, interventionId\);/);
+  assert.match(forms, /: claimRole && mayRequest && claimAllowed\(hs, interventionId\);/);
   assert.match(forms, /<WarrantyPanelBody key=\{`\$\{ctx\.userId\(\) \?\? "-"\}\|\$\{ctx\.generation\(\)\}\|\$\{props\.interventionId \?\? "\*"\}`\}/, "state isolated by identity + generation + dossier");
 });
 

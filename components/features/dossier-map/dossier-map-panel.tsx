@@ -19,6 +19,8 @@ export type DossierMapProps = {
   trackingState?: "unknown" | "available" | "missing" | "unavailable";
   /** True when the page already renders the tracking card (with its map) for this dossier. */
   trackingCardShown?: boolean;
+  /** False once the dossier is past the trip (or cancelled): nothing is announced about it. */
+  trackingAhead?: boolean;
   /** Demo: the demo snapshot, never a request. */
   demoSnapshot?: TrackingSnapshot | null;
   now?: () => number;
@@ -55,7 +57,7 @@ function InCard({ address }: { address: DeclaredAddress }) {
   );
 }
 
-function StandalonePanel({ address, tracking, trackingState = "available", demoSnapshot, now = Date.now }: DossierMapProps) {
+function StandalonePanel({ address, tracking, trackingState = "available", trackingAhead = true, demoSnapshot, now = Date.now }: DossierMapProps) {
   const demo = demoSnapshot !== undefined;
   const [load, setLoad] = useState<Load>(() => (demo ? { phase: "ready", snapshot: demoSnapshot ?? null } : { phase: tracking ? "loading" : "idle", snapshot: null }));
   const seq = useRef(0);
@@ -108,6 +110,13 @@ function StandalonePanel({ address, tracking, trackingState = "available", demoS
         }
       : null;
 
+  if (!tracking && !trackingAhead && !demo)
+    return (
+      <div className={styles.panel} data-dossier-map="none">
+        <p className={styles.declared}>{MAP_COPY.declared}</p>
+        <ExternalMapsLink address={address} />
+      </div>
+    );
   return (
     <div className={styles.panel} data-dossier-map={mapPoints ? "map" : "none"}>
       <p className={styles.declared}>

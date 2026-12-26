@@ -27,8 +27,19 @@ const caseSchema = z
     created_at: ts,
     updated_at: ts,
     terms_version: z.number().int().positive().nullable(),
+    // Administration only (admin_warranty_parties); absent for anyone else or when unreadable.
+    intervention_reference: z.string().regex(/^INT-[0-9A-F]{6}$/).optional(),
+    client_name: z.string().nullable().optional(),
+    requested_by_name: z.string().nullable().optional(),
+    artisan_id: z.uuid().nullable().optional(),
+    artisan_name: z.string().nullable().optional(),
   })
   .strict();
+/** Where the warranty of ONE dossier stands (rule of the server); absent when it could not be read. */
+const availabilitySchema = z
+  .object({ state: z.enum(["not_completed", "awaiting_payment", "open", "expired"]), open_until: ts.nullable(), requests_enabled: z.boolean() })
+  .strict();
+export type WarrantyAvailability = z.infer<typeof availabilitySchema>;
 export type HistoryCase = z.infer<typeof caseSchema>;
 const pageSchema = z
   .object({
@@ -36,6 +47,7 @@ const pageSchema = z
     enabled: z.boolean(),
     next_cursor: z.string().regex(CURSOR).nullable(),
     has_active: z.boolean().nullable(),
+    availability: availabilitySchema.optional(),
   })
   .strict();
 export type HistoryPage = z.infer<typeof pageSchema>;
@@ -107,7 +119,18 @@ export const HISTORY_COPY = {
   empty: "Aucune demande de suivi enregistrée.",
   disabled: "Le dépôt des demandes n’est pas activé par l’exploitant pour le moment.",
   active: "Une demande de suivi est déjà en cours pour ce dossier.",
+  notManager: "Seules les personnes qui gèrent ce dossier peuvent ouvrir une demande de suivi. L’historique reste consultable.",
+  awaitingPayment: "La garantie s’ouvrira une fois le règlement confirmé.",
+  notCompleted: "La garantie s’ouvrira une fois l’intervention terminée et réglée.",
 } as const;
+/** Why no request can be made now, or until when it can (dates given by the server only). */
+export function availabilityText(a: WarrantyAvailability | null, day: (iso: string) => string): string | null {
+  if (!a) return null;
+  if (a.state === "awaiting_payment") return HISTORY_COPY.awaitingPayment;
+  if (a.state === "not_completed") return HISTORY_COPY.notCompleted;
+  if (a.state === "expired") return a.open_until ? `La période pour demander la garantie s’est terminée le ${day(a.open_until)}.` : "La période pour demander la garantie est terminée.";
+  return a.open_until ? `Vous pouvez demander la garantie jusqu’au ${day(a.open_until)}.` : null;
+}
 export const refusal = (status: number): string | null =>
   status === 401 ? HISTORY_COPY.session : status === 403 ? HISTORY_COPY.forbidden : status === 404 ? HISTORY_COPY.notFound : null;
 
@@ -118,6 +141,7 @@ export type HistoryState = {
   cases: HistoryCase[];
   enabled: boolean | null;
   hasActive: boolean | null;
+  availability: WarrantyAvailability | null;
   next: string | null;
   loadingMore: boolean;
   error: string;
@@ -125,7 +149,7 @@ export type HistoryState = {
   notice: string;
   retryAt: number;
 };
-export const historyInitial = (key: string): HistoryState => ({ key, phase: "loading", cases: [], enabled: null, hasActive: null, next: null, loadingMore: false, error: "", moreError: "", notice: "", retryAt: 0 });
+export const historyInitial = (key: string): HistoryState => ({ key, phase: "loading", cases: [], enabled: null, hasActive: null, availability: null, next: null, loadingMore: false, error: "", moreError: "", notice: "", retryAt: 0 });
 export const identityKey = (ctx: Context, interventionId: string | null): string | null => {
   const uid = ctx.userId();
   return uid ? `${uid}|${ctx.generation()}|${interventionId?.toLowerCase() ?? "*"}` : null;
@@ -133,10 +157,10 @@ export const identityKey = (ctx: Context, interventionId: string | null): string
 
 /**
  * The REAL claim form is offered only on server proof for THIS dossier: a ready page, requests
- * enabled, and has_active exactly false. Never while loading, on error, refused or without filter.
+ * enabled, has_active exactly false and, when the server states it, the warranty open. Never while loading, on error, refused or without filter.
  */
 export const claimAllowed = (s: HistoryState, interventionId: string | null | undefined) =>
-  Boolean(interventionId) && s.phase === "ready" && s.enabled === true && s.hasActive === false;
+  Boolean(interventionId) && s.phase === "ready" && s.enabled === true && s.hasActive === false && (s.availability === null || s.availability.state === "open");
 
 /** One controller per (identity, dossier, reload); replies bound to that key + sequence. */
 export function createHistory({ fetcher, interventionId, context, key, get, set, now = () => Date.now() }: { fetcher: () => typeof fetch; interventionId: string | null; context: Context; key: string; get: () => HistoryState; set: (s: HistoryState) => void; now?: () => number }) {
@@ -154,7 +178,7 @@ export function createHistory({ fetcher, interventionId, context, key, get, set,
     if (refused) return set({ ...historyInitial(key), phase: "refused", error: refused });
     const p = r.status === 200 ? parseHistory(r.body, interventionId) : null;
     if (!p) return set({ ...historyInitial(key), phase: "error", error: HISTORY_COPY.failed, notice, retryAt: wait(r) });
-    set({ ...historyInitial(key), phase: "ready", cases: p.cases, enabled: p.enabled, hasActive: p.has_active, next: p.next_cursor, notice });
+    set({ ...historyInitial(key), phase: "ready", cases: p.cases, enabled: p.enabled, hasActive: p.has_active, availability: p.availability ?? null, next: p.next_cursor, notice });
   };
   return {
     load: () => first(),
@@ -178,7 +202,7 @@ export function createHistory({ fetcher, interventionId, context, key, get, set,
       const seen = new Set(get().cases.map((c) => c.id.toLowerCase()));
       const fresh = p.cases.filter((c) => !seen.has(c.id.toLowerCase()) && (seen.add(c.id.toLowerCase()), true));
       // enabled / has_active are re-proved by every page: the latest proof wins.
-      set({ ...get(), cases: [...get().cases, ...fresh], enabled: p.enabled, hasActive: p.has_active, next: p.next_cursor, loadingMore: false, moreError: "", retryAt: 0 });
+      set({ ...get(), cases: [...get().cases, ...fresh], enabled: p.enabled, hasActive: p.has_active, availability: p.availability ?? null, next: p.next_cursor, loadingMore: false, moreError: "", retryAt: 0 });
     },
   };
 }

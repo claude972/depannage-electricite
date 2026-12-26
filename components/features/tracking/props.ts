@@ -13,6 +13,10 @@ export type TrackingLeafProps = {
     authority: { canWrite: boolean; reason?: string };
   };
   client: TrackingClient;
+  /** Travel stage of the dossier as received in real time: the card follows it at once. */
+  stage?: TrackingSnapshot["tracking"]["travel_stage"];
+  /** Dossier address offered in the search field (never sent before the person searches). */
+  suggestedAddress?: string;
   interventionId: string;
   /** Démonstration explicite seulement : rien n’est lu ni envoyé. */
   demo?: { snapshot: TrackingSnapshot; route?: TrackingRoute | null };

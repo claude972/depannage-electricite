@@ -54,7 +54,10 @@ function Live({ interventionId, role, photos, context, api, store = tabStore, ne
   const itemsByDoc = new Map((v?.items ?? []).map((it) => [it.document_id.toLowerCase(), it]));
   const rows: { doc: PhotoRef; item: PrItem | undefined }[] = photos.map((doc) => ({ doc, item: itemsByDoc.get(doc.id.toLowerCase()) }));
   for (const it of v?.items ?? []) if (!photos.some((d) => d.id.toLowerCase() === it.document_id.toLowerCase())) rows.push({ doc: { id: it.document_id, name: "Photo" }, item: it });
-  const requestable = (it: PrItem | undefined) => !!v?.can_request && (!it || it.status === "withdrawn");
+  // A choice the service cannot honour now is not offered (and no consent is asked for nothing).
+  const requestable = (it: PrItem | undefined) => !!v?.can_request && v.provider_available && (!it || it.status === "withdrawn");
+  // Client: nothing to ask and nothing asked before ⇒ no section at all.
+  if (role === "client" && state.phase === "ready" && v && !v.provider_available && !v.items.length && !state.error && !state.notice && !state.pending) return null;
   return (
     <section className={styles.panel} aria-labelledby={`${uid}-t`} aria-busy={state.busy || undefined} data-photo-review={state.phase} data-photo-review-role={role}>
       <h3 id={`${uid}-t`} className={styles.title}>{COPY.title}</h3>

@@ -140,7 +140,8 @@ function harness() {
     "./model": model,
     "./props": { trackingKey: () => "" },
     "./tracking-map": { TrackingMap: () => null },
-    "./destination-picker": { DestinationPicker: () => null },
+    "./destination-picker": { DestinationPicker: () => null, DESTINATION_SEARCH_ID: "search" },
+    "../../../shared/martinique-time": { MARTINIQUE_TIME_ZONE: "America/Martinique" },
     "../../app/ui": { Loader: () => null, Tag: () => null, Unavailable: () => null },
     "../../app/icons": { Icon: () => null },
     "./tracking.module.css": { default: {} },
@@ -159,7 +160,7 @@ function harness() {
     route: () => { routeCalls++; const d = deferred<TrackingRoute | null>(); routes.push(d); return d.promise; },
     command: async () => null, geocode: async () => null,
   };
-  const props = { state: "available", unavailableMessage: "", scope: { userId: "client", role: "client", authority: { canWrite: false } }, client, interventionId: "job", now: () => now };
+  const props = { state: "available", unavailableMessage: "", scope: { userId: "client", role: "client", authority: { canWrite: false } }, client, interventionId: "job", stage: "en_route", now: () => now };
   async function flush() {
     for (let n = 0; n < 30; n++) {
       if (dirty) { dirty = false; cursor = 0; effects = []; recalc = null; card.CardBody(props); const q = effects; effects = []; for (const run of q) run(); }
@@ -182,7 +183,8 @@ function harness() {
     now = target;
     await flush();
   }
-  return { flush, advance, routes, get routeCalls() { return routeCalls; }, get seq() { return seq; }, click: async () => { recalc?.(); await flush(); }, hasRecalc: () => recalc !== null };
+  const stage = async (value: string) => { props.stage = value; dirty = true; await flush(); };
+  return { flush, advance, stage, routes, get routeCalls() { return routeCalls; }, get seq() { return seq; }, click: async () => { recalc?.(); await flush(); }, hasRecalc: () => recalc !== null };
 }
 
 test("scénario ROOT : route en vol à t0, nouvel état à t15, minuterie à t30 ⇒ une seule demande ; puis un seul suivi", async () => {
@@ -205,4 +207,15 @@ test("scénario ROOT : route en vol à t0, nouvel état à t15, minuterie à t30
   assert.equal(h.routeCalls, 2, "règlement : exactement un suivi pour le nouvel état");
   await h.advance(T0 + 75_000);
   assert.equal(h.routeCalls, 2, "le suivi est lui-même en vol : pas de troisième");
+});
+
+test("p2.5 — l’étape reçue en temps réel relit la carte aussitôt, sans attendre les 15 s", async () => {
+  const h = harness();
+  await h.flush();
+  await h.advance(T0);
+  const before = h.seq;
+  await h.stage("en_route");
+  assert.equal(h.seq, before, "même étape : aucune lecture de plus");
+  await h.stage("on_site");
+  assert.equal(h.seq, before + 1, "nouvelle étape : une lecture, tout de suite");
 });

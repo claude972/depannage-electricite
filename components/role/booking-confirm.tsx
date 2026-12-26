@@ -8,6 +8,8 @@ import { URGENCY_NOTICE } from "../../shared/commercial-facts";
 import { useEffect, useRef, useState } from "react";
 import { PAYMENT_LABEL, SLOT_LABEL, contactErrors, type BookingDraft, type PaymentChoice } from "../app/booking-draft";
 import { category, money } from "../app/format";
+import { ONLINE_PAYMENT_NOT_READY } from "../app/booking-status";
+import { useOnlinePaymentReady } from "../app/platform-pay";
 import type { RequestValues } from "../app/types";
 import { EnterpriseBookingLink } from "./enterprise-booking-link";
 import { serviceBySlug } from "./public-service-catalog";
@@ -75,6 +77,7 @@ export function BookingConfirm({
   demo?: boolean;
 }) {
   const [sending, setSending] = useState(false);
+  const onlineReady = useOnlinePaymentReady(!demo && booking.payment === "on_site");
   const [problem, setProblem] = useState("");
   const [paymentProblem, setPaymentProblem] = useState("");
   const paymentOptions = useRef<HTMLDivElement>(null);
@@ -231,7 +234,9 @@ export function BookingConfirm({
               <br />
               <small>
                 {booking.payment === "on_site"
-                  ? "Rien n’est payé à l’envoi de la demande. Après les travaux, vous réglez le montant du devis accepté sur la plateforme (par carte depuis le suivi du dossier) — jamais directement à l’artisan."
+                  ? onlineReady === false
+                    ? `Rien n’est payé à l’envoi de la demande. ${ONLINE_PAYMENT_NOT_READY}`
+                    : "Rien n’est payé à l’envoi de la demande. Après les travaux, vous réglez le montant du devis accepté sur la plateforme (par carte depuis le suivi du dossier) — jamais directement à l’artisan."
                   : "Une empreinte n’est pas un débit ; seul le montant du devis accepté peut être prélevé."}
               </small>
               {booking.payment === "card_hold" && booking.request_id && (verifyCardHold || cancelCardHold) && (

@@ -56,6 +56,8 @@ test("visibilité : le client ne voit un résultat qu’après validation humain
   assert.match(text(off), /Revue automatique indisponible.*la revue manuelle reste accessible/);
   assert.match(off, new RegExp(`data-photo-review-withdraw="${REV}"`));
   assert.match(text(off), /La revue manuelle des pièces reste disponible\./);
+  assert.doesNotMatch(off, /data-photo-review-request=/, "p2.7: no request the server would refuse");
+  assert.equal(render("client", view({ provider_available: false, items: [] })), "", "p2.7: service off and nothing in progress: no panel");
   assert.match(text(render("client", view())), /ni un diagnostic ni une promesse/);
   const noReq = render("client", view({ can_request: false, items: [] }));
   assert.doesNotMatch(noReq, /data-photo-review-request|data-photo-review-consent/, "request only with the top-level can_request");
@@ -164,7 +166,7 @@ test("démo : aucun appel ; câblage client (zone Photos) et artisan (après les
   const api = { read: async () => (calls++, res(200)), send: async () => (calls++, res(200)) };
   assert.match(text(renderToString(createElement(ui.PhotoReviewPanel, { interventionId: JOB, role: "client", photos, context: ctx, demo: true, api }))), /aucune photo n’est analysée ni transmise.*revue manuelle des pièces reste disponible/);
   same(calls, 0);
-  assert.match(readFileSync("components/role/client-space.tsx", "utf8"), /reviewPhotos\.length > 0 && i\.artisan_id && !i\.site_id && i\.status !== "cancelled" && \([\s\S]{0,240}<PhotoReviewPanel[^\n]*role="client" photos=\{reviewPhotos\.map/);
+  assert.match(readFileSync("components/role/client-space.tsx", "utf8"), /reviewPhotos\.length > 0 && i\.artisan_id && !i\.site_id && !\["completed", "paid", "cancelled"\]\.includes\(i\.status\) && \([\s\S]{0,240}<PhotoReviewPanel[^\n]*role="client" photos=\{reviewPhotos\.map/);
   assert.match(readFileSync("components/role/artisan-space.tsx", "utf8"), /photoReview=\{session\.mutationContext\}\s+\/>\s+\{\/\* SYS-10[^}]*\*\/\}\s+\{!i\.site_id && i\.status !== "cancelled" && <PhotoReviewPanel[\s\S]{0,300}role="artisan"/);
 });
 
@@ -188,7 +190,7 @@ const DOC = "d0000000-0000-4000-8000-000000000001";
 window.run = async () => {
   const calls = [];
   let items = [];
-  const api = { read: async () => (calls.push("GET"), { status: 200, body: { provider_available: false, can_request: true, items } }), send: async (_j, cmd) => { calls.push("POST:" + cmd.action + ":" + cmd.consent); items = [{ id: "e0000000-0000-4000-8000-000000000001", document_id: DOC, version: 1, status: "requested", can_withdraw: true, can_review: false, result: null }]; return { status: 200, body: { provider_available: false, can_request: true, items } }; } };
+  const api = { read: async () => (calls.push("GET"), { status: 200, body: { provider_available: true, can_request: true, items } }), send: async (_j, cmd) => { calls.push("POST:" + cmd.action + ":" + cmd.consent); items = [{ id: "e0000000-0000-4000-8000-000000000001", document_id: DOC, version: 1, status: "requested", can_withdraw: true, can_review: false, result: null }]; return { status: 200, body: { provider_available: false, can_request: true, items } }; } };
   const map = new Map();
   const div = document.createElement("div"); document.body.appendChild(div);
   createRoot(div).render(h(StrictMode, null, h(PhotoReviewPanel, { interventionId: "20000000-0000-4000-8000-000000000001", role: "client", photos: [{ id: DOC, name: "tableau.jpg" }], context: { generation: () => 0, userId: () => "10000000-0000-4000-8000-000000000001" }, api, store: () => ({ get: (k) => map.get(k) ?? null, set: (k, v) => map.set(k, v), remove: (k) => map.delete(k) }), newId: () => crypto.randomUUID() })));

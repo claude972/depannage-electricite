@@ -4,6 +4,7 @@ import { authenticatedClient, apiError, assertOrigin, ApiError, dbError } from "
 import { uuid, validated } from "@/lib/supabase/validation";
 import { releaseCancelledDossierHold } from "@/lib/features/guest/card-hold";
 import { FINANCIAL_FREEZE_REFUSALS } from "@/lib/features/interventions/refusals";
+import { MILESTONE_ACTIONS, dossierMilestones } from "@/lib/features/interventions/milestones";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("decline_offer"), reason: z.string().trim().max(1000) }).strict(),
   z.object({ action: z.literal("reject_quote"), quote_id: uuid, reason: z.string().trim().min(1).max(2000) }).strict(),
@@ -46,7 +47,7 @@ export async function GET(request: Request, context: Context) {
     const id = await checkedId(context);
     const { db } = await authenticatedClient(request);
     // RLS determines dossier access before any dependent record is returned.
-    const job = await db.from("interventions").select("id,travel_stage,report_evidence_required").eq("id", id).maybeSingle();
+    const job = await db.from("interventions").select("id,status,artisan_id,travel_stage,report_evidence_required").eq("id", id).maybeSingle();
     dbError(job.error);
     if (!job.data) throw new ApiError(404, "Ce dossier est introuvable.");
     const [participants, appointment, report, history, lock, addenda, signed] = await Promise.all([
@@ -68,7 +69,11 @@ export async function GET(request: Request, context: Context) {
       dbError(saved.error);
       receipt = saved.data;
     }
+    const journal = await db.from("audit_log").select("action,detail,created_at").eq("intervention_id", id)
+      .in("action", [...MILESTONE_ACTIONS]).order("id", { ascending: false }).limit(50);
     return Response.json({
+      // Dates of the assignment, start and cancellation; a failed read never blocks the dossier.
+      milestones: journal.error ? null : dossierMilestones(journal.data ?? [], job.data.status, job.data.artisan_id),
       participants: participants.data, appointment: appointment.data, report: report.data,
       report_evidence_required: job.data.report_evidence_required === true, report_receipt: receipt,
       // null while the report may still be rewritten; otherwise "signed", "paid" or "dispute".

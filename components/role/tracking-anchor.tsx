@@ -13,6 +13,8 @@ import { leafScope } from "./anchors";
 
 export function TrackingAnchor({
   session,
+  stage,
+  suggestedAddress,
   variant,
   interventionId,
   authority,
@@ -20,6 +22,9 @@ export function TrackingAnchor({
   siteId,
 }: {
   session: Session;
+  /** Stage of the dossier in real time, and its address for the destination search (viewer only). */
+  stage?: "planned" | "en_route" | "on_site";
+  suggestedAddress?: string;
   variant: "artisan" | "viewer";
   interventionId: string;
   authority: { canWrite: boolean; reason?: string };
@@ -45,6 +50,8 @@ export function TrackingAnchor({
       />
     );
   const props = {
+    stage,
+    suggestedAddress,
     state,
     unavailableMessage: state === "available" ? "" : CONTRACT_MESSAGES[state],
     scope: leafScope(session.profileId, session.role, authority, { organizationId, siteId }),

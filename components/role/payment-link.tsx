@@ -17,6 +17,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import qrcode from "qrcode-generator";
 import { money } from "../app/format";
+import { ONLINE_PAYMENT_NOT_READY } from "../app/booking-status";
 import styles from "./onsite-settlement.module.css";
 import qrStyles from "./payment-link.module.css";
 
@@ -139,7 +140,8 @@ export const PAYMENT_LINK_COPY = {
   error: "Le paiement en ligne n’a pas pu être vérifié pour le moment. Aucun paiement n’est demandé.",
   notCompleted: "Le paiement sera proposé sur la plateforme une fois l’intervention terminée.",
   settled: "Ce dossier est réglé sur la plateforme.",
-  configuration: "Le paiement en ligne n’est pas encore activé sur ce service. Aucun paiement n’est demandé pour l’instant.",
+  configuration: ONLINE_PAYMENT_NOT_READY,
+  clientHow: "Vous réglez par carte ici, sur la plateforme. Ne payez jamais l’artisan directement.",
   clientPay: (cents: number | null) => (cents === null ? "Payer sur la plateforme" : `Payer ${money(cents)} sur la plateforme`),
   clientPayNote: "Vous serez redirigé vers la page de paiement sécurisée. Le paiement n’est confirmé qu’après vérification par la plateforme, jamais sur la seule redirection.",
   clientNoQuote: "Le devis accepté de ce dossier n’est pas encore chargé : actualisez le dossier pour régler.",
@@ -225,6 +227,7 @@ export function PaymentLinkView({ load, viewer, amountCents, onPay, busy = false
     if (!onPay) return <p className={styles.muted} role="status" data-payment-link="no_quote">{PAYMENT_LINK_COPY.clientNoQuote}</p>;
     return (
       <div data-payment-link="checkout_required">
+        <p className={styles.muted}>{PAYMENT_LINK_COPY.clientHow}</p>
         <div className={styles.actions}>
           <button type="button" className="button primary" disabled={busy} onClick={onPay} data-payment-pay="">
             {busy ? "Veuillez patienter…" : PAYMENT_LINK_COPY.clientPay(amountCents)}

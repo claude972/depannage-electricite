@@ -98,6 +98,12 @@ test("carte déjà affichée par « Suivi de l’artisan » : pas de seconde car
   assert.equal(reads, 0, "no second tracking read");
 });
 
+test("p2.12 — dossier terminé ou annulé : l’adresse et le lien vers les cartes seulement, aucun suivi annoncé", () => {
+  const out = html(createElement(p.DossierMapPanel as never, { address: ADDRESS, trackingCardShown: false, trackingAhead: false, tracking: null } as never));
+  assert.match(out, /data-map-external-ask=""/);
+  assert.doesNotMatch(out, /data-map-sharing|data-map-eta|data-map-in-card|heure d’arrivée|en route/);
+});
+
 test("lien vers l’application de cartes : uniquement après le clic de consentement (geo:, aucun domaine web)", () => {
   for (const out of [render(snap()), html(createElement(p.DossierMapPanel as never, { address: ADDRESS, trackingCardShown: true, tracking: null } as never))]) {
     assert.match(out, /data-map-external-ask=""[^>]*>Ouvrir dans mon application de cartes/);
@@ -108,7 +114,7 @@ test("lien vers l’application de cartes : uniquement après le clic de consent
 
 test("câblage client-space : le panneau renvoie vers la carte du suivi, mêmes statuts que TrackingAnchor, aucune lecture en double", () => {
   const src = readFileSync("components/role/client-space.tsx", "utf8");
-  assert.match(src, /trackingCardShown=\{\["accepted", "in_progress"\]\.includes\(i\.status\)\}\s*tracking=\{null\}/);
+  assert.match(src, /trackingCardShown=\{\["accepted", "in_progress"\]\.includes\(i\.status\)\}\s*trackingAhead=\{\["requested", "assigned", "quoted"\]\.includes\(i\.status\)\}\s*tracking=\{null\}/);
   assert.match(src, /\{\["accepted", "in_progress"\]\.includes\(i\.status\) && \(/, "the tracking card condition is the same");
   assert.doesNotMatch(src, /provider=\{null\}|Aucun fournisseur de cartographie n’a été choisi/);
 });
