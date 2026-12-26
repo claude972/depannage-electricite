@@ -3,6 +3,7 @@
 // cloche d’en-tête et vue « notifications ». Tout vient de la session (état de capacité, compteur
 // serveur, client injecté, démo isolée) ; rien n’est recalculé ni simulé ici.
 import { NotificationBell } from "../features/notifications/notification-bell";
+import { teamLink } from "../app/session";
 import { NotificationCenter } from "../features/notifications/notification-center";
 import { CONTRACT_MESSAGES } from "../app/api";
 import { FeatureUnavailable } from "./feature-unavailable";
@@ -64,6 +65,10 @@ export function NotificationsPage({
           if (view === "intervention" && param) session.openIntervention(param);
           else if (view === "support-queue" && param) session.go("support-queue", param);
           else if (view === "missions") session.go("missions");
+          else if (view === "team") {
+            const target = teamLink(role);
+            session.go(target.view, target.param);
+          }
         }}
       />
       )}

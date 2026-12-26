@@ -73,3 +73,11 @@ test("RPC conflict/suspension/rate errors stay explicit and private; malformed s
   const h = harness(); assert.equal((await h.post({ action: "send", expected_version: 2, assignment_token: token }, "https://foreign.example.test")).status, 403); assert.equal(h.calls.length, 0);
   assert.equal((await harness({ data: null }).get()).status, 503);
 });
+
+test("send passes the validity with the revision in a single transaction", async () => {
+  const h = harness();
+  const send = { action: "send", expected_version: 4, assignment_token: token };
+  assert.equal((await h.post({ ...send, valid_until: "2027-02-30" })).status, 422);
+  assert.equal((await h.post({ ...send, valid_until: "2030-01-31" })).status, 200);
+  assert.deepEqual(h.calls, [{ name: "publish_quote_draft", args: { p_id: id, p_expected_version: 4, p_assignment_token: token, p_valid_until: "2030-01-31" } }]);
+});

@@ -34,7 +34,8 @@ export const PAYOUT_WARNING = {
   inactive: "Votre compte de versement est incomplet : Stripe attend des informations de votre part. Vos clients ne pourront pas vous régler tant qu’il n’est pas terminé.",
 } as const;
 export function payoutWarning(body: unknown): string | null {
-  const state = body as { linked?: unknown; transfers?: unknown } | null;
+  const state = body as { enabled?: unknown; linked?: unknown; transfers?: unknown } | null;
+  if (state?.enabled === false) return null;
   if (state?.linked === false) return PAYOUT_WARNING.none;
   return state?.linked === true && state.transfers === "inactive" ? PAYOUT_WARNING.inactive : null;
 }

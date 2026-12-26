@@ -72,7 +72,7 @@ export const COPY = {
   title: "Rayon des offres de missions",
   intro: "Choisissez une commune de référence et un rayon : seules les offres situées dans ce rayon vous sont proposées.",
   basis: "Rayon indicatif entre centres de communes : une approximation entre centres de communes, pas une distance de trajet ni une mesure depuis votre position. Votre position n’est jamais utilisée ici.",
-  unknownPostal: "Les offres dont le code postal ne permet pas d’identifier une commune unique restent soumises à vos zones postales (rapprochement par code postal uniquement).",
+  unknownPostal: "Les offres dont le code postal ne permet pas d’identifier une commune unique restent soumises à vos zones postales (comparaison par code postal seulement).",
   none: "Aucun rayon enregistré : les offres ne sont pas limitées par distance.",
   current: (name: string, km: number) => `Rayon enregistré : ${km} km autour du centre de ${name}.`,
   noOptions: "Aucune commune de référence n’est disponible pour le moment : le rayon ne peut pas être choisi.",

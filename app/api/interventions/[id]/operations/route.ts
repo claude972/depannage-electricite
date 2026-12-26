@@ -35,6 +35,9 @@ const REPORT_REFUSALS: Record<string, string> = {
   report_addendum_unavailable: "Un complément s’ajoute à un compte rendu enregistré, une fois l’intervention terminée.",
   "Command conflict": "Ce complément a déjà été enregistré avec un autre texte. Rechargez le dossier.",
 };
+const APPOINTMENT_REFUSALS: Record<string, string> = {
+  appointment_trip_started: "L’artisan est déjà en route : le créneau ne peut plus être modifié.",
+};
 const privateHeaders = { "Cache-Control": "private, no-store" };
 type Context = { params: Promise<{ id: string }> };
 async function checkedId(context: Context) {
@@ -125,7 +128,8 @@ export async function POST(request: Request, context: Context) {
     if (data.action === "reassign" && result.error?.code === "22023")
       throw new ApiError(409, "Ce dossier ne peut plus être réaffecté : l’intervention a commencé ou le dossier est clos. Vous pouvez le clôturer avec un motif.");
     dbError(result.error, ["release_mission", "admin_close", "reassign"].includes(data.action) ? { messages: EXIT_REFUSALS }
-      : data.action === "save_report" || data.action === "add_report_addendum" ? { messages: REPORT_REFUSALS } : undefined);
+      : data.action === "save_report" || data.action === "add_report_addendum" ? { messages: REPORT_REFUSALS }
+      : data.action === "save_appointment" ? { messages: APPOINTMENT_REFUSALS } : undefined);
     // A closed dossier backed by a card hold releases the authorization at the provider, as a
     // cancellation by the client does. The closure is already recorded; the outcome is reported.
     if (data.action === "admin_close") {

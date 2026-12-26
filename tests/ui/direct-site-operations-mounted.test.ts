@@ -118,7 +118,7 @@ test("Chromium 390 : fiche directe ⇒ module Opérations (plans + visites) ; é
     await w.page.locator('[data-sla-case-link="aa000000-0000-4000-8000-000000000042"] button').click();
     assert.deepEqual(await w.page.evaluate("window.opened"), ["aa000000-0000-4000-8000-000000000042"]);
     await w.page.locator("li").filter({ hasText: "DEMO-001" }).getByRole("button", { name: "Modifier" }).click();
-    await w.page.getByRole("button", { name: "Choisir un autre ticket" }).click();
+    await w.page.getByRole("button", { name: "Choisir une autre intervention" }).click();
     await w.page.locator('[data-sla-picker="ready"]').waitFor();
     const search = ((await w.page.evaluate("window.calls")) as string[]).filter((u) => u.includes("/interventions/search"));
     assert.ok(search.length >= 1, "interventionSearch wired on the direct path");

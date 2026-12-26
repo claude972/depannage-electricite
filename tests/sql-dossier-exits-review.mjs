@@ -56,6 +56,8 @@ try {
   assert.deepEqual(await state(job), { status: "cancelled", artisan_id: artisan.id, travel_stage: "planned", quotes: ["rejected"], amendments: ["withdrawn"], appointments: 0 });
   assert.equal((await one("select count(*)::int n from public.notifications where intervention_id=$1 and recipient_id=$2 and kind='mission_cancelled'", [job, artisan.id])).n, 1);
   job = await fixture("accepted", { quote: "accepted", stage: "en_route" });
+  for (const actor of [client, artisan])
+    await refused(asUser(db, actor, "select public.save_intervention_appointment($1,now()+interval '1 day',now()+interval '2 days','',0)", [job]), /appointment_trip_started/);
   await refused(asUser(db, client, "select to_jsonb(public.intervention_action($1,'cancel')) v", [job]), /Artisan already on the way/);
   job = await fixture("in_progress", { quote: "accepted" });
   await refused(asUser(db, client, "select to_jsonb(public.intervention_action($1,'cancel')) v", [job]), /Invalid transition/);

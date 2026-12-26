@@ -22,6 +22,7 @@ const schema = z
       "cancel",
     ]),
     quote_id: uuid.optional(),
+    valid_until: z.iso.date().optional(),
     lines: z.array(quoteLine).min(1).max(30).optional(),
     tax_rate: taxRateSchema
       .optional(),
@@ -48,6 +49,7 @@ export async function POST(
       throw new ApiError(422, "Ouvrez la version exacte du devis avant de l’accepter.");
     if (data.action !== "accept_quote" && data.quote_id)
       throw new ApiError(422, "La référence du devis ne concerne que son acceptation.");
+    if (data.valid_until && data.action !== "send_quote") throw new ApiError(422, "La date de validité concerne uniquement l’envoi du devis.");
     if (data.action === "send_quote") {
       if (!data.lines || data.tax_rate === undefined)
         throw new ApiError(
@@ -60,7 +62,9 @@ export async function POST(
         throw new ApiError(422, "Vérifiez les montants du devis.");
       }
     }
-    const { data: result, error } = await db.rpc("intervention_action", {
+    const { data: result, error } = data.action === "send_quote" && data.valid_until
+      ? await db.rpc("publish_direct_quote", { p_id: id, p_lines: data.lines, p_tax_rate: data.tax_rate, p_valid_until: data.valid_until })
+      : await db.rpc("intervention_action", {
       p_id: id,
       p_action: data.action,
       p_lines: data.lines ?? null,

@@ -3,7 +3,7 @@
 // exact scope, and an explicit, confirmed qualification (provider reads) for finance writers.
 // Mounted as the « Preuves » tab of the platform finance screen (charge + fee by payment id) and in the
 // provider observation detail (payout proof of a payout event). Logic and fence in ./model.
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { COPY, EVT, PROOF_INITIAL, createProofApi, createProofController, identityOf, tabStore, targetId, validTarget, viewKey, viewOf, type Context, type Data, type ProofApi, type ProofState, type Store, type Target } from "./model";
 import { z } from "zod";
 import styles from "./finance-proofs.module.css";
@@ -64,13 +64,13 @@ function ChargeView({ data, onPage }: { data: Extract<Data, { kind: "charge" }>;
     <>
       <Scope text={COPY.chargeScope} />
       <dl className={styles.kv}>
-        <div><dt>Montant capturé (Charge)</dt><dd>{eur(p.source.amount_cents)} · commission figée {eur(p.source.fee_cents)}</dd></div>
+        <div><dt>Montant encaissé</dt><dd>{eur(p.source.amount_cents)} · commission figée {eur(p.source.fee_cents)}</dd></div>
         <div><dt>Mode</dt><dd>{p.live ? "Production" : "Test"}</dd></div>
-        <div><dt>Charge / PaymentIntent</dt><dd className={styles.mono}>{p.charge_id} · {p.payment_intent_id}</dd></div>
-        <div><dt>Session Checkout</dt><dd className={styles.mono}>{p.source.session_id}</dd></div>
+        <div><dt>Références Stripe du paiement</dt><dd className={styles.mono}>{p.charge_id} · {p.payment_intent_id}</dd></div>
+        <div><dt>Référence Stripe de la page de paiement</dt><dd className={styles.mono}>{p.source.session_id}</dd></div>
         <div><dt>Compte destinataire</dt><dd className={styles.mono}>{p.source.destination_account}</dd></div>
-        <div><dt>Payé (local) / Charge créée</dt><dd>{at(p.source.paid_at)} · {unix(p.charge_created)}</dd></div>
-        <div><dt>Attestation serveur</dt><dd>{at(p.verified_at)}</dd></div>
+        <div><dt>Payé ici / créé chez Stripe</dt><dd>{at(p.source.paid_at)} · {unix(p.charge_created)}</dd></div>
+        <div><dt>Vérifié le</dt><dd>{at(p.verified_at)}</dd></div>
       </dl>
       <h5 className={styles.sub}>Observations de litige liées</h5>
       <p className={styles.hint}>{COPY.disputesNote}</p>
@@ -100,10 +100,10 @@ function FeeView({ data }: { data: Extract<Data, { kind: "fee" }> }) {
       <Scope text={COPY.feeScope} />
       <dl className={styles.kv}>
         <div><dt>Commission</dt><dd><span className={styles.mono}>{q.source.fee_id}</span> · {eur(q.source.amount_cents)}</dd></div>
-        <div><dt>Remboursé (lu à la qualification)</dt><dd>{q.provider_amount_refunded_cents === null ? "inconnu" : eur(q.provider_amount_refunded_cents)}{q.provider_refunded ? " · intégralement" : ""}</dd></div>
-        <div><dt>Charge plateforme / Charge connectée</dt><dd className={styles.mono}>{q.source.charge_id} · {q.source.connected_charge_id}</dd></div>
+        <div><dt>Remboursé (lu à la vérification)</dt><dd>{q.provider_amount_refunded_cents === null ? "inconnu" : eur(q.provider_amount_refunded_cents)}{q.provider_refunded ? " · intégralement" : ""}</dd></div>
+        <div><dt>Paiement côté plateforme / côté artisan</dt><dd className={styles.mono}>{q.source.charge_id} · {q.source.connected_charge_id}</dd></div>
         <div><dt>Compte</dt><dd className={styles.mono}>{q.source.destination_account}</dd></div>
-        <div><dt>Observation / lecture Stripe / qualification</dt><dd>{at(q.source.observation_created)} · {at(q.provider_observed_at)} · {at(q.qualified_at)}</dd></div>
+        <div><dt>Observation / lecture Stripe / vérification</dt><dd>{at(q.source.observation_created)} · {at(q.provider_observed_at)} · {at(q.qualified_at)}</dd></div>
       </dl>
     </>
   );
@@ -122,7 +122,7 @@ function PayoutView({ data }: { data: Extract<Data, { kind: "payout" }> }) {
         <div><dt>Compte Connect source</dt><dd className={styles.mono}>{q.source.account_id}</dd></div>
         <div><dt>Débit propre</dt><dd><span className={styles.mono}>{p.debit.id}</span> · {signed(p.debit.net_cents)}</dd></div>
         <div><dt>Composants</dt><dd>{p.components.length} ligne{p.components.length > 1 ? "s" : ""} non attribuée{p.components.length > 1 ? "s" : ""} · net {signed(p.net_components_cents)} · {p.page_count} page{p.page_count > 1 ? "s" : ""} lue{p.page_count > 1 ? "s" : ""}</dd></div>
-        <div><dt>Observation signée / qualification</dt><dd>{at(q.source.observation_created)} · {at(q.qualified_at)}</dd></div>
+        <div><dt>Observation reçue / vérification</dt><dd>{at(q.source.observation_created)} · {at(q.qualified_at)}</dd></div>
       </dl>
       <details className={styles.details}>
         <summary>Lignes du versement ({p.components.length})</summary>
@@ -193,7 +193,7 @@ export function ProofSection({ target, title, canWrite, context, ...deps }: { ta
           )}
         </div>
       )}
-      {state.busy && <p className={styles.hint} role="status">Qualification en cours…</p>}
+      {state.busy && <p className={styles.hint} role="status">Vérification en cours…</p>}
     </section>
   );
 }
@@ -235,7 +235,7 @@ export function CheckoutRelinkSection({ paymentId, canWrite, context, relinkFetc
     if (running.current) return;
     const issued = live.current;
     const id = command.current?.key === issued ? command.current.id : (newId ?? uuid)();
-    if (!id) { setOutcome({ key: issued, out: null, error: "Ce navigateur ne permet pas de créer un identifiant sécurisé." }); return; }
+    if (!id) { setOutcome({ key: issued, out: null, error: "Ce navigateur est trop ancien pour un envoi sûr." }); return; }
     command.current = { key: issued, id };
     running.current = true; setBusy(true); setOutcome({ key: issued, out: null, error: "" });
     const controller = new AbortController(); abort.current = controller;
@@ -250,23 +250,23 @@ export function CheckoutRelinkSection({ paymentId, canWrite, context, relinkFetc
         if (!parsed.success || parsed.data.payment_id !== paymentId || parsed.data.command_id !== id) throw Error("receipt");
         setOutcome({ key: issued, out: parsed.data, error: "" }); command.current = null;
       } else if (r.status === 503) {
-        setOutcome({ key: issued, out: null, error: "Le rattachement n’est pas confirmé. Réessayez : la même commande sera renvoyée." });
+        setOutcome({ key: issued, out: null, error: "Le rattachement n’est pas confirmé. Réessayez : la même action sera renvoyée, rien ne sera fait deux fois." });
       } else {
         const message = body && typeof body === "object" && "error" in body && typeof body.error === "string" ? body.error : "";
-        setOutcome({ key: issued, out: null, error: r.status === 401 || r.status === 403 ? "Accès refusé par le serveur : droits finance en lecture et en écriture requis." : message || "Le serveur refuse ce rattachement." });
+        setOutcome({ key: issued, out: null, error: r.status === 401 || r.status === 403 ? "Accès refusé : droits finance en lecture et en écriture requis." : message || "Ce rattachement est refusé." });
         command.current = null;
       }
     } catch {
-      if (still()) setOutcome({ key: issued, out: null, error: "Le rattachement n’est pas confirmé. Réessayez : la même commande sera renvoyée." });
+      if (still()) setOutcome({ key: issued, out: null, error: "Le rattachement n’est pas confirmé. Réessayez : la même action sera renvoyée, rien ne sera fait deux fois." });
     } finally {
       if (abort.current === controller) abort.current = null;
       if (live.current === issued) { running.current = false; setBusy(false); }
     }
   }
   return (
-    <section className={styles.proof} aria-label="Rattachement automatique du paiement Checkout" data-checkout-relink="" aria-busy={busy || undefined}>
-      <h4>Rattachement automatique du paiement Checkout</h4>
-      <p className={styles.hint}>Relit chez Stripe la session, le paiement, la charge, le transfert et la commission de ce paiement, puis applique le même rapprochement que le webhook : associations exactes et commission inscrite une seule fois. Lectures seulement : aucun paiement, transfert, remboursement ni facture.</p>
+    <section className={styles.proof} aria-label="Rattachement automatique du paiement par carte" data-checkout-relink="" aria-busy={busy || undefined}>
+      <h4>Rattachement automatique du paiement par carte</h4>
+      <p className={styles.hint}>Relit chez Stripe le paiement, le transfert et la commission, puis les rattache au dossier comme lors d’une confirmation normale ; la commission n’est inscrite qu’une seule fois. Lectures seulement : aucun paiement, transfert, remboursement ni facture.</p>
       {out && (
         <p className={styles.ok} role="status" data-checkout-relink-result={out.state}>
           {RELINK_STATE[out.state]} {out.state !== "awaiting_provider" && `— ${RELINK_COMMISSION[out.commission]} ; observations réassociées : ${out.rematched.length}.`}
@@ -274,10 +274,10 @@ export function CheckoutRelinkSection({ paymentId, canWrite, context, relinkFetc
       )}
       {error && <p className={styles.error} role="alert">{error}</p>}
       {!confirming ? (
-        <button type="button" className={styles.secondary} disabled={busy} onClick={() => setConfirming(true)} data-checkout-relink-open="">Relancer le rattachement (lectures Stripe)…</button>
+        <button type="button" className={styles.secondary} disabled={busy} onClick={() => setConfirming(true)} data-checkout-relink-open="">Relancer le rattachement…</button>
       ) : (
         <div className={styles.confirm} role="group" aria-label="Confirmer le rattachement">
-          <p>Confirmez la relecture Stripe et le rapprochement automatique de ce paiement. Une reprise ou un remboursement constaté laisse la situation « à examiner ».</p>
+          <p>Confirmez la relecture chez Stripe et le rattachement automatique de ce paiement. Une reprise ou un remboursement constaté laisse la situation « à examiner ».</p>
           <div className={styles.actions}>
             <button type="button" className={styles.primary} disabled={busy} onClick={() => { setConfirming(false); void run(); }} data-checkout-relink-confirm="">Lancer le rattachement</button>
             <button type="button" className={styles.secondary} onClick={() => setConfirming(false)}>{COPY.cancel}</button>
@@ -291,11 +291,11 @@ export function CheckoutRelinkSection({ paymentId, canWrite, context, relinkFetc
 
 /** Payout proof of ONE provider observation (payout family), inside the observation detail. */
 export function PayoutProofSection({ eventId, canWrite, context, ...deps }: { eventId: string; canWrite: boolean; context: Context } & Deps) {
-  return <ProofSection target={{ kind: "payout", eventId }} title="Preuve de rapprochement du versement" canWrite={canWrite} context={context} {...deps} />;
+  return <ProofSection target={{ kind: "payout", eventId }} title="Preuve du versement" canWrite={canWrite} context={context} {...deps} />;
 }
 
 /** « Preuves » tab: charge proof (+ linked dispute observations) and fee proof by payment id. */
-export function FinanceProofsTab({ demo, canRead, canWrite, context, ...deps }: { demo: boolean; canRead: boolean; canWrite: boolean; context: Context } & Deps) {
+export function FinanceProofsTab({ paymentPicker, demo, canRead, canWrite, context, ...deps }: { paymentPicker?: (value: string, onPick: (id: string) => void, error?: string) => ReactNode; demo: boolean; canRead: boolean; canWrite: boolean; context: Context } & Deps) {
   const [payment, setPayment] = useState("");
   const [event, setEvent] = useState("");
   const [shown, setShown] = useState<{ paymentId: string; eventId: string } | null>(null);
@@ -304,9 +304,9 @@ export function FinanceProofsTab({ demo, canRead, canWrite, context, ...deps }: 
   return (
     <section className={styles.panel} aria-labelledby="finance-proofs-title" data-finance-proofs={demo ? "demo" : ""}>
       <h3 id="finance-proofs-title">Preuves de paiement</h3>
-      <p className={styles.hint}>Preuves enregistrées de capture (Charge), de commission (Fee) et, depuis le détail d’une observation de versement, de rapprochement d’un versement. Une preuve n’est jamais un solde, un net restant ni une réception bancaire.</p>
+      <p className={styles.hint}>Preuves enregistrées d’encaissement, de commission et, depuis le détail d’une observation, de versement. Une preuve n’est jamais un solde, un net restant ni une réception bancaire.</p>
       {demo ? (
-        <p className={styles.note}>En démonstration, aucune preuve n’est lue ni qualifiée et aucun appel n’est fait.</p>
+        <p className={styles.note}>En démonstration, aucune preuve n’est lue ni vérifiée et aucun appel n’est fait.</p>
       ) : (
         <>
           <form
@@ -315,18 +315,20 @@ export function FinanceProofsTab({ demo, canRead, canWrite, context, ...deps }: 
             onSubmit={(e) => {
               e.preventDefault();
               const next: { payment?: string; event?: string } = {};
-              if (!UUID.test(payment.trim())) next.payment = "Identifiant de paiement (UUID) invalide.";
-              if (event.trim() && !EVT.test(event.trim())) next.event = "Identifiant d’événement attendu (evt_…).";
+              if (!UUID.test(payment.trim())) next.payment = paymentPicker ? "Choisissez le dossier réglé." : "Code du paiement invalide.";
+              if (event.trim() && !EVT.test(event.trim())) next.event = "Code d’événement attendu (evt_…).";
               setErrors(next);
               if (Object.keys(next).length) return;
               setShown({ paymentId: payment.trim().toLowerCase(), eventId: event.trim() });
             }}
           >
-            <label className={styles.field}>
-              Identifiant du paiement
+            {paymentPicker ? paymentPicker(payment, (id) => {
+              setPayment(id); setShown(null); setEvent(""); setErrors({});
+            }, errors.payment) : <label className={styles.field}>
+              Code du paiement
               <input value={payment} onChange={(e) => setPayment(e.target.value)} spellCheck={false} autoComplete="off" aria-invalid={!!errors.payment} data-proofs-payment="" />
               {errors.payment && <span className={styles.error}>{errors.payment}</span>}
-            </label>
+            </label>}
             <label className={styles.field}>
               Événement de commission (facultatif)
               <input value={event} onChange={(e) => setEvent(e.target.value)} spellCheck={false} autoComplete="off" placeholder="evt_…" aria-invalid={!!errors.event} data-proofs-event="" />
@@ -334,9 +336,9 @@ export function FinanceProofsTab({ demo, canRead, canWrite, context, ...deps }: 
             </label>
             <button type="submit" className={styles.primary} data-proofs-open="">Afficher les preuves</button>
           </form>
-          {shown && <ProofSection target={{ kind: "charge", paymentId: shown.paymentId, after: null }} title="Preuve de capture (Charge Checkout)" canWrite={canWrite} context={context} {...deps} />}
+          {shown && <ProofSection target={{ kind: "charge", paymentId: shown.paymentId, after: null }} title="Preuve d’encaissement" canWrite={canWrite} context={context} {...deps} />}
           {shown && <CheckoutRelinkSection paymentId={shown.paymentId} canWrite={canWrite} context={context} relinkFetcher={deps.relinkFetcher} newId={deps.newId} />}
-          {shown?.eventId && <ProofSection target={{ kind: "fee", paymentId: shown.paymentId, eventId: shown.eventId }} title="Preuve de commission (Fee)" canWrite={canWrite} context={context} {...deps} />}
+          {shown?.eventId && <ProofSection target={{ kind: "fee", paymentId: shown.paymentId, eventId: shown.eventId }} title="Preuve de commission" canWrite={canWrite} context={context} {...deps} />}
         </>
       )}
     </section>

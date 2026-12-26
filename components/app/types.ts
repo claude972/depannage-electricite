@@ -790,7 +790,7 @@ export type QuoteDraftCommand =
       tax_rate: TaxRate | null;
     }
   | { action: "discard"; expected_version: number; assignment_token: string }
-  | { action: "send"; expected_version: number; assignment_token: string };
+  | { action: "send"; expected_version: number; assignment_token: string; valid_until: string };
 export type QuoteDraftResult =
   | { ok: true; envelope: QuoteDraftEnvelope }
   | { ok: false; conflict: true; message: string }

@@ -99,6 +99,11 @@ window.seed = { data: { interventions: [plain] }, session: { selectedId: "${D}",
 test("p5.8 : une organisation s’ouvre : propriétaire nommé et dossiers de ses sites", { skip }, async () => {
   await mounted(`${dossier}
 window.view = "admin-clients"; window.queries = [];
+window.respond = (url) => {
+  if (!url.startsWith("/api/admin/organizations/${O}?")) return new Response("{}", { status: 503 });
+  const part = new URL(url, location.origin).searchParams.get("part");
+  return Response.json({ part, ...page(part === "members" ? [{ user_id: "${C}", full_name: "Membre Test", role: "viewer" }] : [{ id: "${D}", name: "Site témoin", type: "office", address: "Rue Test", archived_at: null }]) });
+};
 const page = (items) => ({ items, page: { limit: 25, has_more: false, next_cursor: null, total: items.length } });
 window.seed = { session: {
   loadAdminDirectory: async (kind) => ({ kind, filters: {}, ...page(kind === "organizations" ? [{ id: "${O}", owner_id: "${C}", name: "Syndic des Palmiers", created_at: "2026-12-01T10:00:00Z" }] : []) }),
@@ -109,6 +114,8 @@ window.seed = { session: {
     const record = page.locator(`[data-organization-record="${O}"]`);
     await record.getByRole("button", { name: "Marie Test" }).waitFor();
     await record.getByText("INT-111111").first().waitFor();
+    await record.locator('[data-organization-part="members"]').getByText("Membre Test").first().waitFor();
+    await record.locator('[data-organization-part="sites"]').getByText("Site témoin").first().waitFor();
     assert.ok((await page.evaluate((o: string) => (window as unknown as { queries: { organization_id?: string }[] }).queries.some((q) => q.organization_id === o), O)));
     assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
   });

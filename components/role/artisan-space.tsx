@@ -82,6 +82,7 @@ import {
 import {
   canAccess,
   artisanMissions,
+  monthPeriods,
   artisanPerformance,
   pickQuote,
   quoteVersions,
@@ -275,8 +276,9 @@ function seniority(createdAt: string | undefined, now: Date): string | null {
   if (!createdAt) return null;
   const start = new Date(createdAt);
   if (Number.isNaN(start.getTime()) || start > now) return null;
-  const months =
-    (now.getFullYear() - start.getFullYear()) * 12 + now.getMonth() - start.getMonth();
+  const [year, month] = localDate(now).split("-").map(Number);
+  const [sinceYear, sinceMonth] = localDate(start).split("-").map(Number);
+  const months = (year - sinceYear) * 12 + month - sinceMonth;
   if (months < 1) return "Moins d’un mois";
   if (months < 12) return `${months} mois`;
   const years = Math.floor(months / 12);
@@ -1714,7 +1716,8 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
     versions.some((v) => v.id === viewQuoteId) ? viewQuoteId : undefined,
   );
   const stage: TravelStage = ops?.travel_stage ?? i.travel_stage ?? "planned";
-  const canAppoint = ["assigned", "quoted", "accepted"].includes(i.status);
+  // The slot is settled before the trip: once on the way it no longer moves (the database refuses it too).
+  const canAppoint = ["assigned", "quoted", "accepted"].includes(i.status) && !(i.status === "accepted" && stage !== "planned");
   const canTravel = ["accepted", "in_progress"].includes(i.status);
   const canReport = ["in_progress", "completed", "paid"].includes(i.status);
   const state = session.capabilities.operations;
@@ -1784,7 +1787,7 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
             context={session.mutationContext}
             demo={session.mode === "demo"}
           />}
-          <AppointmentPanel
+          {i.status !== "cancelled" && <AppointmentPanel
             appointment={ops?.appointment ?? null}
             loaded={ops !== null}
             pending={pending}
@@ -1807,7 +1810,7 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
                 demo={session.mode === "demo"}
               />
             }
-          />
+          />}
           {canTravel && (
             <TravelPanel
               stage={stage}
@@ -2105,10 +2108,10 @@ function AppointmentPanel({
       )}
       {loaded && !pending && !editable && (
         <p className={styles.sectionNote} style={{ marginTop: 10 }}>
-          Le créneau ne se modifie qu’avant le début des travaux.
+          Le créneau ne se modifie qu’avant votre départ.
         </p>
       )}
-      {open && (
+      {open && editable && (
         <form onSubmit={submit} style={{ marginTop: 14 }}>
           <Field label="Début du créneau (heure de Martinique)" error={error}>
             <input
@@ -2202,19 +2205,12 @@ function QuotePanel({
 }) {
   // Contract QUOTE-DRAFT-001: the draft editor is available while the dossier is assigned
   // (first quote) or quoted (revision replacing the sent quote). The sent quote stays shown.
-  // p4.9: the documents panel is read again once the validity is recorded; a failure is said here
-  // because the editor itself is replaced as soon as the dossier becomes « devis envoyé ».
-  const [terms, setTerms] = useState<{ count: number; failed: boolean }>({ count: 0, failed: false });
-  const published = (quoteId: string | undefined, validity: "saved" | "failed" | null) => {
-    setTerms((t) => ({ count: t.count + 1, failed: validity === "failed" }));
-    onPublished(quoteId);
-  };
   const urgent = i.urgency === "urgent";
   const sentQuote = [...versions].reverse().find((q) => q.status === "sent");
   if (i.status === "assigned")
     return (
       <>
-        <QuoteDraftEditor session={session} interventionId={i.id} urgent={urgent} onPublished={published} />
+        <QuoteDraftEditor session={session} interventionId={i.id} urgent={urgent} onPublished={onPublished} />
         {versions.length > 0 && (
           <section className="panel" aria-labelledby="dossier-previous-quotes">
             <h2 id="dossier-previous-quotes">Versions précédentes</h2>
@@ -2318,15 +2314,9 @@ function QuotePanel({
           </>
         )}
       </section>
-      {terms.failed && i.status === "quoted" && (
-        <div className="alert warning" role="alert" data-quote-validity-failed="">
-          <Icon name="warning" />
-          <span>Le devis est envoyé, mais sa date de validité n’a pas été enregistrée. Ajoutez-la ci-dessous, dans « Validité du devis ».</span>
-        </div>
-      )}
       {current && (
         <QuoteDocumentsAnchor
-          key={terms.count}
+          key={current.id}
           session={session}
           variant="artisan"
           target={{ interventionId: i.id }}
@@ -2340,7 +2330,7 @@ function QuotePanel({
           interventionId={i.id}
           replaces={sentQuote}
           urgent={urgent}
-          onPublished={published}
+          onPublished={onPublished}
         />
       )}
     </>
@@ -2544,7 +2534,7 @@ function ReportForm({
     if (!intentRef.current || intentRef.current.input !== input) {
       const id = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "";
       if (!id) {
-        setErrors({ summary: "Ce navigateur ne permet pas de créer un identifiant sécurisé : enregistrement impossible ici." });
+        setErrors({ summary: "Ce navigateur est trop ancien pour un envoi sûr : enregistrement impossible ici." });
         return;
       }
       intentRef.current = { input, id };
@@ -4254,7 +4244,7 @@ function PerformanceView({ session }: { session: Session }) {
   const since = seniority(session.profile?.created_at, now);
   const mineIds = new Set(data.interventions.filter((i) => i.artisan_id === profileId).map((i) => i.id));
   const quoteById = new Map(data.quotes.map((q) => [q.id, q]));
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthStart = new Date(monthPeriods(now).current_start);
   const paidThisMonth = data.payments
     .filter((p) => {
       const q = quoteById.get(p.quote_id);
@@ -4292,7 +4282,7 @@ function PerformanceView({ session }: { session: Session }) {
         {livePerf.phase !== "demo" && (
           <p className={styles.sectionNote}>
             Détail des règlements de ce mois-ci présents dans vos dossiers chargés ; les totaux
-            ci-dessus sont calculés par le serveur sur l’ensemble de vos dossiers.
+            ci-dessus portent sur l’ensemble de vos dossiers.
           </p>
         )}
         {paidThisMonth.length ? (
@@ -4413,8 +4403,7 @@ function HelpView({ session }: { session: Session }) {
         <h3 style={{ fontSize: 15, margin: "18px 0 6px" }}>Contacter l’équipe de la plateforme</h3>
         <p>
           Pour une question sur votre dossier de candidature, un règlement ou le fonctionnement de
-          l’espace, ouvrez une demande d’assistance : les réponses apparaissent ici, sans appel ni
-          email, et aucun délai n’est garanti.
+          l’espace, ouvrez une demande d’assistance : les réponses apparaissent ici et aucun délai n’est garanti.
         </p>
         <div className={styles.formActions}>
           <button type="button" className="button outline" onClick={() => session.go("support")}>

@@ -68,7 +68,12 @@ await rejectsCode(draft('artisan',job,'save',{version:0,token:state.assignment_t
 const lines=[{label:'Déplacement',quantity:1,unit_price_cents:8000},{label:'Main-d’œuvre',quantity:2,unit_price_cents:6000}];
 state=await draft('artisan',job,'save',{version:2,token:state.assignment_token,base:null,lines,tax:20});
 assert.equal(state.version,3);
-const firstSend=await draft('artisan',job,'send',{version:3,token:state.assignment_token});
+const publish = day => as('artisan','select public.publish_quote_draft($1,3,$2,$3) as value',[job,state.assignment_token,day]);
+await rejectsCode(publish('2000-01-01'),'22023');
+assert.equal((await draft('artisan',job,'load')).version,3);
+assert.equal((await db.query('select count(*)::int n from public.quotes where intervention_id=$1',[job])).rows[0].n,0);
+const firstSend=(await publish('2099-12-31')).rows[0].value;
+assert.equal((await db.query('select valid_until::text from public.quote_terms where quote_id=$1',[firstSend.quote_id])).rows[0].valid_until,'2099-12-31');
 assert.equal(firstSend.version,4);assert.equal(firstSend.draft,null);assert.equal(firstSend.quote_id,firstSend.current_quote_id);assert.equal(firstSend.intervention.status,'quoted');
 const firstQuote=(await db.query('select * from public.quotes where id=$1',[firstSend.quote_id])).rows[0];
 assert.equal(firstQuote.total_cents,24000);assert.equal(firstQuote.status,'sent');
@@ -94,10 +99,11 @@ assert.equal(secondSend.version,7);assert.notEqual(secondSend.quote_id,firstQuot
 assert.equal((await db.query('select status from public.quotes where id=$1',[firstQuote.id])).rows[0].status,'rejected');
 console.log('PASS: invalid/incomplete money and induced publication failure preserve the draft/version and old sent quote transactionally');
 state=await draft('artisan',job,'save',{version:7,token:state.assignment_token,base:secondSend.quote_id,lines,tax:20});
-await as('artisan',"select public.intervention_action($1,'send_quote',$2,20)",[job,JSON.stringify([{label:'Autre canal',quantity:1,unit_price_cents:5000}])]);
+await as('artisan',"select public.publish_direct_quote($1,$2,20,'2099-12-30')",[job,JSON.stringify([{label:'Autre canal',quantity:1,unit_price_cents:5000}])]);
 await rejectsCode(draft('artisan',job,'send',{version:8,token:state.assignment_token}),'P0001');
 await rejectsCode(draft('artisan',job,'save',{version:8,token:state.assignment_token,base:secondSend.quote_id,lines,tax:20}),'P0001');
 const changed=await draft('artisan',job,'load');assert.notEqual(changed.current_quote_id,secondSend.quote_id);assert.equal(changed.draft.base_quote_id,secondSend.quote_id);
+assert.equal((await db.query('select valid_until::text from public.quote_terms where quote_id=$1',[changed.current_quote_id])).rows[0].valid_until,'2099-12-30');
 state=await draft('artisan',job,'save',{version:8,token:state.assignment_token,base:changed.current_quote_id,lines,tax:20});
 await as('client',"select public.intervention_action($1,'accept_quote',null,20,$2)",[job,changed.current_quote_id]);
 for(const action of ['load','save','discard','send']) await rejectsCode(draft('artisan',job,action,{version:9,token:state.assignment_token,base:changed.current_quote_id,lines,tax:20}),'P0001');

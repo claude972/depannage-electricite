@@ -81,7 +81,7 @@ export function parseReceipt(body: unknown, id: string, expectedVersion: number)
 }
 
 // ---- Plain-language labels (never « paiement / versement / remboursement effectué ») ------------------
-export const OBSERVATION_LABEL = "Observation du fournisseur (lecture)";
+export const OBSERVATION_LABEL = "Observation du prestataire (lecture)";
 export const FAMILY_LABEL: Record<Observation["event"]["family"], string> = {
   transfer: "Transfert vers un compte connecté",
   payout: "Versement bancaire agrégé",
@@ -89,75 +89,75 @@ export const FAMILY_LABEL: Record<Observation["event"]["family"], string> = {
   dispute: "Contestation",
 };
 export const TYPE_LABEL: Record<string, string> = {
-  "transfer.created": "transfert créé (selon le fournisseur)",
-  "transfer.updated": "transfert mis à jour (selon le fournisseur)",
-  "transfer.reversed": "transfert repris (selon le fournisseur)",
-  "payout.created": "versement créé (selon le fournisseur)",
-  "payout.updated": "versement mis à jour (selon le fournisseur)",
-  "payout.paid": "versement indiqué payé par le fournisseur",
-  "payout.failed": "versement indiqué en échec par le fournisseur",
-  "payout.canceled": "versement indiqué annulé par le fournisseur",
-  "payout.reconciliation_completed": "rapprochement du versement terminé côté fournisseur",
-  "application_fee.created": "commission créée (selon le fournisseur)",
-  "application_fee.refunded": "commission indiquée reversée par le fournisseur",
-  "application_fee.refund.updated": "reversement de commission mis à jour (selon le fournisseur)",
-  "charge.dispute.created": "contestation ouverte (selon le fournisseur)",
-  "charge.dispute.updated": "contestation mise à jour (selon le fournisseur)",
-  "charge.dispute.closed": "contestation close (selon le fournisseur)",
-  "charge.dispute.funds_withdrawn": "fonds retenus pour contestation (selon le fournisseur)",
-  "charge.dispute.funds_reinstated": "fonds restitués après contestation (selon le fournisseur)",
+  "transfer.created": "transfert créé (selon le prestataire)",
+  "transfer.updated": "transfert mis à jour (selon le prestataire)",
+  "transfer.reversed": "transfert repris (selon le prestataire)",
+  "payout.created": "versement créé (selon le prestataire)",
+  "payout.updated": "versement mis à jour (selon le prestataire)",
+  "payout.paid": "versement indiqué payé par le prestataire",
+  "payout.failed": "versement indiqué en échec par le prestataire",
+  "payout.canceled": "versement indiqué annulé par le prestataire",
+  "payout.reconciliation_completed": "détail du versement terminé chez le prestataire",
+  "application_fee.created": "commission créée (selon le prestataire)",
+  "application_fee.refunded": "commission indiquée reversée par le prestataire",
+  "application_fee.refund.updated": "reversement de commission mis à jour (selon le prestataire)",
+  "charge.dispute.created": "contestation ouverte (selon le prestataire)",
+  "charge.dispute.updated": "contestation mise à jour (selon le prestataire)",
+  "charge.dispute.closed": "contestation close (selon le prestataire)",
+  "charge.dispute.funds_withdrawn": "fonds retenus pour contestation (selon le prestataire)",
+  "charge.dispute.funds_reinstated": "fonds restitués après contestation (selon le prestataire)",
 };
 export const STATE_LABEL: Record<Observation["result"]["state"], string> = {
-  matched: "Associée (règlement invité ou paiement Checkout)",
+  matched: "Associée (règlement invité ou paiement par carte)",
   needs_review: "À examiner",
 };
 export const REASON_LABEL: Record<Observation["result"]["reason"], string> = {
   unexpected_source_account: "L’événement provient d’un compte inattendu : il n’est rattaché à rien.",
-  unlinked_transfer: "Aucun transfert enregistré ne porte cet identifiant : non rattaché.",
-  transfer_proof_mismatch: "Les références (charge source, compte destinataire, montant ou devise) ne correspondent pas exactement au transfert enregistré : non rattaché.",
+  unlinked_transfer: "Aucun transfert enregistré ne porte cette référence : non rattaché.",
+  transfer_proof_mismatch: "Les références (paiement d’origine, compte destinataire, montant ou devise) ne correspondent pas exactement au transfert enregistré : non rattaché.",
   transfer_reversal: "Reprise totale ou partielle du transfert : le lien prouvé au dossier est conservé, la situation reste à examiner.",
   linked_transfer_observation: "Cette observation correspond exactement au transfert déjà enregistré pour ce dossier. Ce n’est pas la preuve d’un versement bancaire ni d’une réception de fonds par l’artisan.",
   aggregate_payout_unallocated: "Versement bancaire agrégé : son montant n’est jamais réparti entre dossiers.",
-  fee_reference_not_bound: "Commission conservée sans rattachement automatique (aucune référence immuable enregistrée).",
-  dispute_reference_not_bound: "Contestation conservée sans rattachement automatique (aucune référence immuable enregistrée).",
-  linked_checkout_transfer: "Transfert brut du paiement Checkout de ce dossier : charge source, compte de l’artisan, montant et devise relus chez Stripe et identiques au paiement enregistré. Ce n’est ni un net ni la preuve d’un versement bancaire.",
-  linked_checkout_fee: "Commission du paiement Checkout de ce dossier : identifiant, montant figé, compte et charge relus chez Stripe et identiques. Inscrite une seule fois au registre.",
-  fee_proof_mismatch: "Les références de la commission (montant, devise, charge, compte source ou mode) ne correspondent pas au paiement Checkout lié : non rattachée.",
+  fee_reference_not_bound: "Commission conservée sans rattachement automatique (aucune référence sûre enregistrée).",
+  dispute_reference_not_bound: "Contestation conservée sans rattachement automatique (aucune référence sûre enregistrée).",
+  linked_checkout_transfer: "Transfert brut du paiement par carte de ce dossier : paiement d’origine, compte de l’artisan, montant et devise relus chez Stripe et identiques au paiement enregistré. Ce n’est ni un net ni la preuve d’un versement bancaire.",
+  linked_checkout_fee: "Commission du paiement par carte de ce dossier : référence, montant, compte et paiement relus chez Stripe et identiques. Inscrite une seule fois au registre.",
+  fee_proof_mismatch: "Les références de la commission (montant, devise, paiement, compte d’origine ou mode) ne correspondent pas au paiement par carte lié : non rattachée.",
   fee_refund_review: "Commission remboursée ou événement de remboursement : le lien au paiement est conservé, aucune nouvelle commission n’est inscrite, la situation reste à examiner.",
-  checkout_link_review: "Le paiement Checkout lié présente une reprise ou un remboursement : le lien est conservé, la situation reste à examiner.",
+  checkout_link_review: "Le paiement par carte lié présente une reprise ou un remboursement : le lien est conservé, la situation reste à examiner.",
 };
 export const COPY = {
-  title: "Observations du fournisseur de paiement",
-  intro: "Événements signés reçus du fournisseur et enregistrés par notre serveur, avec le résultat du rapprochement automatique. Une observation n’est ni un paiement, ni un versement, ni un remboursement : « associée » signifie seulement que l’événement correspond au règlement invité ou au paiement Checkout déjà enregistré pour un dossier. Aucune requête n’est envoyée au fournisseur depuis ce navigateur.",
-  paging: "Pages de 50 au plus, ordonnées par identifiant d’événement — ni un solde, ni un ordre bancaire. Seuls les événements reçus et enregistrés apparaissent.",
+  title: "Observations du prestataire de paiement",
+  intro: "Informations reçues du prestataire de paiement et enregistrées ici, avec le résultat du rattachement automatique. Une observation n’est ni un paiement, ni un versement, ni un remboursement : « associée » signifie seulement que l’événement correspond au règlement invité ou au paiement par carte déjà enregistré pour un dossier. Consulter cette page n’envoie rien au prestataire.",
+  paging: "Pages de 50 au plus, sans ordre de date garanti. Ce n’est pas un solde. Seuls les événements reçus et enregistrés apparaissent.",
   empty: "Aucune observation sur cette page pour ce filtre.",
   lastPage: "Pas de page suivante pour ce filtre au moment de la lecture.",
   loading: "Lecture des observations…",
   loadFailed: "Les observations n’ont pas pu être vérifiées. Réessayez.",
-  forbidden: "Accès refusé par le serveur : la lecture des observations nécessite le droit finance en lecture.",
+  forbidden: "Accès refusé : la lecture des observations nécessite le droit finance en lecture.",
   notFound: "Observation introuvable.",
   demo: "En démonstration, aucune observation n’est lue et aucune revue n’est enregistrée : aucun appel n’est fait.",
   readOnly: "Lecture seule : enregistrer une revue nécessite les droits finance en lecture et en écriture.",
-  reviewExplain: "La revue enregistre votre note, puis relance côté serveur la relecture Stripe du paiement Checkout concerné (lectures seulement) et l’association automatique. Elle ne crée aucun paiement, transfert, remboursement ni facture, ne force aucun rattachement, et une note n’est pas une preuve bancaire : l’observation peut rester « à examiner ».",
-  reread: "Relire depuis notre serveur",
+  reviewExplain: "La revue enregistre votre note, puis relit chez Stripe le paiement par carte concerné, sans rien y modifier, et relance le rattachement automatique. Elle ne crée aucun paiement, transfert, remboursement ni facture, ne force aucun rattachement, et une note n’est pas une preuve bancaire : l’observation peut rester « à examiner ».",
+  reread: "Relire les informations enregistrées",
   noteRequired: "Saisissez une note (2000 caractères au plus).",
   sending: "Enregistrement de la revue…",
-  saved: "Revue enregistrée. Résultat renvoyé par le serveur ci-dessous ; détail relu.",
-  replayed: "Revue déjà enregistrée (même commande) : le reçu décrit la revue passée. Détail relu.",
-  conflict: "L’observation a changé entre-temps ou la commande ne correspond plus : rien n’est renvoyé automatiquement. Le détail a été relu ; votre note est conservée.",
-  invalid: "Le serveur refuse cette revue : vérifiez la note.",
-  retry: "La revue n’est pas confirmée. Réessayez : la même commande sera renvoyée, sans doublon.",
-  restored: "Une revue envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la (même commande) ou abandonnez-la.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : la revue ne peut pas être envoyée d’ici.",
+  saved: "Revue enregistrée. Résultat ci-dessous ; détail relu.",
+  replayed: "Revue déjà enregistrée : le reçu décrit la revue passée. Détail relu.",
+  conflict: "L’observation a changé entre-temps ou la revue ne correspond plus : rien n’est renvoyé automatiquement. Le détail a été relu ; votre note est conservée.",
+  invalid: "Cette revue est refusée : vérifiez la note.",
+  retry: "La revue n’est pas confirmée. Réessayez : la même action sera renvoyée, rien ne sera fait deux fois.",
+  restored: "Une revue envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la ou abandonnez-la.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : la revue ne peut pas être envoyée d’ici.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être renvoyée à l’identique.",
 } as const;
 export function statusError(status: number, retryAfterS: number | null): string {
   if (status === 401) return "Session expirée : reconnectez-vous.";
   if (status === 403) return COPY.forbidden;
   if (status === 404) return COPY.notFound;
-  if (status === 422) return "Requête refusée par le serveur (filtre ou identifiant invalide).";
+  if (status === 422) return "Recherche refusée (filtre ou code invalide).";
   if (status === 429) return retryAfterS ? `Trop de demandes : réessayez dans ${retryAfterS} s.` : "Trop de demandes : réessayez dans quelques instants.";
-  if (status === 503) return retryAfterS ? `Rapprochement à vérifier côté serveur : réessayez dans ${retryAfterS} s.` : "Rapprochement à vérifier côté serveur : réessayez.";
+  if (status === 503) return retryAfterS ? `Rattachement à vérifier : réessayez dans ${retryAfterS} s.` : "Rattachement à vérifier : réessayez.";
   return COPY.loadFailed;
 }
 /** Exact amount in the smallest unit; EUR shown in euros by string arithmetic (never floats). */

@@ -543,7 +543,7 @@ export function ClientSpace({ session }: { session: Session }) {
                 title="Actualiser les données"
               >
                 <span />
-                Connexion temps réel : {session.connection === "SUBSCRIBED" ? "Connecté" : "non connectée"} · Actualiser
+                Mise à jour automatique : {session.connection === "SUBSCRIBED" ? "active" : "arrêtée"} · Actualiser
               </button>
             )}
             <button
@@ -750,7 +750,7 @@ export function RequestsView({ session, rows }: { session: Session; rows: Interv
     <>
       <PageTitle
         title="Mes demandes"
-        subtitle="Retrouvez vos interventions et leur avancement, par exemple avec le numéro de commande INT-…"
+        subtitle="Retrouvez vos interventions et leur avancement, par exemple avec le numéro de dossier INT-…"
         action={
           <button type="button" className="button primary" onClick={() => session.go("new")}>
             <Icon name="plus" />
@@ -1012,7 +1012,9 @@ function DetailView({
     return <DossierPhoto key={d.id} id={d.id} label={`${origin}, le ${dateTime(d.created_at)}`} caption={`${origin} · ${dateTime(d.created_at)}${demo ? ` · ${d.name}` : ""}`} context={demo ? undefined : session.mutationContext} />;
   };
   const stepIndex = currentStepIndex(i.status, i.paid_at);
-  const canSchedule = ["assigned", "quoted", "accepted"].includes(i.status);
+  // The slot is settled before the trip: once the artisan is on the way it no longer moves.
+  const travelling = i.status === "accepted" && (ops?.travel_stage || i.travel_stage || "planned") !== "planned";
+  const canSchedule = ["assigned", "quoted", "accepted"].includes(i.status) && !travelling;
   const slotOrigin = appointmentOrigin({ updatedBy: ops?.appointment?.updated_by, viewerId: session.profileId, artisanId: i.artisan_id, editable: canSchedule });
   const travelStage = ops?.travel_stage || i.travel_stage || "planned";
   const opsState = session.capabilities.operations;
@@ -1085,7 +1087,7 @@ function DetailView({
           <div>
             <small>Statut</small>
             <strong id="status-title">{STATUS[i.status]}</strong>
-            <span>Numéro de commande · {shortId(i.id)}</span>
+            <span>Numéro de dossier · {shortId(i.id)}</span>
           </div>
         </div>
         {i.status === "cancelled" ? (
@@ -1432,7 +1434,7 @@ function DetailView({
         )}
       </section>
 
-      <div className={styles.cardHead}>
+      {i.status !== "cancelled" && <><div className={styles.cardHead}>
         <h2>
           <Icon name="calendar" size={20} />
           Rendez-vous
@@ -1501,12 +1503,14 @@ function DetailView({
               <p className="form-note">
                 {["requested"].includes(i.status)
                   ? "Le créneau se fixe une fois un artisan attribué."
-                  : "Le créneau ne peut plus être modifié : l’intervention a démarré ou est clôturée."}
+                  : travelling
+                    ? "Le créneau ne peut plus être modifié : l’artisan est en route ou sur place."
+                    : "Le créneau ne peut plus être modifié : l’intervention a démarré ou est clôturée."}
               </p>
             )}
           </>
         )}
-      </section>
+      </section></>}
 
       {["accepted", "in_progress"].includes(i.status) && (
         <>
@@ -2556,8 +2560,8 @@ function HelpView({ session }: { session: Session }) {
             <Icon name="shield" size={26} />
             <h3>Une question que l’aide ne couvre pas ?</h3>
             <p>
-              Écrivez à l’équipe de la plateforme : les réponses apparaissent dans votre espace, sans
-              appel ni email, et aucun délai n’est garanti.
+              Écrivez à l’équipe de la plateforme : les réponses apparaissent dans votre espace
+              et aucun délai n’est garanti.
             </p>
             <button
               type="button"

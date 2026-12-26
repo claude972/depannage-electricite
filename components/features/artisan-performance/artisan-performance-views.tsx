@@ -59,7 +59,7 @@ function Basis({ report, measuredPunctuality = false }: { report: ArtisanPerform
       <div className={styles.basisBody}>
         <p>
           Période : {periodLabel(report.period.current_start)}, comparée à{" "}
-          {periodLabel(report.period.previous_start)} (mois calendaires de votre appareil, début
+          {periodLabel(report.period.previous_start)} (mois calendaires en Martinique, début
           inclus, fin exclue). Chiffres calculés sur l’ensemble de vos dossiers.
         </p>
         {report.limited && <p>Résultat partiel : certains dossiers ne sont pas comptés.</p>}

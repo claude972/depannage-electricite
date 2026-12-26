@@ -114,7 +114,7 @@ function Editor({ api, store = tabStore, newId = uuid, context, initial }: Warra
         </dd>
         <dt>Activation par l’opérateur</dt>
         <dd data-warranty-operator={data.operator_enabled ? "on" : "off"}>{data.operator_enabled ? "Activée pour la version publiée" : "Non activée"}</dd>
-        <dt>Garde d’environnement du service</dt>
+        <dt>Ouverture générale du service</dt>
         <dd data-warranty-environment={data.environment_enabled ? "on" : "off"}>{data.environment_enabled ? "Ouverte" : "Fermée"}</dd>
         <dt>Dépôt des demandes</dt>
         <dd data-warranty-enabled={data.enabled ? "on" : "off"}>{data.enabled ? "Ouvert" : "Fermé"}</dd>
@@ -127,7 +127,7 @@ function Editor({ api, store = tabStore, newId = uuid, context, initial }: Warra
           <p className={styles.error}>{view.error}</p>
           {view.pending && (
             <button type="button" className={styles.button} disabled={view.busy} onClick={() => void ctrl.current?.retry()} data-warranty-retry="">
-              {view.busy ? "Envoi…" : "Réessayer la même commande"}
+              {view.busy ? "Envoi…" : "Réessayer"}
             </button>
           )}
         </div>

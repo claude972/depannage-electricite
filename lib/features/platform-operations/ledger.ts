@@ -8,7 +8,7 @@ function cents(value: number, label: string): number {
 /** Same formula as the checkout: round(total × bps / 10000), half away from zero on positive integers. */
 export function commissionCents(totalCents: number, bps: number): number {
   cents(totalCents, "Le montant");
-  if (!Number.isInteger(bps) || bps < 0 || bps > 10000) throw new Error("Le taux doit être compris entre 0 et 10000 points de base.");
+  if (!Number.isInteger(bps) || bps < 0 || bps > 10000) throw new Error("Le taux doit être compris entre 0 et 100 %.");
   return Math.round((totalCents * bps) / 10000);
 }
 /** VAT extracted from a tax-inclusive amount (never added on top): tax = total − round(total / (1 + rate/100)). */

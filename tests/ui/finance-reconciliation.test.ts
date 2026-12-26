@@ -56,13 +56,13 @@ test("URLs exactes (after / state seulement si fournis) ; contrôles de page com
 });
 
 test("libellés : une observation n’est jamais un paiement, un versement ou un remboursement effectué", () => {
-  assert.equal(m.OBSERVATION_LABEL, "Observation du fournisseur (lecture)");
+  assert.equal(m.OBSERVATION_LABEL, "Observation du prestataire (lecture)");
   const all = [...Object.values(m.REASON_LABEL), ...Object.values(m.STATE_LABEL), ...Object.values(m.TYPE_LABEL), ...Object.values(m.FAMILY_LABEL)].join(" | ");
   assert.doesNotMatch(all, /\b(paiement|versement|remboursement) (effectué|reçu|encaissé)|fonds (versés|reçus)\b/i);
   assert.match(m.REASON_LABEL.linked_transfer_observation, /n’est pas la preuve d’un versement bancaire/);
   assert.match(m.REASON_LABEL.aggregate_payout_unallocated, /jamais réparti entre dossiers/);
-  assert.match(m.COPY.intro, /ni un paiement, ni un versement, ni un remboursement[\s\S]*Aucune requête n’est envoyée au fournisseur/);
-  assert.match(m.COPY.paging, /50 au plus[\s\S]*ni un solde/);
+  assert.match(m.COPY.intro, /ni un paiement, ni un versement, ni un remboursement[\s\S]*Consulter cette page n’envoie rien au prestataire/);
+  assert.match(m.COPY.paging, /50 au plus[\s\S]*pas un solde/);
   assert.equal(m.amountText(12345, "eur"), "123,45 €");
   assert.equal(m.amountText(5, "eur"), "0,05 €");
   assert.equal(m.amountText(500, "jpy"), "500 (plus petite unité) JPY");
@@ -204,7 +204,7 @@ test("accès : masqué sans finance_read ; démo ⇒ note, aucun bouton ; onglet
   assert.match(demo, /aucune observation n’est lue et aucune revue n’est enregistrée/);
   assert.doesNotMatch(demo, /<button|<select|<textarea/);
   const view = readFileSync("components/features/platform-operations/platform-finance-view.tsx", "utf8");
-  assert.match(view, /\{ id: "observations", label: "Observations fournisseur" \}/);
+  assert.match(view, /\{ id: "observations", label: "Observations du prestataire" \}/);
   assert.match(view, /t\.id !== "observations" \|\| demo \|\| me\.data\?\.super_admin \|\| me\.data\?\.scopes\.includes\("finance_read"\)/);
   assert.match(view, /canWrite=\{scope\.authority\.canWrite && !demo && \(me\.data\.super_admin \|\| \(me\.data\.scopes\.includes\("finance_read"\) && me\.data\.scopes\.includes\("finance_write"\)\)\)\}/);
   const panel = readFileSync("components/features/finance-reconciliation/reconciliation-panel.tsx", "utf8");

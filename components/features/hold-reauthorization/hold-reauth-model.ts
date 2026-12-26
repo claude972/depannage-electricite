@@ -175,7 +175,7 @@ export const HR_COPY = {
   conflict: "La situation a changé ou doit être vérifiée : rien n’est renvoyé automatiquement. L’état a été relu ci-dessous.",
   retry: "Issue inconnue (réponse perdue ou service indisponible). Réessayer renvoie exactement la même demande.",
   invalid: "Cette demande n’a pas été acceptée.",
-  noId: "Identifiant de demande impossible à générer sur cet appareil : rien n’est envoyé.",
+  noId: "Cet appareil ne permet pas un envoi sûr : rien n’est envoyé.",
   noStorage: "La demande ne peut pas être conservée dans cet onglet : rien n’est envoyé (une reprise sûre serait impossible).",
   replyUnreadable: "Réponse illisible : l’issue est inconnue. Réessayez la même demande.",
   redirect: "Redirection vers la page bancaire sécurisée…",

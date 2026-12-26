@@ -1,6 +1,7 @@
 // ART-10 — artisan performance read from the server (GET /api/artisan/performance via
 // session.loadArtisanPerformance). Strict mirror of ArtisanPerformanceReport and of the
 // artisan_performance RPC payload: anything off-contract is rejected, never repaired.
+import { MARTINIQUE_TIME_ZONE } from "../../../shared/martinique-time";
 import type { ArtisanPerformanceReport } from "../../app/types";
 
 type Bucket = ArtisanPerformanceReport["current"];
@@ -99,9 +100,9 @@ export function isEmptyReport(r: ArtisanPerformanceReport): boolean {
   return zero(r.current) && zero(r.previous) && r.rating.count === 0;
 }
 
-/** Month label of a server period start, in the browser calendar used to build the request. */
+/** Month label of a server period start, in the Martinique calendar used to build the request. */
 export function periodLabel(startIso: string): string {
-  return new Intl.DateTimeFormat("fr-FR", { month: "long", year: "numeric" }).format(
+  return new Intl.DateTimeFormat("fr-FR", { timeZone: MARTINIQUE_TIME_ZONE, month: "long", year: "numeric" }).format(
     new Date(startIso),
   );
 }

@@ -80,10 +80,10 @@ test("commission et versement : lecture stricte ; remboursé cohérent ; verseme
 test("formulations : jamais « reçu en banque » ni « versé sur votre compte » ; périmètres explicites", () => {
   const all = JSON.stringify(m.COPY) + readFileSync("components/features/finance-proofs/proofs-panel.tsx", "utf8");
   assert.doesNotMatch(all, /reçu en banque|reçus en banque|versé sur votre compte|versés sur votre compte|fonds reçus|crédité sur votre compte/i);
-  assert.match(m.COPY.chargeScope, /N’atteste pas : un solde disponible, un montant net restant/);
-  assert.match(m.COPY.payoutScope, /N’atteste pas : une réception des fonds par la banque \(non confirmée\)/);
+  assert.match(m.COPY.chargeScope, /Ne prouve pas : un solde disponible, un montant net restant/);
+  assert.match(m.COPY.payoutScope, /Ne prouve pas : une réception des fonds par la banque \(non confirmée\)/);
   assert.match(m.COPY.feeScope, /Ne pas additionner/);
-  assert.match(m.COPY.qualifyExplain, /désactivée par défaut côté serveur/);
+  assert.match(m.COPY.qualifyExplain, /fermée par défaut/);
   const fv = readFileSync("components/features/platform-operations/platform-finance-view.tsx", "utf8");
   assert.match(fv, /\{ id: "proofs", label: "Preuves" \}/);
   assert.match(fv, /\(t\.id !== "proofs" \|\| demo \|\| me\.data\?\.super_admin \|\| me\.data\?\.scopes\.includes\("finance_read"\)\)/);
@@ -271,17 +271,17 @@ for (const width of [390, 1280])
       const r = (await page.evaluate(() => (window as unknown as { run: () => Promise<unknown> }).run())) as Record<string, any>;
       assert.ok(r.invalidShown >= 1, "invalid payment id ⇒ field error, no read");
       assert.ok(r.afterOpen.every((c: string) => c.startsWith("GET:")) && r.afterOpen.includes("GET:charge") && r.afterOpen.includes("GET:fee") && r.afterOpen.includes("GET:payout"), JSON.stringify(r.afterOpen));
-      assert.match(r.text, /N’atteste pas : un solde disponible, un montant net restant/);
+      assert.match(r.text, /Ne prouve pas : un solde disponible, un montant net restant/);
       assert.match(r.text, /« paid » le .* — réception bancaire non confirmée/);
       assert.match(r.text, /non attribuée/);
       assert.doesNotMatch(r.text, /reçu en banque|versé sur votre compte/i);
       same(r.qualifyButtons, 2, "charge + fee for a writer; the read-only payout section has none");
       same(r.postsBeforeConfirm, 0, "opening the confirmation posts nothing");
-      assert.match(r.disabledMsg, /désactivée ou indisponible côté serveur/);
+      assert.match(r.disabledMsg, /Vérification fermée ou indisponible/);
       same([r.storedDuring.length, JSON.parse(r.storedDuring[0]).command_id], [1, r.posts[0].split(":")[2]], "the uncertain command is persisted (key prefix checked in unit tests)");
       same(r.posts.length, 2);
       same(r.posts[0], r.posts[1], "the retry sends the SAME command_id");
-      assert.match(r.notice, /Qualification enregistrée/);
+      assert.match(r.notice, /Vérification enregistrée/);
       same(r.stored, [], "command cleared after success");
       assert.ok(r.heights.every((x: number) => x >= 44), `targets ${r.heights.join(",")}`);
       assert.ok(r.overflow <= 0, `${r.overflow}px`);
@@ -336,7 +336,7 @@ test("app réelle : finance plateforme (démo) — onglet « Preuves », note ho
       await page.getByRole("tab", { name: "Preuves" }).click();
       const panel = page.locator('[data-finance-proofs="demo"]');
       await panel.waitFor();
-      assert.match(await panel.innerText(), /aucune preuve n’est lue ni qualifiée/);
+      assert.match(await panel.innerText(), /aucune preuve n’est lue ni vérifiée/);
       const overflow = await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth");
       assert.ok(overflow <= 0, `${width}: ${overflow}px`);
       same([api, errors], [[], []], String(width));

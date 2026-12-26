@@ -115,7 +115,7 @@ test("réponse perdue ⇒ rechargement ⇒ même command_id persisté avant le P
   first.c.confirm();
   await first.c.execute();
   same([mem.map.get(m.commandKey(USER, REQ, 3)), first.get().pending], [NEW(1), { command_id: NEW(1), expected_version: 3 }]);
-  assert.match(render({ initial: first.get() }), /Réessayer \(même commande\)/);
+  assert.match(render({ initial: first.get() }), /ne partira pas deux fois\. Réessayer/);
   await first.c.retry(); // 503 again: exactly the same body
   same(first.calls.filter((c) => c.kind === "POST").map((c) => c.body), [{ command_id: NEW(1), expected_version: 3 }, { command_id: NEW(1), expected_version: 3 }]);
   // Page reload: a new controller re-reads by GET and resumes with the stored key, never a new one.

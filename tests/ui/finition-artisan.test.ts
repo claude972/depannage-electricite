@@ -17,13 +17,15 @@ test("p4.9 : validité proposée à 30 jours, comptée en jour de Martinique", (
 });
 test("p4.12 : invitation proposée à 7 jours, acceptée telle quelle", () => {
   const now = Date.parse("2026-12-26T12:00:00Z");
+  assert.equal(defaultExpiry(now), "2027-01-02T08:00");
+  assert.equal(futureInstant("2027-02-31T12:00", now), null);
   assert.match(defaultExpiry(now), /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/);
   assert.equal(Date.parse(futureInstant(defaultExpiry(now), now)!) - now, 7 * 86_400_000);
 });
 test("paiement.2 : avertissement seulement sur un état lu (absent ou incomplet)", () => {
   assert.equal(payoutWarning({ linked: false, transfers: null }), PAYOUT_WARNING.none);
   assert.equal(payoutWarning({ linked: true, transfers: "inactive" }), PAYOUT_WARNING.inactive);
-  for (const quiet of [{ linked: true, transfers: "active" }, { linked: true, transfers: "unknown" }, {}, null]) assert.equal(payoutWarning(quiet), null);
+  for (const quiet of [{ enabled: false, linked: false, transfers: null }, { linked: true, transfers: "active" }, { linked: true, transfers: "unknown" }, {}, null]) assert.equal(payoutWarning(quiet), null);
 });
 test("p4.3 : invitations d’équipe et missions affectées à CE technicien, encore ouvertes", async () => {
   const me = U(1), team = U(2), at = "2026-12-20T10:00:00.000Z";

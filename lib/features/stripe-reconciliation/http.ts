@@ -187,7 +187,7 @@ export async function relinkPayment(request: Request, context: Context) {
       if (e instanceof CheckoutLinkError) throw new ApiError(409, "Le rapprochement n’est pas complet. Réessayez ; si le problème persiste, examinez les références Stripe.");
       throw e;
     }
-    if (out === null) throw new ApiError(404, "Aucun paiement Checkout de la plateforme ne correspond à cet identifiant.");
+    if (out === null) throw new ApiError(404, "Aucun paiement par carte de la plateforme ne correspond à ce code.");
     const r = relinkReceipt.parse(out);
     if (r.payment_id !== payment.data.toLowerCase()) throw Error("Receipt");
     return Response.json({ ...r, command_id: c.command_id }, { headers });

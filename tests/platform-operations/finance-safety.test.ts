@@ -86,7 +86,7 @@ test("F4 : base du registre = clés métier autorisées en français ; inconnues
   assert.equal(r.rows.find((x) => x.label === "Origine")!.value, "règlement enregistré");
   assert.equal(r.hidden, 6);
   const html = render(createElement(view.LedgerBasis, { basis: { source: "provider_event", provider_reference: "pi_123", session_id: "cs_live_abc", amount_cents: 500 } }));
-  assert.match(text(html), /Origine : événement fournisseur confirmé/);
+  assert.match(text(html), /Origine : confirmé par le prestataire de paiement/);
   assert.match(text(html), /2 autres détails non affichés/);
   assert.doesNotMatch(html, /pi_123|cs_live|provider_reference|session_id/);
   // Valeur inattendue d’une clé connue : non affichée brute.

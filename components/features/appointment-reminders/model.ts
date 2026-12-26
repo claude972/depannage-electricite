@@ -102,7 +102,7 @@ export const COPY = {
   invalid: "Cet horaire n’est pas accepté : il doit être dans le futur et avant le début du créneau.",
   retry: "L’enregistrement n’est pas confirmé. Réessayez : la même demande sera renvoyée.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé (une réponse perdue ne pourrait pas être rejouée à l’identique).",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : l’enregistrement est impossible ici.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : l’enregistrement est impossible ici.",
   demo: "En démonstration, aucun rappel n’est programmé ni envoyé.",
   pickBefore: "Choisissez un horaire dans le futur et avant le début du rendez-vous.",
 } as const;

@@ -20,3 +20,11 @@ export function fromMartiniqueInput(value: string): Date | null {
 
 /** Midi en Martinique d'une date sans heure : le jour affiché reste celui enregistré. */
 export const martiniqueNoon = (day: string) => new Date(`${day}T12:00:00${OFFSET}`);
+
+/** Année et mois (janvier = 0) de l’île, même dans les premières heures d’un mois UTC. */
+export function martiniqueMonth(now: Date) {
+  const local = new Date(now.getTime() - OFFSET_MS);
+  return { year: local.getUTCFullYear(), month: local.getUTCMonth() };
+}
+export const martiniqueMonthStart = (year: number, month: number) =>
+  new Date(Date.UTC(year, month, 1) + OFFSET_MS).toISOString();

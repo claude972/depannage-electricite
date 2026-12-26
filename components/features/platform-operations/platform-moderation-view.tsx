@@ -47,7 +47,7 @@ function Inner({ scope, client, demo, onNavigate }: PlatformModerationViewProps)
   const canWrite = scope.authority.canWrite && !demo;
   return (
     <div className={styles.view} data-module="platform-operations" data-platform-view="moderation">
-      <div className={styles.head}><div><h2>Modération des avis</h2><p>Un avis masqué reste conservé et audité ; il disparaît des lectures tierces et des moyennes. L’artisan noté peut contester, la décision est tracée.</p></div></div>
+      <div className={styles.head}><div><h2>Modération des avis</h2><p>Un avis masqué reste conservé ; les autres personnes ne le voient plus et il ne compte plus dans les moyennes. L’artisan noté peut contester, la décision est tracée.</p></div></div>
       {!scope.authority.canWrite && <ReadOnly reason={scope.authority.reason} />}
       {demo && <p className={styles.alert}>{DEMO_NOTE}</p>}
       {message && <p className={message.kind === "ok" ? styles.success : styles.error} role={message.kind === "ok" ? "status" : "alert"}>{message.text}</p>}

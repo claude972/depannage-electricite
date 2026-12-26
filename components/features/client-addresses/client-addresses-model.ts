@@ -105,7 +105,7 @@ export const ADDRESS_COPY = {
   session: "Votre session a expiré. Reconnectez-vous.",
   retry: "L’enregistrement n’est pas confirmé. Réessayez : la même demande sera renvoyée.",
   timeout: "Délai dépassé : l’enregistrement n’est pas confirmé. Réessayez : la même demande sera renvoyée.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : l’enregistrement d’adresse est impossible ici. Mettez à jour le navigateur ou utilisez-en un autre.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : l’enregistrement d’adresse est impossible ici. Mettez à jour le navigateur ou utilisez-en un autre.",
   replacesPreferred: (label: string) => `Cette adresse remplacera « ${label} » comme adresse préférée.`,
 } as const;
 

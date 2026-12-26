@@ -1,5 +1,6 @@
 "use client";
 import { MESSAGE_RULES_PATH, TERMS_PATH, TERMS_VERSION } from "../../shared/terms";
+import { defaultValidUntil, validateValidUntil } from "../../lib/features/quote-documents/validity";
 import { RequestProgress } from "./request-progress";
 import { BookingLocationField } from "./booking-location";
 import { REQUEST_DESCRIPTION_LABEL } from "../../shared/request-details";
@@ -694,6 +695,7 @@ export function QuoteEditor({
   ]);
   const [tax, setTax] = useState<TaxRate | null>(null);
   const [err, setErr] = useState("");
+  const [validUntil, setValidUntil] = useState(() => defaultValidUntil());
   const [taxErr, setTaxErr] = useState("");
   const subtotal = lines.reduce(
     (n, l) => n + Math.round(l.quantity * l.unit_price_cents),
@@ -712,10 +714,18 @@ export function QuoteEditor({
         }
         setErr("");
         setTaxErr("");
-        onSubmit(checked.payload);
+        const validity = validateValidUntil(validUntil);
+        if (!validity.ok || !validity.value) {
+          setErr(validity.ok ? "Indiquez une date de validité." : validity.message);
+          return;
+        }
+        onSubmit({ ...checked.payload, valid_until: validity.value });
       }}
     >
       <h2>Établir le devis</h2>
+      <Field label="Valable jusqu’au (inclus)">
+        <input required type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+      </Field>
       <p>Détaillez les prestations et vérifiez les taxes applicables.</p>
       {err && (
         <div className="alert error" role="alert">
@@ -2790,7 +2800,7 @@ export function ArtisanAdministration({ demo, artisanId, approvalBlockedReason, 
         let command_id = intents.current.get(intent);
         if (!command_id) {
           command_id = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "";
-          if (!command_id) throw new Error("Ce navigateur ne permet pas de créer un identifiant sécurisé : décision impossible ici.");
+          if (!command_id) throw new Error("Ce navigateur est trop ancien pour un envoi sûr : décision impossible ici.");
           intents.current.set(intent, command_id);
         }
         const saved = await api<{ reason_recorded?: boolean }>("/api/admin/artisans", { user_id: p.id, command_id, action, expected_version, ...(reason ? { reason } : {}), ...(definitive ? { definitive: true } : {}) });

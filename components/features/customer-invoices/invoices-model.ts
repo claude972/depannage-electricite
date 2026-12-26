@@ -166,7 +166,7 @@ export const INVOICES_COPY = {
   partial: (loaded: number, total: number) => `${loaded} document(s) affiché(s) sur ${total}.`,
   end: "Fin de la liste.",
   creditNotesPartial: (shown: number, total: number) => `${shown} avoir(s) affiché(s) sur ${total}.`,
-  version: "Empreinte de l’instantané enregistré (identifiant de version, pas une signature).",
+  version: "Code de contrôle de cette version de la facture (ce n’est pas une signature).",
 } as const;
 
 // ---- State machine + controller ------------------------------------------------------------------

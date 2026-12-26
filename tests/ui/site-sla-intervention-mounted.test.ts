@@ -101,7 +101,7 @@ test("Chromium 390/1280 : notes ⇒ lien conservé ; choix paginé ⇒ envoyé ;
       assert.equal((await last()).payload.notes, "Relance du prestataire.");
       // 2) Paginated choice: an intervention on page 3 ⇒ selected and sent.
       await editFirst();
-      await page.getByRole("button", { name: "Choisir un autre ticket" }).click();
+      await page.getByRole("button", { name: "Choisir une autre intervention" }).click();
       await page.locator('[data-sla-picker="ready"]').waitFor();
       await page.locator("[data-sla-next]").click();
       await page.waitForFunction("document.querySelector('[data-sla-picker]')?.textContent.includes('Page 2 sur 3')");
@@ -117,7 +117,7 @@ test("Chromium 390/1280 : notes ⇒ lien conservé ; choix paginé ⇒ envoyé ;
       // 3) Read error ⇒ Réessayer, link kept; out-of-scope page ⇒ no foreign row offered, link kept.
       await editFirst();
       await page.evaluate("window.mode = 'fail'");
-      await page.getByRole("button", { name: "Choisir un autre ticket" }).click();
+      await page.getByRole("button", { name: "Choisir une autre intervention" }).click();
       await page.locator("[data-sla-picker-error]").waitFor();
       assert.match(await page.locator("[data-sla-current-link]").innerText(), /INT-BB0000(?![0-9A-F])/);
       await page.evaluate("window.mode = 'foreign'");
@@ -131,7 +131,7 @@ test("Chromium 390/1280 : notes ⇒ lien conservé ; choix paginé ⇒ envoyé ;
       // 4) Explicit removal ⇒ null.
       await editFirst();
       await page.locator("[data-sla-unlink]").click();
-      assert.match(await page.locator("[data-sla-current-link]").innerText(), /Aucun ticket lié/);
+      assert.match(await page.locator("[data-sla-current-link]").innerText(), /Aucune intervention liée/);
       await save(4);
       assert.equal((await last()).payload.intervention_id, null, "removed only on explicit action");
       // A case without link stays without link when edited.
@@ -190,7 +190,7 @@ test("Chromium 390/1280 : POST retenu ⇒ tout verrouillé (champs + lien), 2e e
       assert.match(await card.innerText(), /échéance calculée/);
       // Open the editor, choose a ticket on page 2, edit notes.
       await card.getByRole("button", { name: "Modifier" }).click();
-      await page.getByRole("button", { name: "Choisir un autre ticket" }).click();
+      await page.getByRole("button", { name: "Choisir une autre intervention" }).click();
       await page.locator('[data-sla-picker="ready"]').waitFor();
       await page.locator("[data-sla-next]").click();
       const T15 = "aa000000-0000-4000-8000-000000000015";

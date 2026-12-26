@@ -21,7 +21,7 @@ export const UI = Object.freeze({
   errorTitle: "Dossier momentanément indisponible",
   errorBlocker: "deeplink:error",
   retry: "Réessayer",
-  badge: /^Connexion temps réel : (Connecté|non connectée) · Actualiser$/,
-  badgeBlocked: "Connexion temps réel : non connectée · Actualiser",
+  badge: /^Mise à jour automatique : (active|arrêtée) · Actualiser$/,
+  badgeBlocked: "Mise à jour automatique : arrêtée · Actualiser",
 });
 export const VIEWS = Object.freeze({ client: (id) => `detail/${id}`, artisan: (id) => `mission/${id}`, enterprise: (id) => `detail/${id}`, requests: "requests" });

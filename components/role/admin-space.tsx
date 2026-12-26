@@ -64,6 +64,7 @@ import type {
   View,
 } from "../app/types";
 import { api } from "../app/api";
+import { siteAddressParts } from "../app/site-address";
 import { Icon } from "../app/icons";
 import { InstallPanel } from "../app/install-panel";
 import { AccountDataPanel } from "../features/account-data/account-data-panel";
@@ -534,8 +535,8 @@ export function AdminSpace({ session }: { session: Session }) {
   const waiting = demo ? null : shownSnapshot(dash.view, dashIdent)?.counts ?? null;
   const caps = overview?.capabilities;
   const limitNote = caps
-    ? `Liste limitée aux ${caps.list_limit} derniers enregistrements ; les compteurs sont globaux.`
-    : "Liste limitée aux 100 derniers enregistrements ; les compteurs sont globaux.";
+    ? `Liste limitée aux ${caps.list_limit} derniers enregistrements ; les totaux portent sur toute la plateforme.`
+    : "Liste limitée aux 100 derniers enregistrements ; les totaux portent sur toute la plateforme.";
   const artisanName = (id: string | null | undefined) =>
     overview?.artisans.find((a) => a.id === id)?.full_name;
 
@@ -718,7 +719,7 @@ export function AdminSpace({ session }: { session: Session }) {
                   }
                 />
                 <Basis>
-                  Dossiers au statut « soumis » {loadedNote(o.capabilities.list_limit).replace("chargés", "artisans chargés")}, dans l’ordre transmis ; le compteur est global. La date de soumission n’est pas transmise dans cette vue : elle figure dans le dossier.
+                  Dossiers au statut « soumis » {loadedNote(o.capabilities.list_limit).replace("chargés", "artisans chargés")}; le total porte sur toute la plateforme. La date de soumission figure dans le dossier.
                 </Basis>
               </>
             ) : !snap ? (
@@ -754,7 +755,7 @@ export function AdminSpace({ session }: { session: Session }) {
                   />
                 )}
                 {snap.counts.pending_applications > snap.pending.length && <p className={dashStyles.more} data-admin-dashboard-more-pending="">{DASH_COPY.morePending(snap.counts.pending_applications, snap.pending.length)}</p>}
-                <Basis>Six candidatures soumises les plus récentes par date de création du compte (pas une date de soumission) ; compteur serveur global.</Basis>
+                <Basis>Six candidatures soumises les plus récentes par date de création du compte (ce n’est pas la date de soumission) ; le total porte sur toute la plateforme.</Basis>
               </>
             )}
           </Panel>
@@ -796,7 +797,7 @@ export function AdminSpace({ session }: { session: Session }) {
                   ))}
                 </div>
                 {snap.counts.active_interventions > snap.active.length && <p className={dashStyles.more}>{DASH_COPY.moreActive(snap.counts.active_interventions, snap.active.length)}</p>}
-                <Basis>Six dossiers non clos les plus récents sur toute la plateforme (instantané serveur). Les noms des clients ne sont pas transmis dans cette vue.</Basis>
+                <Basis>Six dossiers non clos les plus récents sur toute la plateforme. Les noms des clients se lisent dans chaque dossier.</Basis>
               </>
             )}
           </Panel>
@@ -2088,7 +2089,7 @@ function ArtisanDetailView({
             </button>
           }
         >
-          Aucune fiche artisan ne correspond à cet identifiant, ou l’annuaire n’a pas répondu. Revenez à la liste pour choisir un artisan.
+          Cette fiche artisan est introuvable, ou l’annuaire n’a pas répondu. Revenez à la liste pour choisir un artisan.
         </Empty>
         {state !== "available" && <Unavailable title="Annuaire des artisans" state={state} />}
       </>
@@ -2126,7 +2127,7 @@ function ArtisanDetailView({
               <dd>{applicationTag(artisan.application_status, artisan.refused)}</dd>
               <dt>Inscription</dt>
               <dd>{artisan.created_at ? date(artisan.created_at) : "Date non transmise"}</dd>
-              <dt>Identifiant</dt>
+              <dt>Code du compte</dt>
               <dd className={styles.mono}>{shortUser(artisan.id)}</dd>
             </dl>
             {!fromOverview && <Basis>Fiche lue dans l’annuaire : cet artisan ne figure pas parmi les derniers enregistrements de la vue d’ensemble.</Basis>}
@@ -3139,7 +3140,7 @@ export function ClientRecord({
           <dd>{clientKind(item.role)}</dd>
           <dt>Inscription</dt>
           <dd>{date(item.created_at)}</dd>
-          <dt>Identifiant</dt>
+          <dt>Code du compte</dt>
           <dd className={styles.mono}>{item.id}</dd>
         </dl>
         <Basis>Seuls le nom, le téléphone, le type et la date d’inscription sont transmis à l’administration ; l’adresse, l’e-mail et les sites du client ne le sont pas.</Basis>
@@ -3199,7 +3200,7 @@ export function ClientRecord({
           directory={{ page, rows, position, hasPrevious: previous.length > 0, goNext: onNext, goPrevious: onPrevious }}
           noun={{ one: "dossier", many: "dossiers" }}
         />
-        {page && <Basis>Total compté par le serveur sur tous les dossiers de ce client, du plus récent au plus ancien.</Basis>}
+        {page && <Basis>Tous les dossiers de ce client, du plus récent au plus ancien.</Basis>}
       </Panel>
     </div>
   );
@@ -3273,6 +3274,33 @@ function OrganizationRecord({
           <dd>{date(o.created_at)}</dd>
         </dl>
       </Panel>
+      <OrganizationList
+        session={session}
+        organization={o}
+        part="members"
+        title="Membres"
+        noun={{ one: "membre", many: "membres" }}
+        keyOf={(m) => m.user_id}
+        columns={[
+          { key: "name", label: "Nom", wide: true, render: (m) => <strong>{m.full_name || "Nom non renseigné"}</strong> },
+          { key: "role", label: "Rôle", render: (m) => ORGANIZATION_ROLE[m.role] ?? "Membre" },
+        ]}
+        empty="Aucun membre"
+      />
+      <OrganizationList
+        session={session}
+        organization={o}
+        part="sites"
+        title="Sites"
+        noun={{ one: "site", many: "sites" }}
+        keyOf={(site) => site.id}
+        columns={[
+          { key: "name", label: "Site", wide: true, render: (site) => <><strong>{site.name}</strong>{site.archived_at && <> <Tag tone="neutral">Archivé</Tag></>}</> },
+          { key: "city", label: "Commune", render: (site) => siteAddressParts(site.address)?.city || site.address },
+          { key: "type", label: "Type", render: (site) => SITE_TYPES[site.type] ?? "Autre" },
+        ]}
+        empty="Aucun site"
+      />
       <Panel title={`Dossiers de ${o.name}`} count={page?.page.total} intro="Demandes faites pour les sites de cette organisation, de la plus récente à la plus ancienne.">
         {page === undefined ? (
           <Loader label="Chargement des dossiers de l’organisation…" />
@@ -3307,6 +3335,80 @@ function OrganizationRecord({
           }}
           noun={{ one: "dossier", many: "dossiers" }}
         />
+      </Panel>
+    </div>
+  );
+}
+
+const ORGANIZATION_ROLE: Record<string, string> = { owner: "Propriétaire", manager: "Gestionnaire", viewer: "Lecture seule" };
+type OrganizationPart = {
+  members: { user_id: string; full_name: string | null; role: string };
+  sites: { id: string; name: string; type: string; address: string; archived_at: string | null };
+};
+/** Members or sites of one organisation, read page by page under the administrator's own rights. */
+function OrganizationList<P extends keyof OrganizationPart>({ session, organization: o, part, title, noun, keyOf, columns, empty }: {
+  session: Session;
+  organization: DirectoryOrganization;
+  part: P;
+  title: string;
+  noun: { one: string; many: string };
+  keyOf: (row: OrganizationPart[P]) => string;
+  columns: Column<OrganizationPart[P]>[];
+  empty: string;
+}) {
+  const demo = session.mode === "demo";
+  const [position, setPosition] = useState<PagePosition>(FIRST_PAGE);
+  const [previous, setPrevious] = useState<PagePosition[]>([]);
+  // undefined = loading, null = unavailable.
+  const [page, setPage] = useState<{ items: OrganizationPart[P][]; page: AdminInterventionsPage["page"] } | null | undefined>(undefined);
+  const [attempt, setAttempt] = useState(0);
+  useEffect(() => {
+    if (demo) return;
+    let active = true;
+    setPage(undefined);
+    api<{ items: OrganizationPart[P][]; page: AdminInterventionsPage["page"] }>(`/api/admin/organizations/${encodeURIComponent(o.id)}?part=${part}&offset=${position.offset}`)
+      .then((result) => active && setPage(result), () => active && setPage(null));
+    return () => {
+      active = false;
+    };
+  }, [demo, o.id, part, position, attempt]);
+  const rows = page?.items ?? [];
+  return (
+    <div data-organization-part={part}>
+      <Panel title={title} count={page?.page.total}>
+        {demo ? (
+          <div className={styles.panelBody}><DemoNote>Cette liste n’est pas disponible en démonstration.</DemoNote></div>
+        ) : page === undefined ? (
+          <Loader label="Chargement…" />
+        ) : page === null ? (
+          <div className={styles.panelBody}>
+            <Unavailable title="Liste indisponible" reason="La liste n’a pas pu être chargée. Réessayez dans un instant." onRetry={() => setAttempt((n) => n + 1)} />
+          </div>
+        ) : (
+          <DataTable caption={`${title} — ${o.name}`} rows={rows} keyOf={keyOf} columns={columns} empty={<Empty icon="building" title={empty} />} />
+        )}
+        {!demo && (
+          <DirectoryPager
+            directory={{
+              page,
+              rows,
+              position,
+              hasPrevious: previous.length > 0,
+              goNext: () => {
+                if (!page?.page.next_cursor) return;
+                setPrevious((stack) => [...stack, position]);
+                setPosition({ cursor: page.page.next_cursor, offset: position.offset + rows.length });
+              },
+              goPrevious: () => {
+                const last = previous[previous.length - 1];
+                if (!last) return;
+                setPrevious((stack) => stack.slice(0, -1));
+                setPosition(last);
+              },
+            }}
+            noun={noun}
+          />
+        )}
       </Panel>
     </div>
   );
@@ -3588,7 +3690,7 @@ function ClientsView({
           {organizationsBody}
           <DirectoryPager directory={organizations} noun={{ one: "organisation", many: "organisations" }} />
           <Basis>
-            {DIRECTORY_TOTAL_NOTE} Le propriétaire est nommé lorsqu’il figure dans la page de clients chargée ; sinon seul son identifiant abrégé est affiché. Les membres et sites des organisations ne sont pas transmis.
+            {DIRECTORY_TOTAL_NOTE} Le propriétaire est nommé lorsqu’il figure dans la page de clients chargée ; sinon ouvrez sa fiche. « Fiche et dossiers » montre les membres, les sites et les dossiers de l’organisation.
           </Basis>
         </Panel>
       </div>
@@ -3975,12 +4077,14 @@ function DossierView({
                         ))
                       : "Aucun participant identifié (artisan non attribué)."}
                   </dd>
+                  {intervention.status !== "cancelled" && <>
                   <dt>Rendez-vous</dt>
                   <dd>
                     {operations.appointment
                       ? `${dateTime(operations.appointment.starts_at)} – ${dateTime(operations.appointment.ends_at)}${operations.appointment.note ? ` · ${operations.appointment.note}` : ""}`
                       : "Aucun rendez-vous enregistré."}
                   </dd>
+                  </>}
                   <dt>Déplacement</dt>
                   <dd>{TRAVEL_STAGE[operations.travel_stage]}</dd>
                   <dt>Compte rendu</dt>
@@ -4221,7 +4325,7 @@ function QuoteList({ quotes }: { quotes: Quote[] }) {
                   )}
                 </dl>
                 <p className={styles.quoteId}>
-                  Identifiant complet : <span className={styles.mono}>{q.id}</span>
+                  Code du devis : <span className={styles.mono}>{q.id}</span>
                 </p>
               </div>
             </details>

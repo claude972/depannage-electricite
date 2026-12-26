@@ -6,7 +6,7 @@
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Icon } from "../../app/icons";
 import { Loader, Unavailable } from "../../app/ui";
-import { money } from "../../app/format";
+import { money, martiniqueInput } from "../../app/format";
 import styles from "../../role/artisan.module.css";
 import { getJson } from "../artisan-quotes/model";
 import { identityKey } from "./model";
@@ -120,17 +120,12 @@ export function PunctualityTile({ source, fetcher }: { source: PeriodSource; fet
   );
 }
 
-function day(date: Date): string {
-  const p = (n: number) => String(n).padStart(2, "0");
-  return `${date.getFullYear()}-${p(date.getMonth() + 1)}-${p(date.getDate())}`;
-}
-
 export function PeriodPerformancePanel({ source, fetcher }: { source: PeriodSource; fetcher?: typeof fetch }) {
   const id = useId();
   const [preset, setPreset] = useState<PeriodPreset>("month");
   const [bounds, setBounds] = useState<Bounds | null>(() => presetBounds("month"));
-  const [from, setFrom] = useState(() => day(new Date(new Date().getFullYear(), new Date().getMonth(), 1)));
-  const [to, setTo] = useState(() => day(new Date()));
+  const [from, setFrom] = useState(() => martiniqueInput(presetBounds("month").start).slice(0, 10));
+  const [to, setTo] = useState(() => martiniqueInput(new Date()).slice(0, 10));
   const [formError, setFormError] = useState("");
   const period = usePeriodReport(source, bounds, fetcher);
   if (source.mode === "demo") return null;
@@ -259,7 +254,7 @@ export function PeriodPerformancePanel({ source, fetcher }: { source: PeriodSour
           <details className={styles.basis}>
             <summary>Base de calcul de la période</summary>
             <div className={styles.basisBody}>
-              <p>Période {boundsLabel(bounds ?? report.period)} (calendrier de votre appareil, premier et dernier jours inclus).</p>
+              <p>Période {boundsLabel(bounds ?? report.period)} (heure de Martinique, premier et dernier jours inclus).</p>
               <ul className={styles.formulaList}>
                 <li>Montant payé : {report.basis.revenue}</li>
                 <li>Interventions terminées : {report.basis.completed}</li>

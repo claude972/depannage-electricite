@@ -1,5 +1,6 @@
 // Logique pure de l’espace artisan (M35 tableau de bord, M36 profil, M34 devis).
 // Sans React ni CSS : testée par tests/ui/artisan-lists.test.ts.
+import { isSameDay } from "../app/session";
 import type { Appointment } from "../app/types";
 
 /** Lecture d’un rendez-vous : undefined = en cours, null = indisponible, sinon la valeur lue. */
@@ -10,9 +11,6 @@ export type SlotState =
   | { kind: "unavailable" }
   | { kind: "unscheduled" }
   | { kind: "scheduled"; today: boolean; startsAt: string; endsAt: string };
-
-const sameLocalDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
 
 /**
  * État de l’horaire d’une mission (colonne droite des lignes M35). Seul un rendez-vous réellement
@@ -25,7 +23,7 @@ export function appointmentSlotState(entry: AppointmentEntry | undefined, now: D
   const start = new Date(entry.appointment.starts_at);
   return {
     kind: "scheduled",
-    today: sameLocalDay(start, now),
+    today: isSameDay(start, now),
     startsAt: entry.appointment.starts_at,
     endsAt: entry.appointment.ends_at,
   };

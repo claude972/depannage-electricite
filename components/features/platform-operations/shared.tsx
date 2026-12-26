@@ -125,4 +125,4 @@ export function commandRefused(e: unknown): boolean {
   const k = classifyRefusal(e.status);
   return k === "session" || k === "access";
 }
-export const UUID_HINT = "Identifiant au format UUID (36 caractères).";
+export const UUID_HINT = "Code de 36 caractères, avec ses tirets.";

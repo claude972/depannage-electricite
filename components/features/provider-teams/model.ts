@@ -14,6 +14,7 @@
 // (else 0 POST), keyed by uid + generation + scope, restored only by strict contract parse for the
 // same identity (never sent automatically), never replayed after an identity change; 401/403 clear.
 import { z } from "zod";
+import { fromMartiniqueInput, martiniqueInput } from "../../../shared/martinique-time";
 import { createCommand, invitation, invitationCommand, mission, receipt, sections, team, teamCommand } from "../../../lib/features/provider-teams/contract";
 
 export const PT_TIMEOUT_MS = 15_000;
@@ -170,7 +171,7 @@ export const COPY = {
   retry: "L’action n’est pas confirmée. Réessayez : la même demande sera renvoyée.",
   resumeNote: "Une action de cet onglet attend sa confirmation : reprenez-la avant toute autre action.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être rejouée à l’identique.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : aucune action n’est possible ici.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : aucune action n’est possible ici.",
   teamChecking: "Action refusée : vérification de votre accès à l’équipe. Rien n’est affiché d’ici là.",
   targetGone: "Cet élément n’est plus accessible ; l’action n’a pas été appliquée. Les données de l’équipe ont été relues.",
   teamLost: "Accès à l’équipe retiré ou inaccessible : aucune donnée ni action de cette équipe n’est affichée.",
@@ -329,16 +330,12 @@ export function createRunner({ api, store, context, scope, get, set, after, onFo
 /** p4.12: default expiry of an invitation, seven days from now, as a local « datetime-local » value. */
 export const INVITATION_DAYS = 7;
 export function defaultExpiry(now = Date.now()): string {
-  const d = new Date(now + INVITATION_DAYS * 86_400_000);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
+  return martiniqueInput(now + INVITATION_DAYS * 86_400_000);
 }
-/** Local datetime → ISO instant strictly in the future; null otherwise (the owner chooses it). */
+/** Heure de Martinique vers un instant futur. */
 export function futureInstant(local: string, now = Date.now()): string | null {
-  if (!local) return null;
-  const t = Date.parse(local);
-  if (!Number.isFinite(t) || t <= now) return null;
-  return new Date(t).toISOString();
+  const instant = fromMartiniqueInput(local);
+  return instant && instant.getTime() > now ? instant.toISOString() : null;
 }
 /** Same rule as the server's permissions.can_assign (the list rows carry the status, not the
  *  permission): a technician can only be assigned while the dossier is still being worked on. */

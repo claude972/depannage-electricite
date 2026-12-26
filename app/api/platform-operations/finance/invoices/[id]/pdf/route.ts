@@ -40,7 +40,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     try {
       bytes = renderInvoicePdf({ ...invoiceDocumentInput(invoice, related, facts), basis: invoice.basis });
     } catch {
-      throw new InvoicePdfError("L’instantané de ce document est incomplet ou incohérent.");
+      throw new InvoicePdfError("Les données de ce document sont incomplètes ou incohérentes.");
     }
     return new Response(bytes, { headers: {
       "Content-Type": "application/pdf",

@@ -248,7 +248,7 @@ export async function executeErasure(admin: Db, input: { requestId: string; tick
     const removed = must(await admin.from("booking_locations").delete().eq("actor_id", input.accountId).select("request_id"));
     return { count: removed.data?.length ?? 0 };
   });
-  await run("request_keys", "Brouillons de demandes conservés par le serveur", async () => {
+  await run("request_keys", "Brouillons de demandes conservés", async () => {
     const updated = must(await admin.from("intervention_request_keys").update({ payload: {} }).eq("actor_id", input.accountId).select("request_id"));
     return { count: updated.data?.length ?? 0 };
   });
