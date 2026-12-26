@@ -43,7 +43,7 @@ export function ValidityForm({
               aria-describedby={`${id}-hint${error ? ` ${id}-error` : ""}`}
               aria-invalid={error ? true : undefined}
             />
-            <small id={`${id}-hint`}>Laissez vide pour indiquer que la validité n’est pas renseignée. Dates évaluées en UTC.</small>
+            <small id={`${id}-hint`}>Laissez vide pour indiquer que la validité n’est pas renseignée. Le devis reste valable jusqu’à la fin de ce jour, heure de Martinique.</small>
             {error && (
               <small className="field-error" id={`${id}-error`} role="alert">
                 {error}

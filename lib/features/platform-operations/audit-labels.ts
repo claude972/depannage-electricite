@@ -53,6 +53,8 @@ const LABELS: Record<string, string> = {
   request_photo_deleted: "Photo de la demande supprimée",
   accept_mission: "Mission acceptée",
   admin_reassigned: "Artisan réaffecté par l’administration",
+  admin_closed: "Dossier clôturé par l’administration",
+  mission_released: "Mission rendue par l’artisan",
   admin_message: "Message de l’administration envoyé",
   send_quote: "Devis envoyé",
   accept_quote: "Devis accepté",
@@ -150,7 +152,7 @@ const SENSITIVE = new Set([
   "refund_requested", "refund_approved", "refund_rejected", "refund_cancelled", "refund_settled", "refund_execution_prepared", "refund_execution_qualified", "refund_execution_reassigned",
   "dispute_opened", "dispute_under_review", "dispute_resolved", "dispute_closed",
   "review_hidden", "review_restored", "contestation_decided", "support_triage_changed", "account_erasure_executed",
-  "admin_reassigned", "admin_message", "artisan_approval", "artisan_credential_review",
+  "admin_reassigned", "admin_closed", "admin_message", "artisan_approval", "artisan_credential_review",
   "warranty_reviewing", "warranty_accepted", "warranty_rejected", "warranty_resolved", "warranty_closed", "warranty_corrective_linked",
   "public_operator_profile", "warranty_policy", "platform_postal_coverage",
 ]);
@@ -160,7 +162,7 @@ export function isSensitiveAction(action: string): boolean {
 /** Codes of the dossier journal (`audit_log`) that are sensitive, for a server-side filter. Codes
  *  with arguments are matched by prefix. */
 export const SENSITIVE_DOSSIER_CODES: readonly string[] = [
-  "admin_reassigned", "admin_message", "artisan_approval", "artisan_credential_review",
+  "admin_reassigned", "admin_closed", "admin_message", "artisan_approval", "artisan_credential_review",
   "warranty_reviewing", "warranty_accepted", "warranty_rejected", "warranty_resolved", "warranty_closed", "warranty_corrective_linked",
   "public_operator_profile", "warranty_policy", "platform_postal_coverage",
 ];

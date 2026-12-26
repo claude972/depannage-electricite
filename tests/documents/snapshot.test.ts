@@ -53,6 +53,11 @@ test("validity wording never turns an unset validity into an expiry", () => {
   assert.equal(validateValidUntil("2026-10-30", now).ok, false);
   assert.equal(validateValidUntil("2026-02-30", now).ok, false);
   assert.equal(validateValidUntil("31/10/2026", now).ok, false);
+  // The day is the Martinique day: at 21:00 local time (01:00 UTC the next day) « today » is still valid.
+  const evening = new Date("2026-11-01T01:00:00Z");
+  assert.equal(validityState("2026-10-31", evening), "valid", "valid until 23:59 in Martinique");
+  assert.deepEqual(validateValidUntil("2026-10-31", evening), { ok: true, value: "2026-10-31" });
+  assert.equal(validityState("2026-10-31", new Date("2026-11-01T04:00:00Z")), "expired", "expired at midnight in Martinique");
 });
 test("attachment names are ASCII-safe and issuer fields are described in user words", () => {
   assert.equal(documentFileName({ kind: "quote", reference: "DEV-ABC123", revision: 2 }), "devis-DEV-ABC123-r2.pdf");

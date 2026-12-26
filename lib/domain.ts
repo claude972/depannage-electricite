@@ -80,10 +80,11 @@ export function canTransition(
   if (action === "start") return role === "artisan" && status === "accepted";
   if (action === "complete")
     return role === "artisan" && status === "in_progress";
+  // After acceptance the server also requires that the artisan has not left yet (travel stage).
   if (action === "cancel")
     return (
       (role === "client" || role === "manager") &&
-      ["requested", "assigned", "quoted"].includes(status)
+      ["requested", "assigned", "quoted", "accepted"].includes(status)
     );
   return false;
 }

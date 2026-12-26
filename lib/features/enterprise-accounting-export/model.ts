@@ -23,11 +23,12 @@ export const exportSettlement = z.object({
 export type ExportSettlement = z.infer<typeof exportSettlement>;
 
 export const EXPORT_COLUMNS = [
-  "Type de ligne", "Numéro de document", "Date (UTC)", "Dossier", "Devis", "Site", "Émetteur", "SIRET émetteur", "Destinataire",
+  "Type de ligne", "Numéro de document", "Date (heure de Martinique)", "Dossier", "Devis", "Site", "Émetteur", "SIRET émetteur", "Destinataire",
   "Montant HT EUR", "Taux de TVA %", "TVA EUR", "Montant TTC EUR", "Facture d’origine (avoir)", "Mode de règlement", "État du règlement", "Identifiant interne",
 ] as const;
 const euros = (value: number) => `${Math.floor(value / 100)},${String(value % 100).padStart(2, "0")}`;
-const day = (iso: string | null) => (iso ? new Date(iso).toISOString().slice(0, 10) : "");
+// Martinique day (UTC−4, no daylight saving): the day printed on the invoice.
+const day = (iso: string | null) => (iso ? new Date(new Date(iso).getTime() - 4 * 3600000).toISOString().slice(0, 10) : "");
 export const SETTLEMENT_STATUS: Record<string, string> = { paid: "Réglé (confirmé par la plateforme)", pending: "En attente", failed: "Échoué" };
 export const SETTLEMENT_METHOD: Record<string, string> = { stripe: "Paiement en ligne (carte)", on_site: "Règlement après intervention" };
 

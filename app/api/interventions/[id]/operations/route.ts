@@ -1,6 +1,8 @@
 import { z } from "zod";
 import { authenticatedClient, apiError, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
+import { releaseCancelledDossierHold } from "@/lib/features/guest/card-hold";
+import { FINANCIAL_FREEZE_REFUSALS } from "@/lib/features/interventions/refusals";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("decline_offer"), reason: z.string().trim().max(1000) }).strict(),
   z.object({ action: z.literal("reject_quote"), quote_id: uuid, reason: z.string().trim().min(1).max(2000) }).strict(),
@@ -9,7 +11,16 @@ const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save_report"), command_id: uuid, summary: z.string().trim().min(10).max(8000), checks: z.array(z.object({ label: z.string().trim().min(1).max(160), result: z.enum(["pass", "issue", "not_applicable"]) }).strict()).max(50), signature_name: z.string().trim().min(1, "Indiquez le nom du déclarant.").max(120), before_photo_id: uuid.nullable().optional(), after_photo_id: uuid.nullable().optional() }).strict(),
   z.object({ action: z.literal("sign_report"), report_revision: uuid, acknowledged: z.literal(true), signature_name: z.string().trim().min(2).max(120) }).strict(),
   z.object({ action: z.literal("reassign"), artisan_id: uuid.nullable(), reason: z.string().trim().min(1).max(2000) }).strict(),
+  z.object({ action: z.literal("release_mission"), reason: z.string().trim().min(1, "Indiquez pourquoi vous ne pouvez plus assurer cette mission.").max(1000) }).strict(),
+  z.object({ action: z.literal("admin_close"), reason: z.string().trim().min(1, "Indiquez le motif de la clôture.").max(2000) }).strict(),
 ]);
+// Refusals of the exits of a dossier (release, reassignment, closure), in plain words.
+const EXIT_REFUSALS: Record<string, string> = {
+  "Mission can no longer be released": "Cette mission ne peut plus être rendue : le devis est accepté ou l’intervention a commencé. Contactez l’assistance.",
+  "Dossier already closed": "Ce dossier est déjà réglé ou annulé : il ne peut plus être clôturé.",
+  "Payment exists for dossier": "Un paiement existe pour ce dossier : il ne peut pas être clôturé d’ici. Traitez d’abord le paiement dans Finance.",
+  ...FINANCIAL_FREEZE_REFUSALS,
+};
 const privateHeaders = { "Cache-Control": "private, no-store" };
 type Context = { params: Promise<{ id: string }> };
 async function checkedId(context: Context) {
@@ -70,6 +81,8 @@ export async function POST(request: Request, context: Context) {
         p_id: id, p_report_revision: data.report_revision, p_acknowledged: data.acknowledged, p_signature_name: data.signature_name,
       }); break;
       case "reassign": result = await db.rpc("reassign_intervention", { p_id: id, p_artisan_id: data.artisan_id, p_reason: data.reason }); break;
+      case "release_mission": result = await db.rpc("release_mission", { p_id: id, p_reason: data.reason }); break;
+      case "admin_close": result = await db.rpc("admin_close_intervention", { p_id: id, p_reason: data.reason }); break;
     }
     if (result.error?.code === "22023" && result.error.message === "report_photos_invalid")
       throw new ApiError(422, "Ajoutez deux photos distinctes de ce dossier, une avant et une après l’intervention.");
@@ -77,7 +90,16 @@ export async function POST(request: Request, context: Context) {
       throw new ApiError(409, "Le compte rendu à signer n’est plus disponible dans cette version. Actualisez-le.");
     if (result.error?.code === "P0001" && result.error.message === "artisan_mission_capacity_reached")
       throw new ApiError(409, "Cet artisan a atteint son maximum de missions actives.");
-    dbError(result.error);
+    if (data.action === "reassign" && result.error?.code === "22023")
+      throw new ApiError(409, "Ce dossier ne peut plus être réaffecté : l’intervention a commencé ou le dossier est clos. Vous pouvez le clôturer avec un motif.");
+    dbError(result.error, ["release_mission", "admin_close", "reassign"].includes(data.action) ? { messages: EXIT_REFUSALS } : undefined);
+    // A closed dossier backed by a card hold releases the authorization at the provider, as a
+    // cancellation by the client does. The closure is already recorded; the outcome is reported.
+    if (data.action === "admin_close") {
+      const owner = (result.data as { client_id?: unknown } | null)?.client_id;
+      const card_hold = typeof owner === "string" && uuid.safeParse(owner).success ? await releaseCancelledDossierHold(owner, id) : "none";
+      return Response.json({ result: result.data, success: true, ...(card_hold === "none" ? {} : { card_hold }) }, { headers: privateHeaders });
+    }
     return Response.json({ result: result.data, success: true }, { headers: privateHeaders });
   } catch (error) { return apiError(error); }
 }

@@ -43,6 +43,8 @@ test("only expected roles and order can advance an intervention", () => {
   assert.equal(canTransition("requested", "accept_mission", "artisan"), true);
   assert.equal(canTransition("requested", "accept_mission", "client"), false);
   assert.equal(canTransition("paid", "cancel", "client"), false);
+  assert.equal(canTransition("accepted", "cancel", "client"), true);
+  assert.equal(canTransition("in_progress", "cancel", "client"), false);
   assert.equal(canTransition("quoted", "accept_quote", "client"), true);
   assert.equal(canTransition("quoted", "start", "artisan"), false);
   assert.equal(canTransition("in_progress", "complete", "artisan"), true);

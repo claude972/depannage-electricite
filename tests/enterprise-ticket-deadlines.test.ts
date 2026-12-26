@@ -77,7 +77,9 @@ test("accounting export: stored amounts as is, credit note points to its invoice
   assert.equal(lines.length, 4);
   assert.match(lines[1], /^"Facture";"F2026-000002";"2026-11-22";"INT-000000";"DEV-000000";"Bureaux";"'=Artisan";"12345678901234";"Org";"108,50";"8,5";"9,22";"117,72";"";"";"";/);
   assert.match(lines[2], /^"Avoir";"A2026-000002";.*;"10,00";"F2026-000002";/);
-  assert.match(lines[3], /^"Règlement";"";"2026-11-22";.*;"117,72";"";"Paiement en ligne \(carte\)";"Réglé \(confirmé par la plateforme\)";/);
+  // The day is the Martinique day, as on the printed invoice: 03:57 UTC is still the evening before.
+  assert.match(lines[0], /^"Type de ligne";"Numéro de document";"Date \(heure de Martinique\)";/);
+  assert.match(lines[3], /^"Règlement";"";"2026-11-21";.*;"117,72";"";"Paiement en ligne \(carte\)";"Réglé \(confirmé par la plateforme\)";/);
   assert.deepEqual(exportSummary([invoice, note], [settlement]), { invoices: 1, credit_notes: 1, settlements: 1, settlements_paid: 1 });
   assert.equal(exportInvoice.safeParse({ ...invoice, total_cents: 11773 }).success, false);
 });
