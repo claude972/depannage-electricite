@@ -8,7 +8,7 @@ import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { Empty, Loader, Tag, Unavailable } from "../../app/ui";
 import { Icon } from "../../app/icons";
 import { NOTIFICATION_COPY, applyMark, reducePage, scopeKey, type ContractState, type LeafScope, type ListState, type NotificationsClient } from "../../../lib/features/notifications/leaf";
-import { KIND_ICONS, notificationLabel } from "../../../lib/features/notifications/kinds";
+import { notificationIcon, notificationLabel } from "../../../lib/features/notifications/kinds";
 import { CHANNEL_LABELS, type ExternalChannel } from "../../../lib/features/notifications/channels";
 import type { Notification, NotificationKind, NotificationMarkCommand, NotificationPage, PreferencesView } from "../../../lib/features/notifications/types";
 import styles from "./notifications.module.css";
@@ -234,7 +234,7 @@ function NotificationItem({ notification: n, pending, locked, writable, error, o
   const unread = !n.read_at;
   return (
     <article className={`${styles.item} ${unread ? styles.itemUnread : ""}`} aria-label={`${n.title}${unread ? ", non lue" : ""}`}>
-      <span className={styles.itemIcon} aria-hidden="true"><Icon name={KIND_ICONS[n.kind] ?? "bell"} size={18} /></span>
+      <span className={styles.itemIcon} aria-hidden="true"><Icon name={notificationIcon(n)} size={18} /></span>
       <h3 className={styles.itemTitle}>{n.title}{unread && <Tag tone="blue">Non lue</Tag>}</h3>
       <p className={styles.itemBody}>{n.body}</p>
       <div className={styles.itemMeta}>

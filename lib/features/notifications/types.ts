@@ -27,6 +27,8 @@ export const NOTIFICATION_KINDS = [
   "membership_removed",
   "mission_offered",
   "warranty_updated",
+  "team_updated",
+  "review_updated",
 ] as const;
 export type NotificationKind = (typeof NOTIFICATION_KINDS)[number];
 export type Notification = {
