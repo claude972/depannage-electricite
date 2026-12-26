@@ -23,6 +23,8 @@ const row = {
   addresses: (n: number) => ({ id: id(n), user_id: UID, label: "Maison", first_name: "C", last_name: "D", address: "1 rue", postal_code: "97200", city: "FdF", country_code: "MQ", latitude: null, longitude: null, geo_source: null, is_preferred: false, created_at: T, updated_at: T, archived_at: null }),
   requests: (n: number) => ({ id: id(n), client_id: UID, site_id: null, category: "panne", description: "x", address: "1 rue", postal_code: "97200", city: "FdF", urgency: "normal", status: "new", created_at: T, updated_at: T }),
   booking_locations: (n: number) => ({ id: id(n), intervention_id: id(9000), location: { latitude: 14.605, longitude: -61.07, access_details: "Portail bleu" } }),
+  quotes: (n: number) => ({ id: id(n), reference: "DEV-300000", intervention_id: id(9000), lines: [{ label: "Prise", quantity: 1, unit_price_cents: 6000 }], subtotal_cents: 6000, tax_rate: 8.5, tax_cents: 510, total_cents: 6510, status: "accepted", created_at: T, accepted_at: T }),
+  report_receipts: (n: number) => ({ id: id(n), intervention_id: id(9000), signed_at: T, signature_name: "Camille D." }),
   messages: (n: number) => ({ id: id(n), author_id: UID, intervention_id: id(9000), body: "bonjour", created_at: T }),
   documents: (n: number) => ({ id: id(n), owner_id: UID, intervention_id: null, name: "devis.pdf", mime_type: "application/pdf", created_at: T }),
   support: (n: number) => ({ id: id(n), creator_id: UID, intervention_id: null, subject: "Aide", status: "open", created_at: T, updated_at: T }),
@@ -40,7 +42,7 @@ const json = (body: unknown, status = 200, headers: Record<string, string> = {})
 test("URLs exactes : section explicite, after seulement pour les sections paginées", () => {
   assert.equal(m.dataUrl("account", null), "/api/profile/data?section=account");
   assert.equal(m.dataUrl("messages", id(100)), `/api/profile/data?section=messages&after=${id(100)}`);
-  assert.deepEqual([...m.SECTIONS], ["account", "addresses", "requests", "booking_locations", "messages", "documents", "support", "erasure_requests", "payment_reminders"]);
+  assert.deepEqual([...m.SECTIONS], ["account", "addresses", "requests", "booking_locations", "quotes", "report_receipts", "messages", "documents", "support", "erasure_requests", "payment_reminders"]);
 });
 
 test("projections strictes : clé en plus/en moins, propriétaire étranger, ordre, curseur, site d’organisation ⇒ refus", () => {
@@ -66,6 +68,18 @@ test("l’export accepte les lieux personnels en attente et vérifie la paire de
   assert.ok(parse({ ...place, intervention_id: null, location: { latitude: null, longitude: null, access_details: "Portail bleu" } }));
   assert.equal(parse({ ...place, actor_id: UID }), null);
   assert.equal(parse({ ...place, location: { ...place.location, longitude: null } }), null);
+});
+
+test("p2.13 — devis reçus et accusés signés : projection exacte, statut et montants vérifiés ; l’écran l’annonce", () => {
+  for (const section of ["quotes", "report_receipts"] as const) {
+    assert.ok(m.parsePage(page(section, 1, 2, false), section, null, UID));
+    const parse = (r: unknown) => m.parsePage({ section, rows: [r], next_cursor: null }, section, null, UID);
+    assert.equal(parse({ ...row[section](1), client_id: UID }), null, "no extra key");
+    assert.equal(parse({ ...row[section](1), intervention_id: "x" }), null);
+  }
+  assert.equal(m.parsePage({ section: "quotes", rows: [{ ...row.quotes(1), status: "draft" }], next_cursor: null }, "quotes", null, UID), null);
+  assert.match(m.COPY.scope, /devis reçus avec votre décision/);
+  assert.match(m.COPY.scope, /accusés de réception que vous avez signés/);
 });
 
 function collector(reply: (url: string, n: number) => Response | Promise<Response>, ctx = { gen: 1, uid: UID as string | null }) {
@@ -95,14 +109,14 @@ const happy = (url: string) => {
 test("téléchargement : toutes les sections, pagination jusqu’à next_cursor null, un seul fichier JSON", async () => {
   const { c, urls, saved, states } = collector(happy);
   await c.run();
-  assert.deepEqual(urls, ["account", "addresses", "requests", "booking_locations", "messages", `messages&after=${id(100)}`, "documents", "support", "erasure_requests", "payment_reminders"].map((s) => `/api/profile/data?section=${s}`));
+  assert.deepEqual(urls, ["account", "addresses", "requests", "booking_locations", "quotes", "report_receipts", "messages", `messages&after=${id(100)}`, "documents", "support", "erasure_requests", "payment_reminders"].map((s) => `/api/profile/data?section=${s}`));
   assert.equal(saved.length, 1);
   assert.equal(saved[0].filename, "mes-donnees-2026-11-07.json");
   const doc = JSON.parse(saved[0].json);
   assert.equal(doc.messages.length, 102);
   assert.deepEqual(doc.booking_locations, [row.booking_locations(1)]);
   assert.equal(doc.account.profile.id, UID);
-  assert.deepEqual(Object.keys(doc), ["exported_at", "source", "note", "account", "addresses", "requests", "booking_locations", "messages", "documents", "support", "erasure_requests", "payment_reminders"]);
+  assert.deepEqual(Object.keys(doc), ["exported_at", "source", "note", "account", "addresses", "requests", "booking_locations", "quotes", "report_receipts", "messages", "documents", "support", "erasure_requests", "payment_reminders"]);
   const last = states[states.length - 1];
   assert.equal(last.phase, "done");
   assert.equal(last.progress.messages.rows, 102);
