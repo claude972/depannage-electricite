@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { csvCell } from "@/lib/domain";
 import { comparePostgresTime } from "@/lib/shared/postgres-time-order";
 import { ENTERPRISE_EXPORT_LIMIT, ENTERPRISE_PAGE_SIZE, enterpriseInterventionInput, enterpriseInterventionRow,
@@ -62,6 +63,7 @@ export async function POST(request: Request) {
     return Response.json({ items, total, page: { number: page, limit: ENTERPRISE_PAGE_SIZE,
       pages: Math.max(1, Math.ceil(total / ENTERPRISE_PAGE_SIZE)) } }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : "Les interventions n’ont pas pu être chargées. Réessayez." },
       { status, headers: { ...headers, ...(status === 503 ? { "Retry-After": "2" } : {}) } });

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { csvCell } from "@/lib/domain";
 import { authenticatedClient, ApiError, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { reportRow, reportTotals, REPORT_BASIS, SITE_TYPE_LABELS, type FinancialSiteReport } from "@/lib/features/professional-report/model";
 
 export const dynamic = "force-dynamic";
@@ -101,6 +102,7 @@ export async function GET(request: Request) {
       ...(complete ? {} : { page: { limit: LIMIT, has_more: first.next !== null, next_after: first.next } }),
     }, { headers: HEADERS });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : "Les faits financiers du rapport n’ont pas pu être vérifiés. Réessayez." }, {
       status, headers: { ...HEADERS, ...(status === 503 ? { "Retry-After": "2" } : {}) },

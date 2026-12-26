@@ -1,6 +1,7 @@
 import {estimateSnapshot,estimateMatchesCap} from './estimate-snapshot';
 import { z } from "zod";
 import { ApiError, authenticatedClient, assertOrigin, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 const headers = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
 const pending = z.object({
   request_id: z.string().uuid(), method: z.literal("card_hold"),
@@ -27,6 +28,7 @@ export async function pendingBooking(request: Request) {
     if (!parsed.success) throw unavailable();
     return Response.json(parsed.data, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : "La tentative en cours n’a pas pu être vérifiée. Réessayez." }, { status, headers: { ...headers, ...(status === 503 ? { "Retry-After": "2" } : {}) } });
   }

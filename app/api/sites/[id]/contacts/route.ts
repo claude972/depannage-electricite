@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { authenticatedClient, ApiError, assertOrigin, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { validated } from "@/lib/supabase/validation";
 import { contactCommand, contactRecord } from "@/lib/features/site-contacts/schemas";
 export const dynamic = "force-dynamic";
@@ -9,6 +10,7 @@ const COLUMNS = "id,site_id,first_name,last_name,role_label,phone,email,note,is_
 type Context = { params: Promise<{ id: string }> };
 const cursorSchema = z.object({ id: z.uuid(), site_id: z.uuid() }).strict();
 function failed(error: unknown) {
+ logUnexpected(error);
  const status = error instanceof ApiError ? error.status : error instanceof SyntaxError ? 400 : 503;
  return Response.json({error:error instanceof ApiError?error.message:status===400?"Le contenu envoyé est invalide.":"Les contacts n’ont pas pu être vérifiés. Réessayez."}, {status,headers:{...HEADERS,...(status===503?{"Retry-After":"2"}:{})}});
 }

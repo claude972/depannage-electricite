@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { authenticatedClient, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { validated } from "@/lib/supabase/validation";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,6 +26,7 @@ export async function POST(request: Request) {
       throw new ApiError(503, "L’envoi n’a pas pu être vérifié. Réessayez sans modifier votre message.");
     return Response.json({ message: message.data }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : error instanceof SyntaxError ? 400 : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : "Le message n’a pas pu être envoyé. Réessayez." }, { status, headers: { ...headers, ...(status === 503 || status === 429 ? { "Retry-After": "2" } : {}) } });
   }

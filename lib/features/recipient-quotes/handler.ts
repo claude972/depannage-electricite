@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { authenticatedClient, ApiError, dbError } from '@/lib/supabase/server';
+import { logUnexpected } from '@/lib/server-log';
 import { comparePostgresTime } from '@/lib/shared/postgres-time-order';
 import { detailReadSchema, DETAIL_PROJECTIONS } from '@/lib/features/workspace/detail-read';
 import { readDecisionContext } from './decision-context';
@@ -133,6 +134,7 @@ async function read(request: Request, context?: Context, decision = false) {
     const next = hasMore && last ? Buffer.from(JSON.stringify({ v: 1, actor, status: selected, at: last.created_at, id: last.id })).toString('base64url') : null;
     return Response.json({ items, page: { limit: 50, has_more: hasMore, next_cursor: next } }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : 'Le devis n’a pas pu être vérifié. Réessayez.' }, { status, headers: { ...headers, ...(status === 503 ? { 'Retry-After': '2' } : {}) } });
   }

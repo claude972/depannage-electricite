@@ -2,6 +2,7 @@ import process from "node:process";
 
 import { z } from 'zod';
 import { authenticatedClient, ApiError, dbError } from '@/lib/supabase/server';
+import { logUnexpected } from '@/lib/server-log';
 import { comparePostgresTime } from '@/lib/shared/postgres-time-order';
 
 const uuid = z.uuid().transform(v => v.toLowerCase());
@@ -76,6 +77,7 @@ export async function GET(request: Request) {
     const next = rows.length > 100 && last ? Buffer.from(JSON.stringify({ v: 1, actor, intervention, at: last.created_at, id: last.id })).toString('base64url') : null;
     return Response.json({ cases, enabled: process.env.WARRANTY_REQUESTS_ENABLED === 'true' && enabled, next_cursor: next, has_active: hasActive }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : 'Le suivi n’a pas pu être vérifié. Réessayez.' }, { status, headers: { ...headers, ...(status === 503 ? { 'Retry-After': '2' } : {}) } });
   }

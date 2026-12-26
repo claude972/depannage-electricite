@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, assertOrigin, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { validated } from "@/lib/supabase/validation";
 import { signPrivateDocument } from "@/lib/features/documents/signed-url";
 
@@ -27,6 +28,7 @@ const documentReference = z.object({
 }).strict();
 
 function failure(error: unknown) {
+  logUnexpected(error);
   const status = error instanceof ApiError ? error.status : error instanceof SyntaxError ? 400 : 503;
   return Response.json(
     { error: error instanceof ApiError ? error.message : "La photo du message est momentanément indisponible. Réessayez." },

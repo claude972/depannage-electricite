@@ -1,4 +1,5 @@
 import { ApiError, authenticatedClient, dbError } from '@/lib/supabase/server';
+import { logUnexpected } from '@/lib/server-log';
 import { enterpriseOverviewInput as input, enterpriseOverviewSnapshot as snapshot } from '../../../shared/enterprise-overview';
 const headers = {'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer'};
 export async function POST(request:Request) {
@@ -19,6 +20,7 @@ export async function POST(request:Request) {
     if (data.organization_id !== parsed.data.organization_id || data.site_id !== parsed.data.site_id) throw Error('Inconsistent scope');
     return Response.json(data,{headers});
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({error:error instanceof ApiError ? error.message : 'Les compteurs n’ont pas pu être vérifiés. Réessayez.'},
       {status,headers:{...headers,...(status === 503 ? {'Retry-After':'2'} : {})}});

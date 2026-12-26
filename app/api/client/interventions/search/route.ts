@@ -1,6 +1,7 @@
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ApiError, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { clientInterventionInput, clientInterventionRow, clientInterventionSnapshot } from "@/shared/client-interventions";
 import { comparePostgresTime } from "@/lib/shared/postgres-time-order";
 
@@ -52,6 +53,7 @@ export async function POST(request: Request) {
     const next = hasMore && last ? Buffer.from(JSON.stringify({ id: last.id, created_at: last.created_at, scope })).toString("base64url") : null;
     return Response.json({ items, total: data.total, page: { limit: 50, has_more: hasMore, next_cursor: next } }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : "Les demandes n’ont pas pu être chargées. Réessayez." },
       { status, headers: { ...headers, ...(status === 503 ? { "Retry-After": "2" } : {}) } });

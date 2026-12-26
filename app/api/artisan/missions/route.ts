@@ -1,5 +1,6 @@
 import { env } from "node:process";
 import { ApiError, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { missionCursorSchema, missionSnapshotSchema, rankedCursorSchema, rankedSnapshotSchema } from "@/lib/features/artisan-missions/schema";
 import { checkoutCommissionBps } from "@/lib/features/platform-operations/config";
 import { comparePostgresTime } from "@/lib/shared/postgres-time-order";
@@ -101,6 +102,7 @@ export async function GET(request: Request) {
       ...(capacity ? { capacity } : {}),
     }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : "Les offres n’ont pas pu être vérifiées. Réessayez." }, { status, headers: { ...headers, ...(status === 503 ? { "Retry-After": "2" } : {}) } });
   }

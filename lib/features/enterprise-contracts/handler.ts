@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { comparePostgresTime } from "@/lib/shared/postgres-time-order";
 import { ApiError, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 
 const pageSize = 50;
 const uuid = z.uuid().transform((value) => value.toLowerCase());
@@ -120,6 +121,7 @@ async function read(request: Request, context?: Context) {
       page: { limit: pageSize, has_more: nextCursor !== null, next_cursor: nextCursor },
     }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({
       error: error instanceof ApiError ? error.message : "Les contrats n’ont pas pu être vérifiés. Réessayez.",

@@ -5,6 +5,8 @@ import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { ApiError, serverClient } from "@/lib/supabase/server";
 import { validated } from "@/lib/supabase/validation";
+import { logServerError, logUnexpected } from "@/lib/server-log";
+import { limitAccountEmails } from "./source-limit";
 import { normalizeWebPhone, WEB_PHONE_MESSAGE } from "@/lib/features/guest/phone-number";
 
 const HEADERS = { "Cache-Control": "private, no-store", "Referrer-Policy": "no-referrer" };
@@ -37,6 +39,7 @@ function refused(error: unknown): never {
   if (code === "validation_failed") throw new ApiError(422, EMAIL_MESSAGE);
   if (["user_already_exists", "email_exists", "identity_already_exists"].includes(code))
     throw new ApiError(409, "Un compte existe déjà avec cette adresse. Connectez-vous, ou utilisez « Mot de passe oublié ».");
+  logServerError("auth", error);
   throw new ApiError(503, "La création de compte est momentanément indisponible. Réessayez.");
 }
 
@@ -58,6 +61,7 @@ export async function signupRoute(request: Request, transport: "web" | "native" 
     if (url.search) throw new ApiError(422, "Vérifiez les informations saisies.");
     const data = await validated(request, signupSchema);
     if (native && data.role === "manager") throw new ApiError(422, "Créez votre compte professionnel depuis le site : l’application accueille les particuliers et les artisans.");
+    limitAccountEmails(request);
     const db = native ? statelessSignupClient() : await serverClient();
     const result = await db.auth.signUp({
       email: data.email,
@@ -75,6 +79,7 @@ export async function signupRoute(request: Request, transport: "web" | "native" 
       : { status: "signed_in", user_id: result.data.user!.id };
     return Response.json(status, { status: 201, headers: HEADERS });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : error instanceof SyntaxError ? 400 : 503;
     const message = error instanceof ApiError ? error.message : status === 400 ? "Le contenu envoyé est invalide." : "La création de compte est momentanément indisponible. Réessayez.";
     return Response.json({ error: message }, { status, headers: { ...HEADERS, ...(status === 503 ? { "Retry-After": "2" } : status === 429 ? { "Retry-After": "60" } : {}) } });

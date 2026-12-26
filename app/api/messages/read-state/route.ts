@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, assertOrigin, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { validated } from "@/lib/supabase/validation";
 
 export const dynamic = "force-dynamic";
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
     }
     return Response.json(page, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : error instanceof SyntaxError ? 400 : 503;
     return Response.json(
       { error: error instanceof ApiError ? error.message : "L’état de lecture est momentanément indisponible. Réessayez." },

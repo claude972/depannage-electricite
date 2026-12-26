@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { authenticatedClient, ApiError, dbError } from '@/lib/supabase/server';
+import { logUnexpected } from '@/lib/server-log';
 import { detailReadSchema, DETAIL_PROJECTIONS } from '@/lib/features/workspace/detail-read';
 import { calculateQuote } from '@/lib/domain';
 
@@ -53,6 +54,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
       id: intervention.id, category: intervention.category, status: intervention.status,
     } }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message :
       'Le devis n’a pas pu être vérifié. Réessayez.' }, {

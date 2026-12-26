@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { ApiError, authenticatedClient, dbError } from '@/lib/supabase/server';
+import { logUnexpected } from '@/lib/server-log';
 const uuid = z.uuid().transform(value => value.toLowerCase());
 const input = z.object({organization_id:uuid,site_id:uuid.nullable()}).strict();
 const count = z.number().int().nonnegative().max(Number.MAX_SAFE_INTEGER);
@@ -31,6 +32,7 @@ export async function POST(request:Request) {
     if(data.window.from!==localDay||data.window.to!==end.toISOString().slice(0,10))throw Error('Invalid date window');
     return Response.json(data,{headers});
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({error:error instanceof ApiError ? error.message : 'Les compteurs n’ont pas pu être vérifiés. Réessayez.'},
       {status,headers:{...headers,...(status === 503 ? {'Retry-After':'2'} : {})}});
