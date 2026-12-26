@@ -1,4 +1,8 @@
 .env
 secrets-site.env
+comptes-essai.env
 sauvegardes/
+essais-restauration
+surveillance
+.*.verrou
 /local-autorite.crt

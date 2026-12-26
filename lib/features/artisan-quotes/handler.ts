@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { comparePostgresTime } from '@/lib/shared/postgres-time-order';
 import { authenticatedClient, ApiError, dbError } from '@/lib/supabase/server';
+import { logUnexpected } from '@/lib/server-log';
 
 const uuid = z.uuid().transform(value => value.toLowerCase());
 const timestamp = z.iso.datetime({ offset: true }).regex(
@@ -125,6 +126,7 @@ export async function GET(request: Request) {
       items, page: { limit, has_more: hasMore, next_cursor: nextCursor }, order: 'newest_first',
     }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const code = error instanceof ApiError ? error.status : 503;
     return Response.json({
       error: error instanceof ApiError ? error.message : 'Les devis n’ont pas pu être vérifiés. Réessayez.',

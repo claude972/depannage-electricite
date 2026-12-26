@@ -4,6 +4,7 @@
 // before anything is computed. The deadline of each ticket is computed here, never in the browser.
 import { z } from "zod";
 import { authenticatedClient, ApiError, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { historyRecord } from "@/lib/features/site-asset-links/schemas";
 import { buildTicketDeadlines, type TicketRow } from "@/lib/features/enterprise-ticket-deadlines/model";
 import type { SiteOperationsSnapshot } from "@/lib/features/site-operations/types";
@@ -22,6 +23,7 @@ const ticketSchema = z.object({
 const linkPage = z.object({ records: z.array(historyRecord).max(51), can_write: z.boolean(), site_archived: z.boolean() }).strict();
 
 function failed(error: unknown) {
+  logUnexpected(error);
   const status = error instanceof ApiError ? error.status : 503;
   return Response.json(
     { error: error instanceof ApiError ? error.message : "Les délais des tickets n’ont pas pu être vérifiés. Réessayez." },

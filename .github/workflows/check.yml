@@ -40,6 +40,48 @@ jobs:
       - run: npm run typecheck
       - run: npx expo export --platform ios --platform android --output-dir "$RUNNER_TEMP/mobile-export"
 
+  server:
+    name: Server scripts, configuration and image
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      # Same list as serveur/envoyer.sh: a file missing from it is missing here too.
+      - name: Rebuild the exact tree sent to the server
+        run: |
+          set -eu
+          mkdir "$RUNNER_TEMP/envoi"
+          git archive HEAD $(cat serveur/fichiers-envoyes) | tar -x -C "$RUNNER_TEMP/envoi"
+          for name in HOTE_SITE HOTE_API; do echo "$name=localhost"; done > "$RUNNER_TEMP/essai.env"
+          for name in PASSERELLE_PARTAGEE; do echo "$name=127.0.0.1"; done >> "$RUNNER_TEMP/essai.env"
+          for name in POSTGRES_PASSWORD JWT_SECRET ANON_KEY SERVICE_ROLE_KEY CLE_PUBLIQUE NOTIFICATION_DELIVERY_SECRET REALTIME_ENC_KEY SECRET_KEY_BASE RELEASE_COOKIE; do echo "$name=factice"; done >> "$RUNNER_TEMP/essai.env"
+      - run: shellcheck -S error serveur/*.sh serveur/local/*.sh
+      - name: Validate the compose files
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/envoi/serveur"
+          docker compose --env-file "$RUNNER_TEMP/essai.env" -f compose.yaml config -q
+          docker compose --env-file "$RUNNER_TEMP/essai.env" -f compose.yaml -f local/compose.yaml config -q
+          IMAGE_BASE=factice docker compose -p domdepannage-essai -f essai-restauration.yaml config -q
+      - name: Validate both gates with the version in service
+        run: |
+          set -eu
+          image="$(sed -n 's/^ *image: *\(caddy:.*\)$/\1/p' serveur/compose.yaml)"
+          for f in serveur/Caddyfile serveur/local/Caddyfile; do
+            docker run --rm -e HOTE_SITE=site.test -e HOTE_API=api.test -e CLE_PUBLIQUE=factice -e ANON_KEY=factice -v "$PWD/$f:/etc/caddy/Caddyfile:ro" "$image" caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
+          done
+      - name: Build the site image and start it
+        run: |
+          set -eu
+          cd "$RUNNER_TEMP/envoi/serveur"
+          VERSION_SITE=essai docker compose --env-file "$RUNNER_TEMP/essai.env" -f compose.yaml build site
+          docker run -d --name essai-site domdepannage-site:essai
+          for i in $(seq 1 30); do
+            if docker exec essai-site node -e "fetch('http://127.0.0.1:3000/legal').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"; then exit 0; fi
+            sleep 2
+          done
+          docker logs essai-site; exit 1
+
   isolated-sql:
     name: Isolated PostgreSQL (Auth and Storage stubs)
     runs-on: ubuntu-latest

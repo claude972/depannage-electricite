@@ -6,6 +6,7 @@
 // Default answer = JSON summary (counts); format=csv = the file. A partial file is never produced.
 import { z } from "zod";
 import { authenticatedClient, ApiError, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { buildAccountingCsv, exportInvoice, exportSettlement, exportSummary, type ExportInvoice, type ExportSettlement } from "@/lib/features/enterprise-accounting-export/model";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -16,6 +17,7 @@ const ROW_LIMIT = 2000;
 const TOO_LARGE = "Cet export dépasse 2 000 lignes par catégorie : il n’est pas produit partiellement. Contactez l’assistance pour un export complet.";
 
 function failed(error: unknown) {
+  logUnexpected(error);
   const status = error instanceof ApiError ? error.status : 503;
   return Response.json(
     { error: error instanceof ApiError ? error.message : "L’export comptable n’a pas pu être vérifié. Réessayez." },

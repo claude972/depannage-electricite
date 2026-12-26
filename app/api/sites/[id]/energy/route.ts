@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { authenticatedClient, ApiError, assertOrigin, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { validated } from "@/lib/supabase/validation";
 import { energyCommand, energyDate, energyPage, energyRecord } from "@/lib/features/energy/schemas";
 
@@ -10,6 +11,7 @@ const COLUMNS = "id,site_id,meter_label,period_start,period_end,consumption_wh,c
 type Context = { params: Promise<{ id: string }> };
 const cursorSchema = z.object({ day: energyDate, id: z.uuid(), site_id: z.uuid(), from: energyDate.nullable(), to: energyDate.nullable() }).strict();
 function failed(error: unknown) {
+  logUnexpected(error);
   const status = error instanceof ApiError ? error.status : 503;
   return Response.json({ error: error instanceof ApiError ? error.message : "Les consommations n’ont pas pu être vérifiées. Réessayez." },
     { status, headers: { ...HEADERS, ...(status === 503 ? { "Retry-After": "2" } : {}) } });

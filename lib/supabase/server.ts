@@ -2,6 +2,7 @@ import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
 import { PLATFORM_MFA_MESSAGE, PLATFORM_MFA_REQUIRED } from "../../shared/platform-mfa";
+import { logServerError } from "../server-log";
 
 export class ApiError extends Error {
   constructor(
@@ -95,6 +96,7 @@ export function apiError(error: unknown) {
       { error: "Le contenu envoyé est invalide." },
       { status: 400 },
     );
+  logServerError("api", error);
   return Response.json(
     { error: "L’action n’a pas pu être effectuée. Réessayez." },
     { status: 500 },
@@ -152,6 +154,7 @@ export function dbError(
     code === "23502"
   )
     throw new ApiError(422, "Vérifiez les informations saisies.");
+  logServerError("database", error);
   throw new ApiError(
     503,
     "Les données sont momentanément indisponibles. Réessayez.",

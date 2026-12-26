@@ -90,10 +90,10 @@ Contrôles base à exécuter après provisionnement : `supabase test db` pour `s
 
 Les clients Supabase serveur sont instanciés par requête dans les Route Handlers ; `auth.getUser()` vérifie la session et le handler réécrit ses cookies rafraîchis. Aucun contenu authentifié n’est rendu dans les Server Components publics ni mis en cache partagé. Si une future route SSR authentifiée est ajoutée, intégrer le Proxy de rafraîchissement officiel avant son activation.
 
-## Vercel et retour arrière
-Le dépôt est relié au projet Vercel. Un push peut déclencher un déploiement : ne pousser que les lots contrôlés. Pour une preview explicite après validation : `vercel deploy`. Vérifier le résultat en ligne (HTTP, scénarios et responsive) et conserver le lien avec le commit dans `docs/PROGRESS.md`.
+## Mise en ligne et retour arrière
+Le site est hébergé uniquement sur le VPS du propriétaire (décision du 24 décembre 2026). `vercel.json` interdit tout déploiement Vercel ; ce qui concerne Vercel et Supabase hébergé plus haut dans ce document est historique.
 
-Pour revenir à une version applicative antérieure, redéployer un déploiement Vercel identifié comme stable. Les migrations sont additives ; un rollback d'interface ne doit pas supprimer des données ou annuler aveuglément le schéma. Valider les sauvegardes et la procédure de restauration du projet Supabase avant exploitation réelle.
+Mise en ligne : `serveur/envoyer.sh root@<serveur>`. Retour arrière : `serveur/revenir.sh` sur le serveur ; il remet l’image et le code précédents, jamais la base. Les migrations sont additives. Détail : `serveur/LISEZ-MOI.md` ; incidents : `docs/EXPLOITATION_REPRISE.md`.
 
 ## Espaces professionnels et garanties
 La seconde migration ajoute les règles d’approbation par site, décisions auditées, contrats, échéances/équipements/signalements, budgets et dossiers de garantie. `POST /api/professional` accepte des commandes validées (`set_approval_rule`, `decide_approval`, `save_contract`, `save_compliance`, `set_site_budget`) ; les vues sont cloisonnées par organisation. Une règle dépassée crée une demande d’approbation et bloque l’acceptation du devis ; seul le rôle autorisé peut la décider. Modifier une règle réinitialise les approbations des devis encore en attente concernés. Le workflow livré est un seuil par site avec autorité propriétaire/gestionnaire, pas un moteur multiétape arbitraire.

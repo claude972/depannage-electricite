@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { authenticatedClient, ApiError, dbError } from '@/lib/supabase/server';
+import { logUnexpected } from '@/lib/server-log';
 import { comparePostgresTime } from '@/lib/shared/postgres-time-order';
 
 const uuid = z.uuid().transform(value => value.toLowerCase());
@@ -92,6 +93,7 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
     })).toString('base64url') : null;
     return Response.json({ items, page: { limit: 50, has_more: hasMore, next_cursor: next } }, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : 'Les données du site n’ont pas pu être vérifiées. Réessayez.' }, {
       status, headers: { ...headers, ...(status === 503 ? { 'Retry-After': '2' } : {}) },

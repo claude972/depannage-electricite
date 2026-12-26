@@ -11,8 +11,14 @@ N=0
 for f in "$RACINE"/supabase/migrations/*.sql; do
   nom="$(basename "$f" .sql)"; version="${nom%%_*}"
   ! grep -qxF "$version" <<<"$FAITES" || continue
-  sql -f - < "$f" >/dev/null || erreur "$nom a échoué. Rien n'est appliqué après elle."
-  sql -c "insert into supabase_migrations.schema_migrations(version,name) values('$version','${nom#*_}')"
+  NOTER="insert into supabase_migrations.schema_migrations(version,name) values('$version','${nom#*_}')"
+  if grep -qiE '^[[:space:]]*begin;' "$f"; then
+    # Elle porte sa propre transaction.
+    sql -f - < "$f" >/dev/null || erreur "$nom a échoué. Rien n'est appliqué après elle."
+    sql -c "$NOTER"
+  else
+    sql --single-transaction -f - -c "$NOTER" < "$f" >/dev/null || erreur "$nom a échoué et n'a rien laissé. Rien n'est appliqué après elle."
+  fi
   N=$((N + 1))
 done
 # Destination et secret des envois planifiés. Les envois restent fermés par défaut en base (notifications.sh les ouvre).

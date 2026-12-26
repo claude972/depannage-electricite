@@ -5,6 +5,7 @@ import {estimateSnapshot,estimateMatchesCap} from './estimate-snapshot';
 import { TextDecoder } from "node:util";
 import { z } from "zod";
 import { ApiError, authenticatedClient, assertOrigin, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { estimateReviewRefusal } from "@/lib/features/indicative-prices/review-refusal";
 import { nativeTransport, normalizePhone, normalizeWebPhone, WEB_PHONE_MESSAGE } from "./phone-number";
 import { cardHoldContext, openCardHold, authorizeCardHold, releaseCardHold } from "./card-hold";
@@ -136,6 +137,7 @@ export async function bookingRoute(request: Request, operation: "create" | "stat
     const result = validResult(cancelled.data); if (result.status !== "cancelled") throw unavailable();
     return Response.json(result, { headers });
   } catch (error) {
+    logUnexpected(error);
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : "La réservation est momentanément indisponible. Réessayez." }, { status, headers: { ...headers, ...(status === 503 ? { "Retry-After": "2" } : {}) } });
   }

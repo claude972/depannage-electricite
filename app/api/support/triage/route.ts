@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { ApiError, assertOrigin, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { validated } from "@/lib/supabase/validation";
 
 export const dynamic = "force-dynamic";
@@ -53,6 +54,7 @@ const queuePage = z.object({ rows: z.array(ticket).max(50), next_cursor: uuid.nu
 const receipt = z.object({ triage, replayed: z.boolean() }).strict();
 
 function failure(error: unknown) {
+  logUnexpected(error);
   const status = error instanceof ApiError ? error.status : error instanceof SyntaxError ? 400 : 503;
   return Response.json(
     { error: error instanceof ApiError ? error.message : "Le suivi interne de la demande est momentanément indisponible." },

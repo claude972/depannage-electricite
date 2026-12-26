@@ -118,15 +118,15 @@ export async function GET(request: Request) {
     const checks = [database, storage, signIn, payment, ...settings, email, outbound, jobsCheck];
     return Response.json({
       checked_at: new Date().toISOString(),
-      environment: process.env.VERCEL_ENV ?? process.env.APP_ENVIRONMENT ?? "local",
+      environment: process.env.APP_ENVIRONMENT ?? "local",
       checks,
       failing: checks.filter(check => check.state === "error").map(check => check.key),
       incidents,
       scheduled_jobs: jobs ?? [],
       not_observable: [
-        { key: "backups", label: "Sauvegardes de la base", detail: "Faites sur le serveur, hors de l’application (serveur/sauvegarder.sh). L’application ne peut ni les lister ni les déclencher : leur existence et leur date se vérifient sur le serveur." },
-        { key: "restore", label: "Test de restauration", detail: "Aucun test de restauration n’est enregistré par l’application. La procédure écrite est dans docs/EXPLOITATION_REPRISE.md ; elle doit être exécutée et datée par l’exploitant." },
-        { key: "alerting", label: "Alertes automatiques", detail: "Aucune alerte n’est émise par l’application. Les erreurs d’exécution du serveur se consultent dans les journaux du serveur ; un destinataire d’alerte reste à désigner par l’exploitant." },
+        { key: "backups", label: "Sauvegardes de la base", detail: "Prévues chaque nuit sur le serveur, hors de l’application. L’application ne peut ni les lister ni les déclencher : leur date se vérifie sur le serveur (docs/EXPLOITATION_REPRISE.md, § 2)." },
+        { key: "restore", label: "Test de restauration", detail: "Prévu chaque semaine sur le serveur, à partir de la dernière sauvegarde. Le résultat ne remonte pas dans l’application : il se lit sur le serveur (docs/EXPLOITATION_REPRISE.md, § 2)." },
+        { key: "alerting", label: "Alertes automatiques", detail: "Un contrôle tourne toutes les cinq minutes sur le serveur et écrit dans ses journaux. Il n’envoie un e-mail que si une adresse d’alerte est réglée (docs/EXPLOITATION_REPRISE.md, § 6)." },
       ],
     }, { headers });
   } catch (error) { const response = apiError(error); response.headers.set("Cache-Control", "private, no-store"); return response; }

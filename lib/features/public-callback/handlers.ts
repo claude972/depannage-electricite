@@ -3,6 +3,7 @@ import { isIP } from "node:net";
 import { env } from "node:process";
 import { z } from "zod";
 import { adminClient, ApiError, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { logUnexpected } from "@/lib/server-log";
 import { validated } from "@/lib/supabase/validation";
 import { normalizeCallbackPhone } from "@/lib/features/guest/phone-number";
 import { comparePostgresTime } from "@/lib/shared/postgres-time-order";
@@ -37,6 +38,7 @@ function sourceKey(request: Request) {
 }
 
 function failed(error: unknown) {
+  logUnexpected(error);
   const status = error instanceof ApiError ? error.status : error instanceof SyntaxError ? 400 : 503;
   const message = error instanceof ApiError ? error.message : status === 400 ? "Le contenu envoyé est invalide."
     : "Le service de rappel est momentanément indisponible. Réessayez.";
