@@ -30,7 +30,11 @@ try {
 
   const warranty = await one("insert into public.warranty_cases(intervention_id,client_id,description) values($1,$2,'Le disjoncteur saute encore.') returning id,updated_at", [job, client.id]);
   await asUser(db, admin, "select to_jsonb(public.resolve_warranty($1,'reviewing','Dossier en cours d’examen.',$2)) v", [warranty.id, warranty.updated_at]);
-  const told = (await db.query("select recipient_id,title,body,intervention_id from public.notifications where kind='warranty_updated'")).rows;
+  // 2026-12-26 (20261226110004): the administration and the artisan are told of the request, the
+  // artisan of the answer too; the client still receives exactly one message, the answer.
+  const every = (await db.query("select recipient_id,title,body,intervention_id from public.notifications where kind='warranty_updated'")).rows;
+  assert.equal(every.length, 4);
+  const told = every.filter(n => n.recipient_id === client.id);
   assert.equal(told.length, 1);
   assert.deepEqual([told[0].recipient_id, told[0].intervention_id], [client.id, job]);
   assert.match(told[0].body, /en cours d’examen/);

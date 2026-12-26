@@ -25,7 +25,9 @@ const active = z
 const pending = z.object({ id: z.uuid(), full_name: z.string(), company_name: z.string(), application_status: z.literal("submitted"), account_created_at: time }).strict();
 const snapshot = z
   .object({
-    counts: z.object({ interventions: count, active_interventions: count, pending_applications: count }).strict(),
+    // open_warranties / open_contestations: warranty requests and review contestations waiting for the
+    // administration (migration 20261226110004); absent from a server that does not have it yet.
+    counts: z.object({ interventions: count, active_interventions: count, pending_applications: count, open_warranties: count.optional(), open_contestations: count.optional() }).strict(),
     active: z.array(active).max(6),
     pending: z.array(pending).max(6),
     limit: z.literal(6),

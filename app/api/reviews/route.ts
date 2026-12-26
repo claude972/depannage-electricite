@@ -14,15 +14,23 @@ const schema = z
     body: z.string().trim().max(2000),
   })
   .strict();
-// The author's own review of a dossier, so that the app stops offering a form already sent.
+// The review of a dossier for the requester's side, so that the app stops offering a form already
+// sent: the caller's own review, or, on a site dossier, the one left by another manager of the site
+// (one review per intervention, migration 20261226110004). Nothing for any other reader.
 export async function GET(request: Request) {
   try {
     const { db, user } = await authenticatedClient(request);
     const id = uuid.safeParse(new URL(request.url).searchParams.get("intervention_id"));
     if (!id.success) throw new ApiError(422, "Dossier invalide.");
-    const { data, error } = await db.from("reviews").select("rating,body,created_at").eq("intervention_id", id.data).eq("author_id", user.id).maybeSingle();
+    const { data, error } = await db.from("reviews").select("rating,body,created_at,author_id").eq("intervention_id", id.data).maybeSingle();
     dbError(error);
-    return Response.json({ review: data }, { headers: { "Cache-Control": "private, no-store" } });
+    let review: { rating: number; body: string; created_at: string } | null = null;
+    if (data) {
+      const requester = data.author_id === user.id ? { data: true, error: null } : await db.rpc("owns_intervention", { target: id.data });
+      dbError(requester.error);
+      if (requester.data === true) review = { rating: data.rating, body: data.body, created_at: data.created_at };
+    }
+    return Response.json({ review }, { headers: { "Cache-Control": "private, no-store" } });
   } catch (error) {
     return apiError(error);
   }
@@ -37,7 +45,7 @@ export async function POST(request: Request) {
       p_rating: data.rating,
       p_body: data.body,
     });
-    dbError(error, { duplicate: "Vous avez déjà laissé un avis pour cette intervention." });
+    dbError(error, { duplicate: "Un avis a déjà été déposé pour cette intervention." });
     return Response.json({ review }, { status: 201 });
   } catch (error) {
     return apiError(error);

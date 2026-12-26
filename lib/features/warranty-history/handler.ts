@@ -11,6 +11,10 @@ const rowSchema = z.object({
   status: z.enum(['submitted', 'reviewing', 'resolved', 'declined']), resolution: z.string().max(4000),
   created_at: time, updated_at: time, terms_version: z.number().int().positive().nullable(),
 });
+const partySchema = z.object({
+  case_id: uuid, intervention_id: uuid, reference: z.string().regex(/^INT-[0-9A-F]{6}$/), client_id: uuid.nullable(), client_name: z.string().nullable(),
+  requested_by_name: z.string().nullable(), artisan_id: uuid.nullable(), artisan_name: z.string().nullable(),
+});
 const fields = 'id,intervention_id,client_id,description,status,resolution,created_at,updated_at,terms_version';
 const cursorSchema = z.object({ v: z.literal(1), actor: uuid, intervention: uuid.nullable(), at: time, id: uuid }).strict();
 const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
@@ -72,7 +76,21 @@ export async function GET(request: Request) {
     dbError(gate.error);
     const enabled = z.boolean().parse(gate.data);
     await access([...new Set([...(intervention ? [intervention] : []), ...rows.map(r => r.intervention_id)])]);
-    const cases = rows.slice(0, 100), last = cases.at(-1);
+    const page = rows.slice(0, 100), last = page.at(-1);
+    // p6.3 — for the administration only: which dossier, which client, which artisan. The command
+    // answers an empty list to anyone else. A convenience: unreadable, the cases come without it.
+    const parties = new Map<string, z.infer<typeof partySchema>>();
+    if (page.length) {
+      const read = await db.rpc('admin_warranty_parties', { p_case_ids: page.map(r => r.id) });
+      const parsed = read.error ? null : z.array(partySchema).max(100).safeParse(read.data);
+      if (parsed?.success) for (const party of parsed.data) parties.set(party.case_id, party);
+    }
+    const cases = page.map(row => {
+      const party = parties.get(row.id);
+      return party && party.intervention_id === row.intervention_id
+        ? { ...row, intervention_reference: party.reference, client_name: party.client_name, requested_by_name: party.requested_by_name, artisan_id: party.artisan_id, artisan_name: party.artisan_name }
+        : row;
+    });
     const next = rows.length > 100 && last ? Buffer.from(JSON.stringify({ v: 1, actor, intervention, at: last.created_at, id: last.id })).toString('base64url') : null;
     return Response.json({ cases, enabled: process.env.WARRANTY_REQUESTS_ENABLED === 'true' && enabled, next_cursor: next, has_active: hasActive }, { headers });
   } catch (error) {

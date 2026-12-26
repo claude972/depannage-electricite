@@ -4,10 +4,10 @@ import { loadModule, ApiError } from './documents/harness';
 const id = (n:number) => `10000000-0000-4000-8000-${String(n).padStart(12,'0')}`;
 const actor=id(1), job=id(2);
 const row=(n:number)=>({id:id(n),intervention_id:job,client_id:actor,description:'QA problème déclaré',status:'resolved',resolution:'',created_at:'2026-11-07T12:00:00.123456Z',updated_at:'2026-11-07T12:00:00.123456Z',terms_version:null});
-type Options={rows?:unknown[];active?:unknown[];hidden?:boolean;revoke?:boolean;error?:boolean;gate?:unknown;anonymous?:boolean};
+type Options={rows?:unknown[];active?:unknown[];hidden?:boolean;revoke?:boolean;error?:boolean;gate?:unknown;parties?:unknown;anonymous?:boolean};
 function setup(o:Options={}){
  let access=0;const calls:unknown[][]=[];
- const db={rpc:async()=>({error:null,data:o.gate??false}),from(table:string){let fields='';const q:any={};
+ const db={rpc:async(name?:string)=>({error:null,data:name==='admin_warranty_parties'?o.parties??[]:o.gate??false}),from(table:string){let fields='';const q:any={};
  for(const method of ['select','eq','in','or','order'])q[method]=(...args:unknown[])=>{calls.push([table,method,...args]);if(method==='select')fields=String(args[0]);return q;};
  q.limit=async(n:number)=>{calls.push([table,'limit',n]);if(table==='interventions'){access++;return{error:null,data:o.hidden||(o.revoke&&access>1)?[]:[{id:job}]};}return{error:o.error?{}:null,data:fields==='id,intervention_id,status'?o.active??[]:o.rows??[]};};return q;}};
  const route=loadModule('app/api/warranty/route.ts',{'@/lib/supabase/server':{ApiError,authenticatedClient:async()=>{if(o.anonymous)throw new ApiError(401,'Session');return{db,user:{id:actor}};},dbError:(e:unknown)=>{if(e)throw new ApiError(503,'Indisponible');}}}) as any;
@@ -30,4 +30,13 @@ test('scope refusals, revoke, malformed data and errors fail closed',async()=>{
  for(const q of ['?unknown=x','?intervention_id=bad','?cursor=bad','?cursor=a&cursor=b'])assert.equal((await setup().get(q)).status,422);
  for(const o of [{error:true},{gate:'true'},{rows:[{}]},{rows:[row(3),row(4)]},{rows:[{...row(3),intervention_id:id(5)}]},{active:[{id:id(3),intervention_id:id(5),status:'reviewing'}]}]){
  const r=await setup(o).get('?intervention_id='+job);assert.equal(r.status,503);assert.equal(r.headers.get('retry-after'),'2');assert.equal(r.headers.get('cache-control'),'private, no-store');}
+});
+test('the administration reads dossier and parties with each case; other readers receive the cases alone',async()=>{
+ const party={case_id:id(20),intervention_id:job,reference:'INT-100000',client_id:actor,client_name:'Paula',requested_by_name:'Paula',artisan_id:id(9),artisan_name:'Alix'};
+ const admin=await setup({rows:[row(20)],parties:[party]}).get();assert.equal(admin.status,200);
+ const first=(await admin.json()).cases[0];
+ assert.deepEqual([first.intervention_reference,first.client_name,first.artisan_name,first.artisan_id],['INT-100000','Paula','Alix',id(9)]);
+ const other=await setup({rows:[row(20)]}).get();assert.equal('intervention_reference' in (await other.json()).cases[0],false);
+ // A party that does not belong to the case's dossier is ignored.
+ const wrong=await setup({rows:[row(20)],parties:[{...party,intervention_id:id(5)}]}).get();assert.equal('client_name' in (await wrong.json()).cases[0],false);
 });
