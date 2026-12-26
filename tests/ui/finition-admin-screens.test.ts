@@ -73,6 +73,29 @@ window.seed = { data: { interventions: [plain] }, session: { selectedId: "${D}",
   });
 });
 
+test("p5.2 : l’artisan qui ne peut pas recevoir le dossier est grisé, avec la raison du serveur", { skip }, async () => {
+  const OUT = "55555555-5555-4555-8555-555555555555";
+  await mounted(`${dossier}
+const plain = { ...dossier, description: "Panne", address: "1 rue Test" };
+const artisan = (id, full_name, assignment) => ({ id, full_name, phone: "", created_at: "2026-12-01T10:00:00Z", artisan_approved: true, company_name: null, application_status: "approved", assignment });
+window.view = "detail"; window.param = "${D}"; window.asked = [];
+window.seed = { data: { interventions: [plain] }, session: { selectedId: "${D}",
+  loadAdminOverview: async () => ({ capabilities: { list_limit: 50, dispatch_before_quote_acceptance: true }, counts: {}, financial: {}, interventions: [plain], artisans: [], clients: [], organizations: [], quotes: [], payments: [], reviews: [], audit: [] }),
+  loadAdminIntervention: async () => ({ intervention: plain, quotes: [], quotes_limit: 50, quotes_limited: false }),
+  loadAdminDirectory: async (kind, q) => { window.asked.push(q); return { kind, filters: {}, items: [
+    artisan("${O}", "Jean Volt", { eligible: true, refusal: null, reason: null, available: true, postal_codes: ["97200"], categories: ["panel"] }),
+    artisan("${OUT}", "Paul Loin", { eligible: false, refusal: "artisan_out_of_zone", reason: "Cet artisan ne couvre pas le code postal 97200.", available: true, postal_codes: ["97290"], categories: ["panel"] }),
+  ], page: { limit: 25, has_more: false, next_cursor: null, total: 2 } }; } } };`, async (page) => {
+    const refused = page.locator(`[data-picker-option="${OUT}"]`);
+    await refused.waitFor();
+    assert.equal(await refused.locator("input").isDisabled(), true);
+    assert.match(await refused.innerText(), /ne couvre pas le code postal 97200/);
+    assert.equal(await page.locator(`[data-picker-option="${O}"] input`).isDisabled(), false);
+    assert.ok((await page.evaluate("window.asked") as { for_intervention?: string }[]).every((q) => q.for_intervention === D));
+    assert.ok((await page.evaluate(() => document.documentElement.scrollWidth)) <= 390);
+  });
+});
+
 test("p5.8 : une organisation s’ouvre : propriétaire nommé et dossiers de ses sites", { skip }, async () => {
   await mounted(`${dossier}
 window.view = "admin-clients"; window.queries = [];
