@@ -50,6 +50,10 @@ const LABELS: Record<string, string> = {
   callback_closed: "Demande de rappel clôturée",
   // --- platform_audit: accounts and personal data (written by the application server)
   account_erasure_executed: "Effacement des données d’un compte exécuté",
+  // --- platform_audit: conversations
+  message_reported: "Message signalé",
+  user_blocked: "Personne bloquée dans les messages",
+  user_unblocked: "Personne débloquée dans les messages",
   // --- audit_log: dossier
   create: "Demande créée",
   created: "Demande créée",
