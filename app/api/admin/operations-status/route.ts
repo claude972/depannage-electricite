@@ -4,6 +4,11 @@
 // is assumed: a check that fails is reported with its error, and what the application cannot know
 // (backups, restore tests, alerting — they belong to the hosting providers) is stated as unknown.
 import { adminClient, apiError, ApiError, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { smtpConfiguration, smtpProblem } from "@/lib/features/email/invitation";
+import { nativePushConfigured } from "@/lib/features/notifications/external-delivery/native-push";
+import { resendConfiguration } from "@/lib/features/notifications/external-delivery/resend";
+import { smtpNotificationConfiguration } from "@/lib/features/notifications/external-delivery/smtp";
+import { webPushConfiguration } from "@/lib/features/notifications/external-delivery/web-push";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -24,7 +29,13 @@ export async function GET(request: Request) {
     dbError(profile.error);
     if (profile.data?.role !== "admin") throw new ApiError(403, "Accès réservé à l’administration.");
     const admin = adminClient();
-    const [database, storage, signIn] = await Promise.all([
+    const smtp = smtpConfiguration(process.env);
+    const channels = [
+      ...(resendConfiguration(process.env) || smtpNotificationConfiguration(process.env) ? ["e-mail"] : []),
+      ...(webPushConfiguration(process.env) ? ["navigateur"] : []),
+      ...(nativePushConfigured(process.env) ? ["application mobile"] : []),
+    ];
+    const [database, storage, signIn, email, gate] = await Promise.all([
       timed("database", "Base de données", "Lecture réussie.", async () => {
         const result = await admin.from("profiles").select("id", { count: "exact", head: true });
         return result.error ? `lecture refusée : ${result.error.message.slice(0, 160)}` : null;
@@ -37,6 +48,10 @@ export async function GET(request: Request) {
         const result = await admin.auth.admin.listUsers({ page: 1, perPage: 1 });
         return result.error ? `service de comptes injoignable : ${result.error.message.slice(0, 160)}` : null;
       }),
+      smtp
+        ? timed("email", "E-mails de compte et invitations", "Le compte d’envoi accepte la connexion.", () => smtpProblem(smtp))
+        : { key: "email", label: "E-mails de compte et invitations", state: "not_configured", detail: "Aucun compte d’envoi réglé sur ce serveur : ces e-mails n’atteignent personne et le lien d’invitation se transmet à la main." } satisfies Check,
+      channels.length ? admin.rpc("external_notification_dispatch_enabled") : null,
     ]);
     const stripeKey = process.env.STRIPE_SECRET_KEY ?? "";
     const live = /^(sk|rk)_live_/.test(stripeKey);
@@ -46,9 +61,14 @@ export async function GET(request: Request) {
     const webhook: Check = process.env.STRIPE_WEBHOOK_SECRET
       ? { key: "payment_webhook", label: "Confirmation des paiements par le prestataire", state: "ok", detail: "Secret de signature configuré. La bonne réception des confirmations se vérifie dans Finance > rapprochement." }
       : { key: "payment_webhook", label: "Confirmation des paiements par le prestataire", state: "not_configured", detail: "Secret de signature absent sur ce serveur : les confirmations du prestataire ne peuvent pas y être vérifiées." };
-    const outbound: Check = process.env.NOTIFICATION_RESEND_API_KEY || process.env.NOTIFICATIONS_EMAIL_PROVIDER
-      ? { key: "outbound", label: "E-mails et notifications externes", state: "ok", detail: "Un fournisseur d’envoi est configuré sur ce serveur." }
-      : { key: "outbound", label: "E-mails et notifications externes", state: "not_configured", detail: "Aucun fournisseur d’envoi configuré : aucun e-mail, SMS ni alerte ne part de ce serveur." };
+    const outboundLabel = "Notifications par e-mail et sur téléphone";
+    const outbound: Check = !channels.length
+      ? { key: "outbound", label: outboundLabel, state: "not_configured", detail: "Aucun envoi réglé sur ce serveur : les notifications se lisent seulement dans l’application." }
+      : gate?.error || typeof gate?.data !== "boolean"
+        ? { key: "outbound", label: outboundLabel, state: "error", detail: "l’ouverture de l’envoi n’a pas pu être lue" }
+        : gate.data
+          ? { key: "outbound", label: outboundLabel, state: "ok", detail: `Envoi ouvert (${channels.join(", ")}), pour les personnes qui l’ont activé dans leurs préférences.` }
+          : { key: "outbound", label: outboundLabel, state: "not_configured", detail: `Envoi réglé (${channels.join(", ")}) mais fermé : aucune notification ne part. Il s’ouvre sur le serveur (serveur/notifications.sh).` };
 
     // Last recorded incidents (business-level, from the database). Server execution errors are not
     // stored by the application: they are in the host's runtime logs.
@@ -68,7 +88,7 @@ export async function GET(request: Request) {
           ? { key: "refund_conflict", label: "Dernier conflit de remboursement", at: conflict.data[0].created_at as string, detail: "à examiner dans Finance" }
           : { key: "refund_conflict", label: "Dernier conflit de remboursement", at: null, detail: "aucun conflit enregistré" },
     ];
-    const checks = [database, storage, signIn, payment, webhook, outbound];
+    const checks = [database, storage, signIn, payment, webhook, email, outbound];
     return Response.json({
       checked_at: new Date().toISOString(),
       environment: process.env.VERCEL_ENV ?? process.env.APP_ENVIRONMENT ?? "local",
