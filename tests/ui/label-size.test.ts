@@ -12,7 +12,7 @@ test("accueil public : libellés de 12 px au moins, sans débordement à 320, 36
       await page.goto("about:blank");
       await page.goto(`${origin}/`);
       await page.waitForFunction("document.querySelectorAll('nav a, nav button').length > 0");
-      const seen = await page.evaluate(() => {
+      const seen: { out: { text: string; size: number; clipped: boolean }[]; overflow: number } = await page.evaluate(() => {
         const out: { text: string; size: number; clipped: boolean }[] = [];
         const walker = document.createTreeWalker(document.getElementById("app")!, NodeFilter.SHOW_TEXT);
         for (let n = walker.nextNode(); n; n = walker.nextNode()) {
