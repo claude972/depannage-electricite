@@ -11,6 +11,8 @@ import { serveLiveArtisan } from "./artisan-live-space-harness";
 const PW = process.env.QA_PLAYWRIGHT_PATH || path.join(homedir(), ".cache/codex-runtimes/codex-primary-runtime/dependencies/node/node_modules/playwright");
 const CHROMIUM = process.env.QA_CHROMIUM_PATH || path.join(homedir(), "Library/Caches/ms-playwright/chromium_headless_shell-1248/chrome-headless-shell-mac-arm64/chrome-headless-shell");
 const skip = existsSync(path.join(PW, "index.mjs")) && existsSync(CHROMIUM) ? false : "local Playwright/Chromium not found (SKIPPED, never PASS)";
+/** 390 px by default; QA_VIEWPORT_WIDTH=320 or 1280 replays the same screens at another width. */
+const WIDTH = Number(process.env.QA_VIEWPORT_WIDTH) || 390;
 const LONG = "https://cartes.example/" + "abcdefghij".repeat(30);
 const Q1 = "e0000000-0000-4000-8000-000000000001", Q2 = "e0000000-0000-4000-8000-000000000002";
 
@@ -44,6 +46,7 @@ window.seed = { data: { interventions: [window.job], quotes: window.quotes, paym
     window.quotes.push(sentQuote("${Q2}")); window.job.status = "quoted"; window.rerender();
     return { ok: true, envelope: { version: 3, assignment_token: TOKEN, current_quote_id: "${Q2}", draft: null, quote_id: "${Q2}" } };
   },
+  setNotice: (message) => { window.noticed = message; },
   operate: async (_id, body) => {
     window.operated.push(body);
     if (body.action === "add_report_addendum") window.serverOps = { ...window.serverOps, report_addenda: [...(window.serverOps.report_addenda ?? []), { id: body.command_id, body: body.body, created_at: "2026-12-26T10:00:00Z" }] };
@@ -58,13 +61,13 @@ async function withPage(code: string, body: (page: any, errors: string[]) => Pro
   const pw = await import(pathToFileURL(path.join(PW, "index.mjs")).href);
   const browser = await pw.chromium.launch({ executablePath: CHROMIUM, headless: true });
   try {
-    const page = await (await browser.newContext({ viewport: { width: 390, height: 844 }, locale: "fr-FR" })).newPage();
+    const page = await (await browser.newContext({ viewport: { width: WIDTH, height: 844 }, locale: "fr-FR" })).newPage();
     page.setDefaultTimeout(8000);
     const errors: string[] = [];
     page.on("pageerror", (e: Error) => errors.push(String(e)));
     await page.goto(url);
     try { await body(page, errors); } catch (e) { console.log("BODY:", ((await page.evaluate("document.body.innerText")) as string).slice(0, 1500), errors); throw e; }
-    assert.ok(((await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")) as number) <= 0, "aucun défilement de côté à 390 px");
+    assert.ok(((await page.evaluate("document.documentElement.scrollWidth - document.documentElement.clientWidth")) as number) <= 0, `aucun défilement de côté à ${WIDTH} px`);
     assert.deepEqual(errors, []);
   } finally {
     await browser.close();
@@ -132,6 +135,8 @@ test("p4.4 : rendre la mission demande un motif, puis ramène aux missions", { s
     await panel.getByRole("button", { name: "Rendre la mission" }).click();
     await page.waitForFunction("window.view === 'missions'");
     assert.deepEqual(await page.evaluate("window.operated"), [{ action: "release_mission", reason: "Véhicule en panne" }]);
+    // The confirmation survives the change of page (navigating clears the messages).
+    assert.match((await page.evaluate("window.noticed")) as string, /^Mission rendue/);
   });
 });
 test("p4.4 : devis accepté ⇒ la mission ne se rend plus d’ici", { skip }, async () => {
@@ -251,8 +256,9 @@ test("p3.2 à p3.5 : SIRET collé avec espaces, clé fausse refusée ; pièce en
     await page.getByRole("button", { name: /Enregistrer le brouillon/ }).first().click();
     assert.match(await page.evaluate("document.body.innerText") as string, /Ce SIRET n’est pas valide : vérifiez les 14 chiffres\./);
     assert.deepEqual(await page.evaluate("window.commands"), []);
-    const order = await page.locator("section[aria-labelledby^='app-s']").evaluateAll((els: Element[]) => els.map((el) => [el.getAttribute("aria-labelledby"), el.getBoundingClientRect().top] as const).sort((a, b) => a[1] - b[1]).map(([id]) => id));
-    assert.deepEqual(order, ["app-s1", "app-s2", "app-s3", "app-s4", "app-s5"], "sections dans l’ordre à 390 px");
+    const order = await page.locator("section[aria-labelledby^='app-s']").evaluateAll((els: Element[]) => els.map((el) => { const r = el.getBoundingClientRect(); return [el.getAttribute("aria-labelledby"), Math.round(r.left), r.top] as const; }).sort((a, b) => a[1] - b[1] || a[2] - b[2]).map(([id]) => id));
+    // One column on a phone; on a wide screen the reading order is the left column, then the right one.
+    assert.deepEqual(order, ["app-s1", "app-s2", "app-s3", "app-s4", "app-s5"], "sections dans l’ordre de lecture");
   });
   await withPage(missions(PAGE([]), { application_status: "draft" }, more("documents")), async (page) => {
     await page.getByRole("button", { name: /Ajouter le document/ }).first().click();

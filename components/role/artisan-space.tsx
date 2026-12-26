@@ -143,7 +143,7 @@ import { CredentialReminderPanel } from "../features/operational-reminders/opera
 import { useDossierPoll } from "../app/dossier-poll";
 import { AppointmentReminderPanel } from "../features/appointment-reminders/appointment-reminder-panel";
 import { ProviderTeamsPanel } from "../features/provider-teams/provider-teams-panel";
-import { ArtisanWarrantyPanel, ReleaseMission, ReportFollowUp, ReviewOutcomePanel, canRelease, useAmendmentWaiting } from "./artisan-dossier-extras";
+import { ArtisanWarrantyPanel, RELEASED_NOTICE, ReleaseMission, ReportFollowUp, ReviewOutcomePanel, canRelease, useAmendmentWaiting } from "./artisan-dossier-extras";
 import { useTeamWork, type TeamJob, type TeamWork } from "../features/provider-teams/team-work";
 import { ASSIGNMENT_LABEL } from "../features/provider-teams/model";
 import { ContractSourceLine } from "../features/quote-grid/quote-grid";
@@ -1894,7 +1894,11 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
               quoted={i.status === "quoted"}
               onRelease={async (reason) => {
                 const ok = await session.operate(i.id, { action: "release_mission", reason });
-                if (ok) session.go("missions");
+                if (ok) {
+                  session.go("missions");
+                  // Changing page clears the messages: the confirmation is said again on arrival.
+                  session.setNotice(RELEASED_NOTICE);
+                }
                 return ok;
               }}
             />

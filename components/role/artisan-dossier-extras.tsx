@@ -18,6 +18,7 @@ type Context = { generation(): number; userId(): string | null };
 /** p4.4: possible until the quote is accepted (same rule as the server). */
 export const canRelease = (status: string) => status === "assigned" || status === "quoted";
 export const RELEASE_REASON_MAX = 1000;
+export const RELEASED_NOTICE = "Mission rendue : elle ne vous est plus attribuée et sera proposée à d’autres artisans.";
 
 export function ReleaseMission({ busy, quoted, onRelease }: { busy: boolean; quoted: boolean; onRelease: (reason: string) => Promise<boolean> }) {
   const [open, setOpen] = useState(false);
