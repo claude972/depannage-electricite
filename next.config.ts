@@ -1,4 +1,5 @@
 import type { NextConfig } from "next";
+import { contentSecurityPolicy } from "./lib/security-headers";
 
 const config: NextConfig = {
   poweredByHeader: false,
@@ -12,8 +13,7 @@ const config: NextConfig = {
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "DENY" },
           { key: "Strict-Transport-Security", value: "max-age=31536000; includeSubDomains" },
-          // Inline scripts stay allowed (Next.js bootstraps with them); foreign script origins do not.
-          { key: "Content-Security-Policy", value: `default-src 'self'; script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === "development" ? " 'unsafe-eval'" : ""}; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https: wss:${process.env.NODE_ENV === "development" ? " ws: http:" : ""}; worker-src 'self' blob:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'` },
+          { key: "Content-Security-Policy", value: contentSecurityPolicy(process.env.NEXT_PUBLIC_SUPABASE_URL, process.env.NODE_ENV === "development") },
           { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=(self)" },
         ],
       },
@@ -50,6 +50,11 @@ const config: NextConfig = {
           { key: "Cache-Control", value: "no-store" },
         ],
       },
+      // Photos, logo and icons: one week only, their file names carry no version.
+      ...["home", "brand", "icons"].map((folder) => ({
+        source: `/${folder}/:path*`,
+        headers: [{ key: "Cache-Control", value: "public, max-age=604800, stale-while-revalidate=2592000" }],
+      })),
       // Private responses must not enter HTTP caches, even outside service-worker control.
       { source: "/api/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },
       { source: "/auth/:path*", headers: [{ key: "Cache-Control", value: "private, no-store" }] },

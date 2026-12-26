@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { boundedText } from "../shared/bounded-text";
 import { ApiError } from "./server";
 export const uuid = z.string().uuid();
 export const quoteLine = z
@@ -13,10 +14,8 @@ export async function validated<T>(
   schema: z.ZodType<T>,
   invalidMessage?: string,
 ): Promise<T> {
-  if (Number(request.headers.get("content-length") || 0) > 65536)
-    throw new ApiError(413, "Le contenu envoyé est trop volumineux.");
-  const raw = await request.text();
-  if (raw.length > 65536)
+  const raw = await boundedText(request, 65536);
+  if (raw === null)
     throw new ApiError(413, "Le contenu envoyé est trop volumineux.");
   const result = schema.safeParse(JSON.parse(raw));
   if (!result.success)

@@ -11,6 +11,7 @@ import {
 import { stripeClient } from "@/lib/supabase/stripe";
 import { checkoutEventOutcome, isBookingHoldSession } from "@/lib/payment-events";
 import { uuid } from "@/lib/supabase/validation";
+import { boundedText } from "@/lib/shared/bounded-text";
 import { PAYMENT_HEADERS } from "@/lib/features/payments/checkout";
 export const runtime = "nodejs";
 export async function POST(request: Request) {
@@ -22,10 +23,8 @@ export async function POST(request: Request) {
     const stripe = stripeClient();
     const signature = request.headers.get("stripe-signature");
     if (!signature) throw new ApiError(400, "Signature de paiement absente.");
-    if (Number(request.headers.get("content-length") || 0) > 1048576)
-      throw new ApiError(413, "Événement trop volumineux.");
-    const body = await request.text();
-    if (body.length > 1048576)
+    const body = await boundedText(request, 1048576);
+    if (body === null)
       throw new ApiError(413, "Événement trop volumineux.");
     let event: Stripe.Event;
     // Raw body is essential: https://docs.stripe.com/webhooks/signature
