@@ -460,3 +460,32 @@ test("cadrage avec marges : un marqueur au bord droit reste hors de la zone des 
   assert.equal(one.zoom, 15);
   assert.ok(toScreenPoint(one, 322, 201, -61.0032, 14.5911).x < 270);
 });
+
+test("p2.4 : arrivée déclarée ⇒ arrêt local sans commande ; arrêt refusé (409) alors que le partage est déjà fini ⇒ « Non partagé », sans erreur", async () => {
+  const session = "11111111-1111-4111-8111-111111111111";
+  const arrived = harness();
+  await arrived.ctrl.start(snap());
+  arrived.ctrl.endedByServer();
+  assert.equal(arrived.watches.size, 0, "le téléphone ne surveille plus la position");
+  assert.deepEqual(arrived.calls.map((c) => c.action), ["start"], "aucune commande envoyée");
+  assert.equal(arrived.statuses.at(-1)?.kind, "idle");
+
+  let answer: TrackingSnapshot = snap({ shared: false, session_id: null });
+  const command = async (c: TrackingCommand) => {
+    if (c.action === "stop") throw Object.assign(new Error("L’état du dossier a changé."), { status: 409 });
+    return snap({ session_id: session, last_seq: 0 });
+  };
+  const ended = harness({ command, reload: async () => answer });
+  await ended.ctrl.start(snap());
+  await ended.ctrl.finish("stop");
+  assert.equal(ended.statuses.at(-1)?.kind, "idle");
+  assert.ok(!ended.statuses.some((s) => s.kind === "error"), "aucun message d’erreur");
+  // Still shared under a newer version: one retry, then the refusal is shown.
+  answer = snap({ shared: true, session_id: session, control_version: 9 });
+  const still = harness({ command, reload: async () => answer });
+  await still.ctrl.start(snap());
+  await still.ctrl.finish("stop");
+  assert.deepEqual(still.calls.filter((c) => c.action === "stop").map((c) => c.expected_version).at(-1), 9);
+  assert.equal(still.calls.filter((c) => c.action === "stop").length, 2);
+  assert.equal(still.statuses.at(-1)?.kind, "error");
+});
