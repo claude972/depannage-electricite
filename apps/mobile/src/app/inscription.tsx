@@ -2,7 +2,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Keyboard } from 'react-native';
 import { AccountEntry } from '@/components/account-entry';
-import { PublicLink } from '@/components/mobile-public-content';
+import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
 import { Action, Copy, Field } from '@/components/ui';
 import { api } from '@/lib/api';
 import { configured } from '@/lib/config';
@@ -15,6 +15,7 @@ export default function Signup() {
   const { retour, profil } = useLocalSearchParams<{ retour?: string; profil?: string }>();
   const artisan = profil === 'artisan';
   const { bookingContact } = useSession();
+  const { openPortal, portalError } = usePublicPortal();
   const prepared = retour === 'demande' ? bookingContact : null;
   const [firstName, setFirstName] = useState(prepared?.first_name ?? '');
   const [lastName, setLastName] = useState(prepared?.last_name ?? '');
@@ -96,6 +97,9 @@ export default function Signup() {
         secureTextEntry autoCapitalize="none" maxLength={128} editable={!busy} returnKeyType="done" onSubmitEditing={() => void submit()} />
       {(error || !configured) && <Copy kind="error">{error ?? 'L’environnement mobile n’est pas configuré.'}</Copy>}
       <Action label={busy ? 'Inscription…' : 'Créer mon compte'} disabled={busy || !configured} onPress={() => void submit()} />
+      <Copy kind="muted">Vos données servent à créer votre compte et à traiter vos {artisan ? 'missions' : 'demandes'}.</Copy>
+      <PublicLink label="Consulter la confidentialité" onPress={() => openPortal('/confidentialite')} />
+      {portalError && <Copy kind="error">{portalError}</Copy>}
       <PublicLink label="J’ai déjà un compte" onPress={login} />
     </>}
   </AccountEntry>;

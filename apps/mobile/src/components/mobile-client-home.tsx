@@ -10,14 +10,16 @@ import { COMMITMENTS, FAQ, STEPS } from '../../../../shared/public-home';
 import { INTERVENTION_PROFILES, repairSituations, type RepairSituation } from '../../../../shared/intervention-profile';
 import { HOME_SUPPORT_PREVIEW } from '../../../../shared/support-contact';
 import { PUBLIC_ADVICE } from '../../../../shared/public-advice';
+import { neutralSlug, type NeutralCategory } from '../../../../shared/neutral-service';
 import { useIndicativePrices, usePublicServices } from '@/lib/public-services';
 import { MobileIcon, PublicTabs, type Glyph } from './mobile-chrome';
-import { articlePhoto, PublicLink, publicPhotos, PublicReadState, PublicServiceRow, usePublicPortal } from './mobile-public-content';
+import { articlePhoto, PublicLink, publicPhotos, PublicReadState, PublicServiceRow } from './mobile-public-content';
 import { Action, Card, Copy, Field, editorial, usePalette } from './ui';
 import { AppSheet } from './app-sheet';
 
+// Une installation n’a pas de fiche au catalogue : elle ouvre la demande avec sa catégorie et son intitulé.
 type Situation = { title: string; description: string; photo: number } &
-  ({ slug: string; portal?: never } | { portal: string; slug?: never });
+  ({ slug: string; request?: never } | { request: NeutralCategory; slug?: never });
 
 const repairPhotos: Record<RepairSituation['photo'], number> = {
   outage: publicPhotos.cabinet,
@@ -43,9 +45,9 @@ const modes: { label: string; title: string; icon: Glyph; items: Situation[] }[]
   { label: 'Dépannage', title: 'Dépannages courants', icon: 'bolt', items: [] },
   { label: 'Installation', title: 'Installations courantes', icon: 'plug', items: [
     { title: 'Ajouter une prise', description: 'Préparez la pose d’un nouveau point électrique.', photo: publicPhotos.outlet,
-      portal: '/#new/installation-prise' },
+      request: 'socket' },
     { title: 'Installer un luminaire', description: 'Décrivez le luminaire et son emplacement.', photo: publicPhotos.lighting,
-      portal: '/#new/installation-luminaire' },
+      request: 'lighting' },
   ] },
   { label: 'Diagnostic', title: 'Situations à vérifier', icon: 'search', items: [
     { title: 'Origine de la panne inconnue', description: 'Vous constatez une anomalie sans avoir identifié son origine.',
@@ -94,7 +96,6 @@ export function MobileClientHome({ embedded = false }: { embedded?: boolean }) {
   const services = usePublicServices();
   const prices = useIndicativePrices();
   const phoneHref = useMobileSupportPhone();
-  const { openPortal, portalError } = usePublicPortal();
   const [modeIndex, setModeIndex] = useState(0);
   const [query, setQuery] = useState('');
   const [city, setCity] = useState('');
@@ -116,7 +117,7 @@ export function MobileClientHome({ embedded = false }: { embedded?: boolean }) {
   const cardWidth = Math.min(Math.max(190, (width - 32) * .78), 290);
 
   function openSituation(item: Situation) {
-    if (item.portal) openPortal(item.portal);
+    if (item.request) router.push({ pathname: '/demande-client', params: { service: neutralSlug(item.request), description: item.title, ...locationParams } });
     else router.push({ pathname: '/prestation/[slug]', params: { slug: item.slug, ...locationParams } });
   }
 
@@ -263,7 +264,6 @@ export function MobileClientHome({ embedded = false }: { embedded?: boolean }) {
             <PublicLink label="Décrire mon besoin" onPress={() => router.push({ pathname: '/demande-client', params: locationParams })} />
             <PublicLink label="Effacer la recherche" onPress={() => setQuery('')} />
           </Card>}
-          {portalError && <Copy kind="error">{portalError}</Copy>}
         </View>
 
         <View style={styles.banner}>

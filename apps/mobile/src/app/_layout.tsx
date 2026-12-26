@@ -7,7 +7,7 @@ import { showForegroundNotifications } from '@/lib/native-push';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import { SessionProvider, useSession } from '@/lib/session';
-import { KeyboardDoneBar, ReadState, Screen, usePalette } from '@/components/ui';
+import { Action, Copy, KeyboardDoneBar, ReadState, Screen, usePalette } from '@/components/ui';
 
 showForegroundNotifications();
 
@@ -20,8 +20,13 @@ function NotificationLink() {
 }
 
 function Navigator() {
-  const { session, ready } = useSession();
+  const { session, ready, offline, retrySession } = useSession();
   const palette = usePalette();
+  if (!ready && offline) return <Screen top>
+    <Copy kind="title">Pas de connexion</Copy>
+    <Copy>Le réseau est absent ou trop lent. Votre session est conservée : vous n’avez pas à vous reconnecter.</Copy>
+    <Action label="Réessayer" onPress={retrySession}/>
+  </Screen>;
   if (!ready) return <Screen><ReadState loading error={null} onRetry={() => {}}/></Screen>;
   return <View style={{flex:1,backgroundColor:palette.background}}>
     {/* Android affiche l’app bord à bord : la fenêtre ne rétrécit plus à l’ouverture du clavier, l’espace est donc réservé ici.
