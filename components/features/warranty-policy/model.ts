@@ -89,7 +89,7 @@ export const PUBLIC_COPY = {
   loading: "Lecture des conditions publiées…",
   error: "Les conditions publiées sont momentanément indisponibles. Aucune garantie n’est déduite de cette indisponibilité.",
   pending: "Conditions de garantie non encore publiées par l’exploitant. Aucune garantie n’est promise tant qu’elles ne sont pas publiées.",
-  stamp: (p: Published) => `Version ${p.version} publiée par l’exploitant le ${new Date(p.published_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })}.`,
+  stamp: (p: Published) => `Version ${p.version} publiée par l’exploitant le ${new Date(p.published_at).toLocaleDateString("fr-FR", { timeZone: "America/Martinique", day: "numeric", month: "long", year: "numeric" })}.`,
 } as const;
 
 // ---- Editor ---------------------------------------------------------------------------------------

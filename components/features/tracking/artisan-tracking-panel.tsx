@@ -9,7 +9,7 @@ import { ShareController, failureOf, needsExplicitRestart, relativeAge, type Sha
 import { trackingKey, type TrackingLeafProps } from "./props";
 import styles from "./tracking.module.css";
 
-const time = (iso: string) => new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(iso));
+const time = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", hour: "2-digit", minute: "2-digit", second: "2-digit" }).format(new Date(iso));
 
 export function ArtisanTrackingPanel(props: TrackingLeafProps) {
   return <PanelBody key={trackingKey(props)} {...props} />;

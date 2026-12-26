@@ -102,7 +102,7 @@ export function publishedValue(state: PublicProfileState | null | undefined, fie
 }
 export const publishedStamp = (state: PublicProfileState | null | undefined): string | null =>
   state?.phase === "ready" && state.published
-    ? `Informations publiées par l’exploitant le ${new Date(state.published.published_at).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" })} (version ${state.published.version}).`
+    ? `Informations publiées par l’exploitant le ${new Date(state.published.published_at).toLocaleDateString("fr-FR", { timeZone: "America/Martinique", day: "numeric", month: "long", year: "numeric" })} (version ${state.published.version}).`
     : null;
 
 // ---- Editor -------------------------------------------------------------------------------------

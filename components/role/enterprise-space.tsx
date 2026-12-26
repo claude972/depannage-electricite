@@ -61,10 +61,12 @@ import {
   date,
   dateTime,
   download,
+  fromMartiniqueInput,
   initials,
   money,
   quoteRef,
   shortId,
+  time,
 } from "../app/format";
 import {
   canAccess,
@@ -886,9 +888,6 @@ function ContextBar({
 }
 
 // ---- Tableau d’interventions (M4 structure, M66 lignes) -----------------------------------
-const timeOf = (value: string) =>
-  new Intl.DateTimeFormat("fr-FR", { hour: "2-digit", minute: "2-digit" }).format(new Date(value));
-
 type InterventionList = ReturnType<typeof useInterventionList>;
 /** One table row, from the cached workspace (demo) or from the server search DTO (live). */
 type ListRow = Pick<Intervention, "id" | "category" | "address" | "postal_code" | "city" | "urgency" | "status" | "created_at"> & { siteLabel: string; assigned: boolean };
@@ -1225,7 +1224,7 @@ function InterventionsTable({
                     <td className={styles.cellDate}>
                       <time dateTime={i.created_at}>
                         {date(i.created_at)}
-                        <small>{timeOf(i.created_at)}</small>
+                        <small>{time(i.created_at)}</small>
                       </time>
                     </td>
                     <td className={styles.cellAction}>
@@ -2421,9 +2420,9 @@ function AppointmentPanel({
   const conflict = open && refusedAt !== null && refusedAt !== slotRevision;
   async function save(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    const start = Date.parse(starts);
-    const end = Date.parse(ends);
-    if (!starts || !ends || Number.isNaN(start) || Number.isNaN(end)) {
+    const start = fromMartiniqueInput(starts)?.getTime();
+    const end = fromMartiniqueInput(ends)?.getTime();
+    if (start === undefined || end === undefined) {
       setError("Renseignez le début et la fin du créneau.");
       return;
     }
@@ -2498,10 +2497,10 @@ function AppointmentPanel({
           {open && (
             <form className={cx(styles.rejectForm)} onSubmit={save}>
               <div className="form-columns">
-                <Field label="Début du créneau">
+                <Field label="Début du créneau (heure de Martinique)">
                   <input type="datetime-local" required value={starts} onChange={(e) => setStarts(e.target.value)} />
                 </Field>
-                <Field label="Fin du créneau">
+                <Field label="Fin du créneau (heure de Martinique)">
                   <input type="datetime-local" required min={starts || undefined} value={ends} onChange={(e) => setEnds(e.target.value)} />
                 </Field>
               </div>

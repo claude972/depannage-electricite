@@ -5,6 +5,7 @@
 // sends_notices / collects_funds / legal_validation = false and a reply saying otherwise is refused.
 import { afterWriteRefusal, readRefused } from "../../app/refusal";
 import { z } from "zod";
+import { fromMartiniqueInput, martiniqueInput } from "../../../shared/martinique-time";
 import { coOwnershipRecord, fundCallValues, meetingValues, type CoOwnershipRecord } from "../../../lib/features/co-ownership/schemas";
 
 export type { CoOwnershipRecord };
@@ -115,20 +116,13 @@ export function eurosToCents(input: string): number | null {
 const GROUP = (n: number) => new Intl.NumberFormat("fr-FR", { maximumFractionDigits: 0 }).format(n);
 export const formatEuros = (cents: number) => `${GROUP(Math.floor(cents / 100))},${String(cents % 100).padStart(2, "0")} €`;
 export const centsToInput = (cents: number) => `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, "0")}`;
-/** « YYYY-MM-DDTHH:mm » (browser local time) → ISO instant with timezone; empty ⇒ null; invalid ⇒ undefined. */
+/** « YYYY-MM-DDTHH:mm » (Martinique time) → ISO instant with timezone; empty ⇒ null; invalid ⇒ undefined. */
 export function localToInstant(local: string): string | null | undefined {
   if (!local.trim()) return null;
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return undefined;
-  const d = new Date(local);
-  return Number.isNaN(d.getTime()) ? undefined : d.toISOString();
+  return fromMartiniqueInput(local)?.toISOString();
 }
-export function instantToLocal(iso: string | null): string {
-  if (!iso) return "";
-  const d = new Date(iso);
-  const pad = (n: number) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-}
-export const todayIso = (now = new Date()) => `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+export const instantToLocal = (iso: string | null): string => (iso ? martiniqueInput(iso) : "");
+export const todayIso = (now = new Date()) => martiniqueInput(now).slice(0, 10);
 
 // ---- Wording -----------------------------------------------------------------------------------------
 export const KIND_TITLE: Record<CoKind, string> = { meeting: "Assemblées générales", fund_call: "Appels de fonds" };
@@ -155,7 +149,7 @@ export const CO_COPY = {
   partial: (loaded: number, total: number) => `${loaded} dossier(s) affiché(s) sur ${total}.`,
   frozen: "Appel émis ou annulé : montant, dates, références et assemblée liée sont figés ; seule la note peut changer, ou l’annulation.",
   declarative: "Montant déclaratif : l’application n’encaisse rien et n’indique aucun paiement.",
-  localTime: "heure locale de votre appareil",
+  localTime: "heure de Martinique",
   linkedCalls: "Appels de fonds actifs liés à cette assemblée, parmi les appels chargés :",
 } as const;
 

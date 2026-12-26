@@ -75,7 +75,7 @@ function useKind(kind: CoKind, { siteId, api, context = DEFAULT_CO_CONTEXT, demo
   }, [ctrl]);
   return { state, ref, ctrl };
 }
-const localDateTime = (iso: string | null) => (iso ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "non renseignée");
+const localDateTime = (iso: string | null) => (iso ? new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", dateStyle: "medium", timeStyle: "short" }).format(new Date(iso)) : "non renseignée");
 const dateFr = (d: string | null) => (d ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium" }).format(new Date(`${d}T12:00:00`)) : "non renseignée");
 
 function SitePanel(props: PanelProps) {

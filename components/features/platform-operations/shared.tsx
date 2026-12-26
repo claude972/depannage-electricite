@@ -7,7 +7,7 @@ import { ApiRequestError } from "../../app/api";
 import { classifyRefusal, readRefused } from "../../app/refusal";
 
 export const money = (cents: number, currency = "eur") => new Intl.NumberFormat("fr-FR", { style: "currency", currency: currency.toUpperCase(), minimumFractionDigits: 2 }).format(cents / 100);
-export const dateTime = (value: string | null | undefined) => (value ? new Intl.DateTimeFormat("fr-FR", { dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—");
+export const dateTime = (value: string | null | undefined) => (value ? new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", dateStyle: "medium", timeStyle: "short" }).format(new Date(value)) : "—");
 export const shortId = (id: string | null | undefined) => (id ? id.slice(0, 8).toUpperCase() : "—");
 export const newRequestId = () => (typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now().toString(16)}-0000-4000-8000-${Math.random().toString(16).slice(2, 14).padEnd(12, "0")}`);
 export const errorText = (error: unknown) => (error instanceof Error && error.message ? error.message : "L’action n’a pas pu être réalisée. Réessayez.");

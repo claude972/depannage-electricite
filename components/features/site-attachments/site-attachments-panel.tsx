@@ -28,7 +28,7 @@ import {
 
 type ListState = { key: string; phase: "loading" | "ready" | "error" | "refused"; docs: SiteAttachment[]; next: string | null; loadingMore: boolean; moreError: boolean; error: string; notice: string };
 const initial = (key: string): ListState => ({ key, phase: "loading", docs: [], next: null, loadingMore: false, moreError: false, error: "", notice: "" });
-const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "short", year: "numeric" });
+const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { timeZone: "America/Martinique", day: "numeric", month: "short", year: "numeric" });
 
 type Fence = { base: string | null; current: () => string | null; fetch: () => typeof fetch };
 
