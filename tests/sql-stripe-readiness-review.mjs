@@ -27,7 +27,8 @@ try {
     await db.exec("set session_replication_role = origin");
     return { job, quote };
   }
-  const begin = quote => asUser(db, client, "select public.begin_platform_checkout_with_saved_customer($1,false) v", [quote]);
+  // The per-minute rate limit is not the subject here: each attempt starts from a clean window.
+  const begin = async (quote, live = false) => { await db.exec("delete from public.action_limits"); return asUser(db, client, "select public.begin_platform_checkout_with_saved_customer($1,$2) v", [quote, live]); };
   const reconcile = (id, session, state) => service("select public.reconcile_platform_checkout($1,$2,$3,$4)", [id, client.id, session, state]);
   const status = async id => (await one("select status from public.platform_checkouts where id=$1", [id])).status;
   const age = (id, interval) => db.query(`update public.platform_checkouts set created_at=clock_timestamp()-interval '${interval}' where id=$1`, [id]).catch(async () => {
@@ -96,6 +97,27 @@ try {
   eq([read.reason, read.eligible], ["card_hold_settlement", false]);
   await denied(asUser(db, client, "select public.read_refund_execution($1) v", [request]), "42501");
 
+  // ---- paiement.8 : Finance sees waiting Checkouts and authorizes one recheck (scope + second factor + audit) ----
+  const w = await completedJob();
+  const waitingId = await begin(w.quote);
+  await service("select public.qualify_platform_checkout($1,$2,'acct_QAReady',1000,'https://example.test')", [waitingId, client.id]);
+  eq(await asUser(db, operator, "select public.finance_waiting_checkouts() v"), []);
+  await denied(asUser(db, operator, "select public.authorize_checkout_recheck($1) v", [waitingId]), "P0001"); // no session yet
+  await service("select public.bind_platform_checkout($1,$2,'cs_test_QAWaiting',10850,'eur',clock_timestamp()+interval '23 hours')", [waitingId, client.id]);
+  eq(await asUser(db, operator, "select public.finance_waiting_checkouts() v"), []); // younger than 30 minutes
+  await age(waitingId, "45 minutes");
+  const listed = await asUser(db, operator, "select public.finance_waiting_checkouts() v");
+  eq(listed.map(c => [c.id, c.status, c.amount_cents]), [[waitingId, "open", 10850]]);
+  assert.equal("session_id" in listed[0], false); checks++;
+  await denied(asUser(db, client, "select public.finance_waiting_checkouts() v"), "42501");
+  await denied(asUser(db, client, "select public.authorize_checkout_recheck($1) v", [waitingId]), "42501");
+  await denied(asUser(db, { id: admin.id, aal: "aal1" }, "select public.authorize_checkout_recheck($1) v", [waitingId]), "PT403");
+  const granted = await asUser(db, operator, "select public.authorize_checkout_recheck($1) v", [waitingId]);
+  eq([granted.id, granted.session_id, granted.actor_id, granted.status], [waitingId, "cs_test_QAWaiting", client.id, "open"]);
+  eq((await rows("select actor_id,target_id from public.platform_audit where action='checkout_recheck_requested'")), [{ actor_id: admin.id, target_id: waitingId }]);
+  await reconcile(waitingId, "cs_test_QAWaiting", "expired");
+  await denied(asUser(db, operator, "select public.authorize_checkout_recheck($1) v", [waitingId]), "P0001");
+
   // ---- paiement.9 / paiement.o1 : the mode is recorded by the script only; test -> real releases test references ----
   const state = () => service("select public.stripe_operations_state() v");
   for (const who of [client, admin]) await denied(asUser(db, who, "select public.set_stripe_mode(false)"), "42501");
@@ -132,7 +154,7 @@ try {
   // The artisan opens a real account, the payer starts again: a new ledger, in the recorded mode only.
   await db.query("update public.profiles set stripe_account_id='acct_QALive' where id=$1", [artisan.id]);
   await denied(begin(m.quote), "42501"); // server still on the test key: refused, nothing created
-  const liveCheckout = await asUser(db, client, "select public.begin_platform_checkout_with_saved_customer($1,true) v", [m.quote]);
+  const liveCheckout = await begin(m.quote, true);
   assert.notEqual(liveCheckout, open); checks++;
   // The paid history of the other mode is never rewritten.
   eq(await status(third), "expired");
