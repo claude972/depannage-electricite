@@ -15,10 +15,6 @@ for f in "$RACINE"/supabase/migrations/*.sql; do
   sql -c "insert into supabase_migrations.schema_migrations(version,name) values('$version','${nom#*_}')"
   N=$((N + 1))
 done
-# Rappels internes (échéances, rappels de règlement) : ces deux tâches n'écrivent que des notifications
-# dans l'application. Les migrations les créent inactives ; elles sont activées ici, à chaque passage,
-# sans effet si elles le sont déjà. L'envoi externe (e-mail, SMS) n'est pas concerné.
-sql -At -c "select public.activate_internal_reminder_jobs()" >/dev/null || erreur "Les rappels internes n'ont pas pu être activés (tâches planifiées). Lire l'erreur ci-dessus."
 # Destination et secret des envois planifiés. Les envois restent fermés par défaut en base.
 sql >/dev/null <<FIN
 do \$\$ declare r record; begin
@@ -28,4 +24,10 @@ do \$\$ declare r record; begin
  end loop; end \$\$;
 notify pgrst, 'reload schema';
 FIN
+# Rappels internes (échéances, rappels de règlement) : ces deux tâches n'écrivent que des notifications
+# dans l'application. Les migrations les créent inactives ; elles sont activées ici, à chaque passage,
+# sans effet si elles le sont déjà. L'envoi externe (e-mail, SMS) n'est pas concerné.
+# Un refus n'arrête pas le script (le schéma est déjà à jour) mais il est signalé.
+sql -At -c "select public.activate_internal_reminder_jobs()" >/dev/null \
+  || echo "⚠ Les rappels internes n'ont pas pu être activés (tâches planifiées) : lire l'erreur ci-dessus." >&2
 echo "✓ $N migration(s) appliquée(s), $(sql -At -c 'select count(*) from supabase_migrations.schema_migrations') au total"
