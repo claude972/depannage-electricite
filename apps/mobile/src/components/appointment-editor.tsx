@@ -107,7 +107,7 @@ export function AppointmentEditor({ current, busy, save, viewer, viewerId, artis
     {current?.updated_at && !open && <Copy kind="muted">Mis à jour le {timestamp(current.updated_at)}</Copy>}
     {notice && !open && <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite"><Copy>{notice}</Copy></View>}
     {open ? <>
-      <Copy kind="muted">Heure locale des Antilles. Choisissez un jour et une heure ci-dessous, ou saisissez-les (date AAAA-MM-JJ, heure HH:MM).</Copy>
+      <Copy kind="muted">Heure de Martinique. Choisissez un jour et une heure ci-dessous, ou saisissez-les (date AAAA-MM-JJ, heure HH:MM).</Copy>
       <Copy kind="label">Jour</Copy>
       <View accessibilityRole="radiogroup" accessibilityLabel="Jour du rendez-vous" style={styles.choices}>
         {days.map(day => <Action key={day.date} secondary selected={date === day.date} disabled={busy} label={day.label} onPress={() => { setDate(day.date); setEndDate(''); setError(null); }} />)}

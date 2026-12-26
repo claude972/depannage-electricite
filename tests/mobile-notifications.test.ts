@@ -1,6 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeNotificationPage, notificationDestination, notificationPageSchema, notificationSchema } from '../apps/mobile/src/lib/notification-contract';
+import { mergeNotificationPage, notificationComplete, notificationDestination, notificationOpenLabel, notificationPageSchema, notificationSchema } from '../apps/mobile/src/lib/notification-contract';
+import { KIND_LABELS, notificationLabel } from '../shared/notification-labels';
+import { NOTIFICATION_KINDS } from '../lib/features/notifications/types';
+import { notificationLabel as webLabel } from '../lib/features/notifications/kinds';
 
 const id = '00000000-0000-4000-8000-000000000001';
 const intervention = '00000000-0000-4000-8000-000000000002';
@@ -32,4 +35,29 @@ test('malformed identifiers, dates and negative counts are rejected', () => {
   assert.equal(notificationSchema.safeParse({ ...item, intervention_id: '../../profile' }).success, false);
   assert.equal(notificationSchema.safeParse({ ...item, created_at: 'not-a-date' }).success, false);
   assert.equal(notificationPageSchema.safeParse({ ...page, unread_count: -1 }).success, false);
+});
+
+test('every stored kind has the same label on the website and in the app', () => {
+  assert.equal(notificationLabel, webLabel);
+  assert.deepEqual(Object.keys(KIND_LABELS).sort(), [...NOTIFICATION_KINDS].sort());
+  assert.equal(notificationLabel({ kind: 'account_suspended', payload: { application_decision: 'request_changes', definitive: true } }), 'Candidature refusée');
+  assert.equal(notificationLabel({ kind: 'from_a_newer_server' }), 'Notification');
+});
+test('the new kinds open what they are about, and nothing when the mission is gone', () => {
+  const dossier = { pathname: '/dossier/[id]', params: { id: intervention } };
+  for (const kind of ['review_updated', 'approval_requested', 'approval_decided', 'mission_reassigned']) assert.deepEqual(notificationDestination({ ...item, kind }), dossier);
+  for (const kind of ['account_approved', 'account_suspended', 'credential_reminder'])
+    assert.deepEqual(notificationDestination({ ...item, kind, intervention_id: null }), { pathname: '/candidature' });
+  assert.deepEqual(notificationDestination({ ...item, kind: 'payment_reminder', payload: { reason: 'payout_account_required' } }), { pathname: '/profil' });
+  assert.equal(notificationOpenLabel({ pathname: '/candidature' }), 'Voir ma candidature');
+  // Artisan retiré, réservation non créée : aucun dossier à ouvrir, et aucun renvoi inutile vers le site.
+  for (const kind of ['mission_reassigned', 'mission_cancelled']) {
+    const gone = { ...item, kind, intervention_id: null };
+    assert.equal(notificationDestination(gone), null);
+    assert.equal(notificationComplete(gone), true);
+  }
+  // Équipe : les invitations et affectations se traitent sur le site.
+  const team = { ...item, kind: 'team_updated', intervention_id: null };
+  assert.equal(notificationDestination(team), null);
+  assert.equal(notificationComplete(team), false);
 });
