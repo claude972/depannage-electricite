@@ -171,7 +171,7 @@ test("résumé visible à chaque étape ; récapitulatif complet et rien d’env
   }
   const recap = wizard({ ...filled(), step: 5 });
   const t = text(recap);
-  for (const part of [service.title, "lecture en cours", "Après-demain", "12 rue des Lilas", "97200 Fort-de-France", "Vos coordonnées (privées)", "Camille Durand", "Règlement", "Après intervention — paiement sur la plateforme"]) assert.ok(t.includes(part), part);
+  for (const part of [service.title, "lecture en cours", "Après-demain", "12 rue des Lilas", "97200 Fort-de-France", "Vos coordonnées (privées)", "Camille Durand", "Règlement", "Après intervention — carte ou espèces selon le dossier"]) assert.ok(t.includes(part), part);
   assert.match(t, /Rien n’est encore envoyé\. Votre demande est conservée dans cet onglet pendant 30 minutes\. Créez votre compte avec votre adresse e-mail et un mot de passe, ouvrez le lien de confirmation reçu par e-mail, puis connectez-vous dans cet onglet : vous relirez la demande avant de confirmer son envoi\./);
   assert.match(recap, /form="booking-step-5"[^>]*>Créer mon compte<\/button>/);
   assert.match(recap, /data-booking-inline-submit="5">Créer mon compte<\/button>/);

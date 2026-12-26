@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { completeApplications } from "./artisan-application-fixture.mjs";
 import { randomUUID } from "node:crypto";
@@ -94,6 +95,7 @@ test("E41 — an exact message retry delivers one message and one notification",
       requester.id, requester.email, { role: "client", full_name: "Client de recette" },
     ]);
     const id = randomUUID();
+    await testMandates(db, [actor.id]);
     await db.query(`insert into public.interventions(id, client_id, artisan_id, category, description,
       address, postal_code, city, urgency, status, estimate_min_cents, estimate_max_cents)
       values($1,$2,$3,'panel','Panne électrique de recette','Adresse de test','97200','Fort-de-France','scheduled','assigned',10000,20000)`, [

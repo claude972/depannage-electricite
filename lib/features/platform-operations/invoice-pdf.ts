@@ -24,7 +24,7 @@ const inputSchema = z.object({
   quote_reference: text(80), intervention_id: z.string().uuid(),
   facts: z.object({
     service_completed_at: z.iso.datetime({ offset: true }).nullable(), payment_settled_at: z.iso.datetime({ offset: true }).nullable(),
-    payment_method: z.enum(["stripe", "on_site_declared"]).nullable(), vat_exemption_note: z.string().trim().min(3).max(200).regex(/^[^\u0000]*$/).nullable(),
+    payment_method: z.enum(["stripe", "on_site_declared", "sepa_debit"]).nullable(), vat_exemption_note: z.string().trim().min(3).max(200).regex(/^[^\u0000]*$/).nullable(),
   }).nullable().optional(),
 });
 
@@ -33,6 +33,8 @@ export function parseInvoicePdfInput(value: unknown): InvoicePdfInput {
   const parsed = inputSchema.safeParse(value);
   if (!parsed.success) throw new InvoicePdfError("Les données de cette facture sont incomplètes ou invalides.");
   const input = parsed.data;
+  if (input.facts?.payment_method === "sepa_debit" && (input.kind !== "invoice" || input.basis !== "platform_commission" || !input.facts.payment_settled_at))
+    throw new InvoicePdfError("Preuve de prélèvement incohérente.");
   const subtotal = input.lines.reduce((sum, line) => sum + line.quantity * line.unit_price_cents, 0);
   if (!Number.isSafeInteger(subtotal) || subtotal !== input.subtotal_cents || subtotal + input.tax_cents !== input.total_cents)
     throw new InvoicePdfError("Montants de facture incohérents.");
@@ -63,6 +65,7 @@ export function invoicePdfFileName(input: { kind: string; number: string; issuer
 export function settlementSentence(facts: InvoicePdfInput["facts"]): string | null {
   if (!facts?.payment_settled_at) return null;
   const day = formatDateTimeMartinique(facts.payment_settled_at).slice(0, 10);
+  if (facts.payment_method === "sepa_debit") return `Réglée le ${day} par prélèvement SEPA.`;
   if (facts.payment_method === "stripe") return `Réglée le ${day} par carte bancaire sur la plateforme.`;
   if (facts.payment_method === "on_site_declared") return `Règlement sur place déclaré le ${day}.`;
   return `Réglée le ${day}.`;

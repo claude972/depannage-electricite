@@ -1,3 +1,5 @@
+import { feeNotice } from '../../../../../shared/artisan-dues-ui';
+import { MobileDues } from '@/components/artisan-dues';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
 import { Alert } from 'react-native';
@@ -12,7 +14,7 @@ import { OfferPhotoGallery } from '@/components/offer-photos';
 export default function Offer() {
   const { id: param } = useLocalSearchParams<{ id: string }>();
   const id = z.uuid().safeParse(param).data;
-  const token = useSession().session?.access_token;
+  const session=useSession().session, token=session?.access_token, actor=session?.user.id??'';
   const router = useRouter();
   const state = useResource(id && token ? '/api/artisan/missions?id=' + id : null, selectedOffer, token);
   const [reason, setReason] = useState(''), [declining, setDeclining] = useState(false);
@@ -51,6 +53,7 @@ export default function Offer() {
         <Copy>{item.urgency === 'urgent' ? 'Demande urgente' : 'Créneau à convenir après attribution'}</Copy>
         <Copy>Estimation client · {euros(item.estimate_min_cents)} à {euros(item.estimate_max_cents)}</Copy>
         <Copy>{net ? `Estimation après commission · ${euros(net.min_cents)} à ${euros(net.max_cents)}` : 'Estimation après commission indisponible.'}</Copy>
+        <Copy>{feeNotice()}</Copy>
         <Copy kind="muted">L’adresse précise reste dans le dossier attribué.</Copy>
       </Card>
       {id && token && <OfferPhotoGallery id={id} token={token} />}
@@ -59,9 +62,9 @@ export default function Offer() {
         <Action disabled={busy || !reason.trim()} label="Confirmer le refus" onPress={() => void submit(true)} />
         <Action disabled={busy} secondary label="Retour à l’offre" onPress={() => setDeclining(false)} />
       </Card> : <>
-        <Action disabled={busy} label={busy ? 'Attribution…' : 'Accepter la mission'} onPress={() => Alert.alert('Accepter cette mission ?', 'Le dossier vous est attribué tout de suite et le client est prévenu. Il compte dans vos missions en cours.', [
+        {token && <MobileDues token={token} actor={actor}>{allowed=><Action disabled={busy || !allowed} label={busy ? 'Attribution…' : 'Accepter la mission'} onPress={() => Alert.alert('Accepter cette mission ?', 'Le dossier vous est attribué tout de suite et le client est prévenu. Il compte dans vos missions en cours.', [
           { text: 'Revenir', style: 'cancel' }, { text: 'Accepter la mission', onPress: () => void submit(false) },
-        ])} />
+        ])} />}</MobileDues>}
         <Action disabled={busy} secondary label="Refuser cette offre" onPress={() => setDeclining(true)} />
       </>}
     </>}

@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { isolatedMigrationSql } from "./sql-isolated-migrations.mjs";
@@ -49,6 +50,7 @@ try {
  const one=async(sql,args=[])=> (await q(sql,args))[0].v;
  const actor=crypto.randomUUID(),other=crypto.randomUUID(),client=crypto.randomUUID();
  for(const [id,role]of [[actor,'artisan'],[other,'artisan'],[client,'client']])await q('insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)values($1,$2,now(),$3)',[id,`${id}@example.test`,JSON.stringify({role,full_name:'QA'})]);
+  await testMandates(db, [actor,other]);
  for(const id of [actor,other]){
   await q('update public.profiles set artisan_approved=true where id=$1',[id]);
   await q("insert into public.artisan_profiles(user_id,company_name,siret,address,postal_codes,categories,application_status,available)values($1,'QA','00000000000000','QA address',array['97200','97232','97250','97299'],array['socket'],'approved',true)",[id]);

@@ -26,6 +26,8 @@ FIN
   )
   echo "✓ Secrets créés dans $ENV_FICHIER"
 fi
+ecrire_env PLATFORM_FEE_BPS 1500
+[ -n "$(lire_env ARTISAN_COLLECTION_SECRET)" ] || ecrire_env ARTISAN_COLLECTION_SECRET "$(openssl rand -hex 32)"
 passerelle_partagee
 ANCIENNE="$(lire_env VERSION_SITE)"; ANCIENNE="${ANCIENNE:-local}"
 NOUVELLE="$(version_de "$RACINE")"

@@ -1,3 +1,4 @@
+import { MobileDues } from '@/components/artisan-dues';
 import { Card, Copy, ReadState, Screen } from '@/components/ui';
 import { useResource } from '@/lib/api';
 import { payouts, payoutStatus } from '@/lib/artisan-space';
@@ -11,6 +12,7 @@ export default function Payouts() {
   const data = view.data;
   return <Screen refreshing={view.loading && Boolean(data)} onRefresh={view.reload}>
     <Copy kind="title">Versements</Copy>
+    {session && <MobileDues key={session.user.id} actor={session.user.id} token={session.access_token}/>}
     <Copy kind="muted">Virements de Stripe vers votre banque. Un virement peut regrouper plusieurs interventions.</Copy>
     <ReadState loading={view.loading} error={view.error} onRetry={view.reload} />
     {data?.state === 'no_account' && <Copy>Aucun compte de versement n’est relié. Vous pouvez le créer depuis votre profil.</Copy>}

@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -40,6 +41,7 @@ test("E80 — real payment status shows only the assigned artisan an independent
     for (const [user, role] of [[actor, "artisan"], [assignee, "artisan"], [requester, "client"], [operator, "client"]]) {
       await db.query("insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)", [user.id, user.email, { role, full_name: "Compte de recette" }]);
     }
+    await testMandates(db, [actor.id, assignee.id]);
     await db.query("update public.profiles set role='admin' where id=$1", [operator.id]);
     const job = (await db.query(`insert into public.interventions(client_id,artisan_id,category,description,address,postal_code,city,urgency,estimate_min_cents,estimate_max_cents,status,paid_at)
       values($1,$2,'socket','Intervention de recette','Adresse fictive','97200','Fort-de-France','scheduled',2000,5000,'paid',now()) returning id`, [requester.id, actor.id])).rows[0].id;

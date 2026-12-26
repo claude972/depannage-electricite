@@ -211,7 +211,7 @@ function ClientRequest({ actor, token, profile }: { actor: string; token: string
       <CoverageNotice code={intent?.payload.postal_code ?? postal} />
       {range && <Copy>{euros(range.min_cents)} à {euros(range.max_cents)}{shownUrgency === 'urgent' ? ', hors majoration d’urgence' : ''}. Le devis fixe le prix final.</Copy>}
       {shownUrgency === 'urgent' && <Copy>{URGENCY_NOTICE}</Copy>}
-      <Copy>Règlement après l’intervention via DomDépannage. Le paiement en ligne apparaît dans votre suivi lorsqu’il est disponible.</Copy>
+      <Copy>Règlement après les travaux par carte sur la plateforme ou en espèces si cette option est proposée. Confirmez les espèces dans votre dossier. Le paiement en ligne apparaît dans votre suivi lorsqu’il est disponible.</Copy>
       {draft.error && <ReadState loading={false} error={draft.error} onRetry={draft.retry} />}
       {intent && !intent.reviewRequired && <Copy kind="muted">L’envoi reste à confirmer. Le prochain essai réutilise la même référence.</Copy>}
       {intent?.reviewRequired && <>

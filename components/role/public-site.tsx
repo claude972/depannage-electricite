@@ -557,7 +557,7 @@ function PricingView({ onNew }: { onNew: () => void }) {
             <span className={styles.stepNumber}>3</span>
             <div>
               <strong>Le montant réglé</strong>
-              <p>Proposé une fois l’intervention terminée, sur la base du devis accepté. Le paiement se fait toujours sur la plateforme (carte via votre suivi, lien sécurisé ou QR code), jamais directement à l’artisan ; il n’est considéré comme encaissé qu’après confirmation de la plateforme, jamais sur la seule redirection.</p>
+              <p>Après les travaux, réglez le devis et les avenants acceptés par carte sur la plateforme ou en espèces si cette option est proposée. Confirmez ou contestez la déclaration de l’artisan dans votre dossier.</p>
             </div>
           </li>
         </ol>

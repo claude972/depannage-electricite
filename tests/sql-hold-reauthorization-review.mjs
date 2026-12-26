@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import { isolatedMigrationSql } from "./sql-isolated-migrations.mjs";
 process.on("uncaughtException", (error) => {
   console.error(error.message, error.query || "", error.detail || "");
@@ -70,6 +71,7 @@ await db.query(
   "update public.profiles set artisan_approved=true,stripe_account_id='acct_QArecipient' where id=$1",
   [ids.artisan],
 );
+await testMandates(db, [ids.artisan]);
 const as = async (label, sql, args = []) => {
   await db.exec("set role authenticated");
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [

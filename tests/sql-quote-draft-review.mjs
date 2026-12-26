@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import { isolatedMigrationSql } from './sql-isolated-migrations.mjs';
 import { completeApplications } from "./artisan-application-fixture.mjs";
 process.on('uncaughtException',error=>{console.error(error.message,error.query||'',error.detail||'');process.exit(1)});
@@ -28,6 +29,7 @@ for(const actor of ['client','otherClient','artisan','otherArtisan','manager','a
  const role=actor==='artisan'||actor==='otherArtisan'?'artisan':actor==='manager'?'manager':'client';
  await db.query('insert into auth.users(id,raw_user_meta_data,email,email_confirmed_at) values($1,$2,$3,now())',[ids[actor],JSON.stringify({role,full_name:actor}),`${actor.toLowerCase()}@example.invalid`]);
 }
+await testMandates(db, [ids.artisan, ids.otherArtisan]);
 await db.query("update public.profiles set role='admin' where id=$1",[ids.admin]);
 async function as(actor,sql,params=[]){await db.exec('set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[ids[actor]??'']);try{return await db.query(sql,params)}finally{await db.exec('reset role')}}
 async function draft(actor,id,action,args={}) {

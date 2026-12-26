@@ -257,7 +257,7 @@ scenario("watch: reports, restarts a stuck service but never the database", b =>
 });
 scenario("timers belong to the project and point at its scripts", b => {
   assert.equal(b.run("minuteurs.sh").code, 0); const units = path.join(b.fake, "systemd");
-  assert.deepEqual(readdirSync(units).sort(), ["essai-restauration", "sauvegarde", "surveillance"].flatMap(n => [`domdepannage-${n}.service`, `domdepannage-${n}.timer`]));
+  assert.deepEqual(readdirSync(units).sort(), ["commissions", "essai-restauration", "sauvegarde", "surveillance"].flatMap(n => [`domdepannage-${n}.service`, `domdepannage-${n}.timer`]));
   assert.ok(readFileSync(path.join(units, "domdepannage-sauvegarde.service"), "utf8").includes(`ExecStart=${b.D}/code/serveur/sauvegarder.sh\n`));
   assert.match(readFileSync(path.join(units, "domdepannage-sauvegarde.timer"), "utf8"), /OnCalendar=\*-\*-\* 03:20:00 America\/Martinique\nPersistent=true/);
 });

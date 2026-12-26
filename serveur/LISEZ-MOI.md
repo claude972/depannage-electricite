@@ -31,7 +31,7 @@ Première installation : `envoyer.sh` dépose le code puis s'arrête faute de r�
 
 - Créés à l'installation, jamais réécrits : mots de passe de la base (un par service), clés, `CLE_SAUVEGARDE`. **Recopier `CLE_SAUVEGARDE` hors du serveur** : sans elle, aucune sauvegarde ne s'ouvre.
 - `APP_ENVIRONMENT` : `production` sur le serveur public. `recette` seulement pour permettre `essai-parcours.sh`.
-- `PLATFORM_FEE_BPS` (1000 par défaut, soit 10 %) et `WARRANTY_REQUESTS_ENABLED` (`true` par défaut) suivent les décisions du propriétaire et l'emportent sur `secrets-site.env`. La garantie reste fermée tant que ses conditions ne sont pas publiées dans l'administration.
+- `PLATFORM_FEE_BPS` (1500 par défaut, soit 15 %) et `WARRANTY_REQUESTS_ENABLED` (`true` par défaut) suivent les décisions du propriétaire et l'emportent sur `secrets-site.env`. La garantie reste fermée tant que ses conditions ne sont pas publiées dans l'administration.
 - `PUBLIC_CALLBACK_INTAKE_ENABLED` reste fermé (dans `secrets-site.env`) tant que personne n'est désigné pour rappeler.
 - Facultatifs, inactifs si vides : `DESTINATION_EXTERNE=compte@machine:/dossier` (copie des sauvegardes hors du serveur) et `ALERTE_EMAIL` (alertes de surveillance ; demande `courriels.sh`).
 - `etat/secrets-site.env` : Stripe et autres variables de `.env.example`, à créer.

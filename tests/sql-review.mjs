@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import { isolatedMigrationSql } from './sql-isolated-migrations.mjs';
 import { completeApplications } from "./artisan-application-fixture.mjs";
 // Isolated PostgreSQL verification. Install @electric-sql/pglite@0.5.13 into a
@@ -40,6 +41,7 @@ for (const [name,id] of Object.entries(ids)) {
  await db.query('insert into auth.users(id,raw_user_meta_data) values($1,$2)',[id,JSON.stringify({role,full_name:name})]);
 }
 assert.equal((await db.query('select role from public.profiles where id=$1',[ids.admin])).rows[0].role,'client');
+await testMandates(db, [ids.artisan1, ids.artisan2]);
 await db.query("update public.profiles set role='admin' where id=$1",[ids.admin]);
 console.log('PASS: public signup cannot grant administrator role');
 async function as(name, sql, params=[]) {

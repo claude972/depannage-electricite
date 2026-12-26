@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -11,6 +12,7 @@ test("E37 — a current planned leave hides an urgent offer and refuses stale ac
         user.id, user.email, { role, full_name: "Compte de recette" },
       ]);
     }
+    await testMandates(db, [actor.id]);
     await db.query("update public.profiles set artisan_approved=true where id=$1", [actor.id]);
     await db.query(`insert into public.artisan_profiles(user_id,company_name,siret,address,postal_codes,categories,application_status,available)
       values($1,'Artisan QA','00000000000000','Adresse QA',array['97200'],array['socket'],'approved',true)`, [actor.id]);

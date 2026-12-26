@@ -14,7 +14,9 @@ Il vous faut :
 - **Stripe Connect activé** sur ce compte (c'est ce qui permet de verser leur part aux artisans). Sans Connect, les artisans ne peuvent pas être payés, donc les clients ne peuvent pas régler en ligne : le script vous prévient ;
 - votre **clé secrète** Stripe. Elle se trouve dans le tableau de bord Stripe, dans la partie réservée aux développeurs (« Clés API »). Elle commence par `sk_test_` (test) ou `sk_live_` (réel) ;
 - le **pays légal** des comptes de versement des artisans, en deux lettres (le script propose celui de votre compte Stripe) ;
-- le **taux de commission** de la plateforme, en pourcentage. C'est votre décision. Le script propose entre crochets le taux déjà réglé (10 % si aucun ne l'est) : Entrée l'accepte, sinon tapez le vôtre. Il doit être le même que dans Administration > Finance.
+- la **commission de 15 %**. Appuyez sur Entrée pour confirmer ce taux et vérifiez sa concordance dans Administration > Finance.
+- le prélèvement SEPA activé sur le compte de la plateforme. En réel, saisissez en centimes le tarif fixe par prélèvement réussi de votre contrat Stripe. En test, le script prévoit zéro. Si le prix est variable, ne passez pas en réel avant adaptation. Vérifiez les [notifications de mandat et de débit](https://docs.stripe.com/payments/sepa-debit) et la réception des courriels.
+
 
 Ne donnez jamais votre clé secrète à quelqu'un, ni par e-mail, ni dans une discussion.
 
@@ -101,6 +103,11 @@ checkout.session.completed
 checkout.session.async_payment_succeeded
 checkout.session.async_payment_failed
 checkout.session.expired
+mandate.updated
+payment_intent.succeeded
+payment_intent.payment_failed
+payment_intent.canceled
+charge.refunded
 refund.created
 refund.updated
 refund.failed
@@ -146,3 +153,13 @@ Relancer le script ne casse rien : il remplace proprement les anciens réglages 
 - **L'encaissement d'une empreinte par l'administration**, quand le client ne valide pas lui-même, est fermé par un réglage séparé. L'ouvrir est votre décision, et vos conditions de vente doivent le prévoir.
 
 Ces deux points se décident avec le développeur, pas pendant cette mise en service.
+
+## Contrôler la commission avant ouverture
+
+En environnement Stripe de test, faites signer un mandat depuis le profil artisan. Contrôlez un paiement par carte et un dossier particulier réglé entièrement en espèces sans empreinte bancaire. Sur 200 € de devis et avenants acceptés, vérifiez une commission unique de 30 €. Contrôlez aussi un refus bancaire, une révocation, une contestation client et une nouvelle tentative manuelle. Rapprochez les montants de Finance avec les opérations Stripe puis les virements reçus à la banque.
+
+La plateforme avance les frais de carte. L’application consulte le justificatif Stripe et réclame ces frais à l’artisan par SEPA. Le tarif fixe du prélèvement est présenté séparément à la signature. Vérifiez les contrats, la fiscalité et les éventuels frais de rejet ou de litige séparément. Ces derniers ne sont pas automatiquement refacturés.
+
+En espèces, l’artisan déclare l’encaissement. Le client confirme ou conteste. Un administrateur habilité peut trancher avec motif et double authentification. Sans déclaration, aucune récupération automatique. Une contestation suspend le prélèvement. Un échec bloque les nouvelles missions jusqu’au règlement. La commission ne peut être facturée comme encaissée qu’après preuve du paiement.
+
+Le minuteur domdepannage-commissions appelle toutes les cinq minutes le service interne de contrôle. Sans clé Stripe il reste inactif. Vérifiez son état et les opérations en attente dans Finance. Aucun retour navigateur ne suffit à confirmer un débit.

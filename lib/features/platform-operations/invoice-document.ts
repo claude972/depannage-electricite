@@ -11,7 +11,7 @@ export type InvoiceDocumentInput = {
   /** Frozen beside the invoice when it was issued (migration 20261226120004); absent on older documents. */
   facts?: InvoiceFacts | null;
 };
-export type InvoiceFacts = { service_completed_at: string | null; payment_settled_at: string | null; payment_method: "stripe" | "on_site_declared" | null; vat_exemption_note: string | null };
+export type InvoiceFacts = { service_completed_at: string | null; payment_settled_at: string | null; payment_method: "stripe" | "on_site_declared" | "sepa_debit" | null; vat_exemption_note: string | null };
 /** Reads the answer of `invoice_facts`; anything unexpected is no fact at all, never a guess. */
 export function invoiceFacts(value: unknown): InvoiceFacts | null {
   if (!value || typeof value !== "object") return null;
@@ -19,7 +19,7 @@ export function invoiceFacts(value: unknown): InvoiceFacts | null {
   const instant = (v: unknown) => typeof v === "string" && !Number.isNaN(Date.parse(v)) ? v : null;
   const facts: InvoiceFacts = {
     service_completed_at: instant(row.service_completed_at), payment_settled_at: instant(row.payment_settled_at),
-    payment_method: row.payment_method === "stripe" || row.payment_method === "on_site_declared" ? row.payment_method : null,
+    payment_method: row.payment_method === "stripe" || row.payment_method === "on_site_declared" || row.payment_method === "sepa_debit" ? row.payment_method : null,
     vat_exemption_note: typeof row.vat_exemption_note === "string" && row.vat_exemption_note.trim() ? row.vat_exemption_note.trim().slice(0, 200) : null,
   };
   return facts.service_completed_at || facts.payment_settled_at || facts.vat_exemption_note ? facts : null;

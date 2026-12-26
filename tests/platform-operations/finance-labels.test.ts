@@ -13,10 +13,10 @@ test("payment_settled ⇒ « Règlement enregistré »; commission_withheld / re
   assert.doesNotMatch(src, /Encaissement confirmé|Encaissements au ledger|Rapprocher les paiements confirmés/);
 });
 
-test("the register/payment strips say on-site declarations are not bank proofs", () => {
+test("le total carte exclut les espèces et le registre distingue les anciennes déclarations des preuves bancaires", () => {
   assert.match(src, /label="Règlements au registre"/);
-  assert.match(src, /Le registre peut inclure des déclarations sur place, qui ne sont pas une preuve bancaire\./);
-  assert.match(src, /label="Paiements réglés"[\s\S]{0,160}déclarés reçus sur place par l’artisan \(pas une preuve bancaire\)/);
+  assert.match(src, /Les anciennes déclarations sur place ne prouvent pas un encaissement bancaire\./);
+  assert.match(src, /label="Paiements réglés"[\s\S]{0,160}Règlements par carte uniquement\./);
 });
 
 test("026 readiness codes are translated (no raw code, no « facture prête »), unknown code stays blocking", () => {

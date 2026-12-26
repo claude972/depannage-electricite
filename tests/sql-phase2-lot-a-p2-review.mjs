@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { completeApplications } from "./artisan-application-fixture.mjs";
 import { randomUUID } from "node:crypto";
@@ -11,6 +12,7 @@ test("E15 — a stale appointment form cannot overwrite another participant's ch
       actor.id, actor.email, { role: "artisan", full_name: "Artisan de recette" },
       requester.id, requester.email, { role: "client", full_name: "Client de recette" },
     ]);
+    await testMandates(db, [actor.id]);
     await db.query("update public.profiles set artisan_approved=true where id=$1", [actor.id]);
     const id = randomUUID();
     await db.query(`insert into public.interventions(id, client_id, artisan_id, category, description,

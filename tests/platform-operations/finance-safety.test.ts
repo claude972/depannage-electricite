@@ -145,3 +145,29 @@ test("p6.7 / donnees.13 : la personne à facturer est nommée ; la mention de TV
   assert.match(warned, /data-finance-vat-warning/);
   assert.match(text(warned), /Émettre/);
 });
+
+test("le registre distingue le taux historique du paiement et celui de l’empreinte",()=>{
+  for(const [key, wording] of [["checkout_snapshot",/paiement en ligne/],["hold_snapshot",/empreinte bancaire/]] as const) {
+    const row=view.ledgerBasisRows({rate_source:key,bps:1000});
+    assert.match(row.rows[0].value,wording);
+    assert.equal(row.rows[1].value,"10.00 %");
+  }
+  assert.doesNotMatch(src,/le taux appliqué est celui des paramètres|Au taux \$\{\(r.commission_setting/);
+});
+
+test("seule la facture de commission dispose du sélecteur espèces avec débit confirmé, sans frais SEPA", async()=>{
+  const job="20000000-0000-4000-8000-000000000001";
+  const calls:string[]=[];
+  const row={payment_id:PAY,intervention_id:job,amount_cents:1500,paid_at:"2026-12-27T14:00:00Z"};
+  const result=await view.readCashInvoicePayments(async path=>{calls.push(path);return {payments:[row]};});
+  same(calls,["/api/artisan-dues?invoice=1"]);
+  assert.equal(result[0].id,PAY);
+  assert.match(result[0].label,/INT-200000.*15,00.*hors frais SEPA/);
+  assert.ok(!result[0].label.includes(PAY));
+  for (const change of [{paid_at:null},{payment_id:"inconnu"},{amount_cents:-1}]) {
+    await assert.rejects(view.readCashInvoicePayments(async()=>({payments:[{...row,...change}]})));
+  }
+  assert.equal(src.match(/<CashInvoicePicker /g)?.length,1);
+  assert.match(src,/basis === "platform_commission" && cashInvoice[\s\S]{0,80}<CashInvoicePicker/);
+  assert.doesNotMatch(src.slice(src.indexOf("function PaymentPicker("),src.indexOf("function Ledger(")),/CashInvoice|artisan-dues/);
+});

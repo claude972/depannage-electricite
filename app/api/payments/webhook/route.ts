@@ -39,6 +39,13 @@ export async function POST(request: Request) {
       : event.account == null && event.context == null;
     if (event.livemode !== live || !validContext)
       throw new ApiError(400, "Contexte du paiement invalide.");
+    if (!connected && ["checkout.session.completed","mandate.updated","payment_intent.succeeded","payment_intent.payment_failed","payment_intent.canceled","charge.refunded","charge.dispute.created","charge.dispute.updated","charge.dispute.closed","charge.dispute.funds_withdrawn","charge.dispute.funds_reinstated"].includes(event.type)) {
+      const o=event.data.object as unknown as { metadata?:Record<string,string>;payment_intent?:unknown };
+      if (event.type==="mandate.updated" || o.metadata?.dd_setup || o.metadata?.dd_attempt || (o.payment_intent && event.type.startsWith("charge."))) {
+        const { debitEvent }=await import("@/lib/features/artisan-dues/collection");
+        if(await debitEvent(event))return Response.json({received:true},{headers:PAYMENT_HEADERS});
+      }
+    }
     if (financial) {
       const admin = adminClient();
       await dispatchFinancialEvent(event,body,admin,live);

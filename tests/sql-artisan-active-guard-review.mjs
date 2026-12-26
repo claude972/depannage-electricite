@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import { isolatedMigrationSql } from './sql-isolated-migrations.mjs';
 import { completeApplications } from "./artisan-application-fixture.mjs";
 process.on('uncaughtException',error=>{console.error(error.message,error.query||'',error.detail||'');process.exit(1)});
@@ -15,6 +16,7 @@ for(const name of(await readdir(dir)).filter(n=>n.endsWith('.sql')).sort())await
 await completeApplications(db);
 console.log('PASS: all twelve migrations execute under isolated PostgreSQL/Auth/Storage stubs');
 const ids={};let n=1;for(const actor of['client','artisan','otherArtisan','admin','manager']){ids[actor]=`50000000-0000-4000-8000-${String(n++).padStart(12,'0')}`;await db.query('insert into auth.users(id,raw_user_meta_data,email,email_confirmed_at) values($1,$2,$3,now())',[ids[actor],JSON.stringify({role:actor==='artisan'||actor==='otherArtisan'?'artisan':actor==='manager'?'manager':'client',full_name:actor}),`${actor.toLowerCase()}@example.invalid`]);}
+  await testMandates(db, [ids.artisan,ids.otherArtisan]);
 await db.query("update public.profiles set role='admin' where id=$1",[ids.admin]);
 async function as(actor,sql,params=[]){await db.exec('set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[ids[actor]??'']);try{return await db.query(sql,params)}finally{await db.exec('reset role')}}
 async function denied(promise,code){await assert.rejects(promise,error=>error.code===code)}

@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import test from "node:test";
 import { actor, assignee, requester, asUser, freshDatabase, withNext } from "./phase2-lot-a-http-harness.mjs";
@@ -29,6 +30,7 @@ test("E75 — three active missions by default, four by choice, same limit for l
     for (const [user, role] of [[actor, "artisan"], [assignee, "artisan"], [requester, "client"]]) {
       await db.query("insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)", [user.id, user.email, { role, full_name: "Compte QA" }]);
     }
+    await testMandates(db, [actor.id]);
     await db.query("update public.profiles set artisan_approved=true where id=$1", [actor.id]);
     await db.query(`insert into public.artisan_profiles(user_id,company_name,siret,address,postal_codes,categories,application_status,available)
       values($1,'QA','00000000000000','Adresse QA',array['97200'],array['socket'],'approved',true)`, [actor.id]);

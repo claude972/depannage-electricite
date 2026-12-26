@@ -141,7 +141,7 @@ export const PAYMENT_LINK_COPY = {
   notCompleted: "Le paiement sera proposé sur la plateforme une fois l’intervention terminée.",
   settled: "Ce dossier est réglé sur la plateforme.",
   configuration: ONLINE_PAYMENT_NOT_READY,
-  clientHow: "Vous réglez par carte ici, sur la plateforme. Ne payez jamais l’artisan directement.",
+  clientHow: "Vous pouvez régler par carte ici, sur la plateforme. Si vous avez déjà réglé en espèces, ne payez pas à nouveau.",
   clientPay: (cents: number | null) => (cents === null ? "Payer sur la plateforme" : `Payer ${money(cents)} sur la plateforme`),
   clientPayNote: "Vous serez redirigé vers la page de paiement sécurisée. Le paiement n’est confirmé qu’après vérification par la plateforme, jamais sur la seule redirection.",
   clientNoQuote: "Le devis accepté de ce dossier n’est pas encore chargé : actualisez le dossier pour régler.",

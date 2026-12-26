@@ -214,6 +214,7 @@ window.seed.session.loadArtisanDossier = async () => ({ artisan_profile: { ...${
 window.seed.session.artisanCommand = async (body) => { window.commands.push(body); return true; };
 window.seed.session.action = async (id, a) => { window.actions.push([id, a]); return true; };
 window.respond = async (url) => {
+  if (url === "/api/artisan-dues") return json({role:"artisan",mandate_active:window.mandate!==false,dues:[]});
   if (url.startsWith("/api/artisan/missions?id=")) return json({ ...${JSON.stringify(PAGE([]))}, items: [${JSON.stringify(OFFER(0))}].map((o) => ({ ...o, id: new URL(url, "http://x").searchParams.get("id") })), net_estimate: null });
   if (url.startsWith("/api/artisan/missions")) return json(${JSON.stringify(list)});
   if (url === "/api/payments/connect") return json({ linked: true, transfers: "inactive", message: "" });

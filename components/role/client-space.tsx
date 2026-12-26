@@ -1,4 +1,5 @@
 "use client";
+import { ArtisanDues } from "./artisan-dues";
 import { RefundNotice } from "../features/payment-refunds/refund-notice";
 import { DemoBanner } from "../app/demo-banner";
 // Espace particulier (rôle "client"). Présentation uniquement : chaque mutation passe par
@@ -166,7 +167,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "Quand dois-je régler l’intervention ?",
-    "Le paiement intervient une fois l’intervention terminée, sur la base du devis accepté (avenants acceptés compris), et toujours sur la plateforme : par carte depuis le suivi du dossier. Ne payez jamais l’artisan directement. Une redirection de paiement ne suffit pas à confirmer un encaissement ; les anciennes déclarations « reçu sur place » restent affichées comme des déclarations, pas comme des paiements bancaires.",
+    "Le paiement intervient une fois l’intervention terminée, sur la base du devis accepté (avenants acceptés compris), par carte sur la plateforme ou en espèces si cette option est proposée. Dans ce cas, confirmez ou contestez la déclaration de l’artisan dans votre dossier. Ne réglez pas une seconde fois.",
   ],
   [
     "Comment suivre ma demande ?",
@@ -1165,6 +1166,9 @@ function DetailView({
                 : "Paiement en attente de confirmation Stripe. Rien n’est considéré comme réglé tant que la plateforme ne l’a pas confirmé."}
           </span>
         </p>
+      )}
+      {!demo && i.status==="paid" && !i.site_id && isDeclaredOnSite(payment) && payment && (
+        <ArtisanDues context={session.mutationContext} interventionId={i.id} role="client" cashAmount={payment.total_cents} />
       )}
       {accepted && payment?.status === "paid" && session.mode === "live" && (
         <RefundNotice quoteId={accepted.id} viewer="payer" identity={`${session.profileId}|${session.mutationContext.generation()}`} refreshedAt={session.refreshedAt} load={session.loadPaymentStatus} className={styles.paymentLine} />

@@ -1,14 +1,5 @@
 "use client";
-// After-intervention payment status of a booking dossier (historical code « on_site »). Platform-only
-// payment decision (DESIGN.md, palette B): every payment is collected BY THE PLATFORM (client
-// follow-up or the secure follow-up link of the dossier) — never cash / personal terminal / personal
-// transfer / artisan « received » declaration for new operations. This leaf is READ-ONLY:
-//   GET /api/bookings/settlement/onsite?intervention_id=UUID   (owner client OR assigned artisan)
-// The declaration POST is retired server-side (410) and has no UI here. A 404 means « not a booking
-// dossier » (render nothing); an error or a malformed reply is never shown as paid.
-// Historical « on_site_declared » rows stay visible, worded as a past declaration — never as a bank
-// payment. `onSettled` (lead passes session.refresh) fires at most once per mount when a verified
-// historical declaration is read under the unchanged identity (the parent dossier may be stale).
+import { canDeclareCash, cashDeclared, cashFee, feeNotice } from "../../shared/artisan-dues-ui";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import { PaymentLinkPanel, type PaymentLinkApi } from "./payment-link";
 import { money } from "../app/format";
@@ -23,6 +14,7 @@ export type OnsiteSettlementState = OnsiteDue | OnsiteDeclared;
 export type OnsiteReply = { status: number; body: unknown };
 export type OnsiteApi = {
   get(interventionId: string): Promise<OnsiteReply>;
+  declare?(interventionId:string):Promise<OnsiteReply>;
 };
 export type OnsiteContext = { generation(): number; userId(): string | null };
 export type Viewer = "client" | "artisan";
@@ -48,17 +40,17 @@ export const ONSITE_COPY = {
   loadError: "Le paiement après intervention n’a pas pu être vérifié pour le moment.",
   clientDue: (cents: number | null) =>
     cents === null
-      ? "Paiement après l’intervention, sur la plateforme — montant à confirmer par le devis accepté."
-      : `Paiement après l’intervention, sur la plateforme (${money(cents)}).`,
+      ? "Montant à confirmer par le devis accepté."
+      : `Total accepté, avenants compris : ${money(cents)}.`,
   artisanDue: (cents: number | null) =>
     cents === null
       ? "Le client règle sur la plateforme après l’intervention — montant à confirmer par le devis accepté."
       : `Le client règle sur la plateforme après l’intervention (${money(cents)}).`,
-  artisanHow: "Aucun encaissement direct : n’acceptez ni espèces, ni terminal ou virement personnel. Le paiement est encaissé par la plateforme.",
+  artisanHow: "La déclaration d’espèces est indisponible pour ce dossier. Ne demandez pas de second règlement.",
   declared: (cents: number | null) =>
     cents === null
-      ? "Ancienne déclaration de l’artisan : règlement déclaré reçu sur place. Ce n’est pas un paiement bancaire."
-      : `Ancienne déclaration de l’artisan : ${money(cents)} déclarés reçus sur place. Ce n’est pas un paiement bancaire.`,
+      ? "Déclaration de l’artisan : règlement déclaré reçu sur place. Ce n’est pas un paiement bancaire."
+      : `Déclaration de l’artisan : ${money(cents)} déclarés reçus sur place. Ce n’est pas un paiement bancaire.`,
 } as const;
 
 // ---- Network (same-origin, credentials same-origin, no-store, 15 s timeout) -----------------
@@ -82,6 +74,7 @@ async function call(url: string, init: RequestInit, timeoutMs: number): Promise<
 }
 export function createOnsiteApi(timeoutMs = ONSITE_TIMEOUT_MS): OnsiteApi {
   return {
+    declare: (id) => call(ONSITE_PATH, {method: "POST", headers: {"Content-Type":"application/json"}, body: JSON.stringify({intervention_id:id})}, timeoutMs),
     get: (id) => call(`${ONSITE_PATH}?intervention_id=${encodeURIComponent(id)}`, { method: "GET", headers: { accept: "application/json" } }, timeoutMs),
   };
 }
@@ -160,8 +153,25 @@ export function OnsiteSettlement({
     };
   }, [reload]);
 
+  const lock=useRef(false);
+  async function declareCash(amount:number) {
+    if (!api.declare || lock.current) return false;
+    const generation=context.generation(), actor=context.userId(), revision=seq.current;
+    lock.current=true;
+    try {
+      const result=await api.declare(interventionId);
+      if (!mounted.current || revision!==seq.current || context.generation()!==generation || context.userId()!==actor) return false;
+      const receipt=cashDeclared.safeParse(result.body);
+      if (result.status!==200 || !receipt.success || receipt.data.amount_cents!==amount) throw Error();
+      setLoad({phase:"ready",settlement:receipt.data});
+      settled.current=true; settledCb.current?.();
+      return true;
+    } catch {return false;}
+    finally {lock.current=false;}
+  }
   return (
     <OnsiteView
+      onDeclare={viewer==="artisan" && api.declare?declareCash:undefined}
       load={load}
       viewer={viewer}
       onReload={() => void reload()}
@@ -172,9 +182,7 @@ export function OnsiteSettlement({
   );
 }
 
-/** Stateless view (exported for SSR tests). No declaration control exists for any viewer. The
- *  payment action / follow-up link comes ONLY from the server contract (payment-link leaf). */
-export function OnsiteView({ load, viewer, onReload, payment }: { load: OnsiteLoad; viewer: Viewer; onReload(): void; payment?: (due: OnsiteDue) => ReactNode }) {
+export function OnsiteView({ load, viewer, onReload, payment, onDeclare }: { onDeclare?:(amount:number)=>Promise<boolean>;load: OnsiteLoad; viewer: Viewer; onReload(): void; payment?: (due: OnsiteDue) => ReactNode }) {
   if (load.phase === "hidden") return null;
   if (load.phase === "loading")
     return (
@@ -206,12 +214,33 @@ export function OnsiteView({ load, viewer, onReload, payment }: { load: OnsiteLo
         </p>
       </section>
     );
+  if(viewer==="artisan" && onDeclare && canDeclareCash(s) && s.amount_cents!==null)
+    return <CashDeclaration amount={s.amount_cents} onDeclare={onDeclare} onReload={onReload}/>;
+  if(viewer==="artisan" && onDeclare) return null;
   return (
     <section className={styles.root} data-onsite-settlement="due_on_site">
       <p className={styles.text}>{viewer === "client" ? ONSITE_COPY.clientDue(s.amount_cents) : ONSITE_COPY.artisanDue(s.amount_cents)}</p>
       {/* The client's own instruction depends on what the server offers now: the payment panel says it. */}
       {viewer === "artisan" && <p className={styles.muted}>{ONSITE_COPY.artisanHow}</p>}
+      {viewer==="client" && <p>Vous pouvez régler par carte sur la plateforme si elle est disponible. Pour un règlement en espèces, vérifiez d’abord que l’artisan peut le déclarer dans ce dossier. Confirmez ensuite le montant ici. Ne payez qu’une fois.</p>}
       {payment?.(s)}
     </section>
   );
+}
+
+function CashDeclaration({amount,onDeclare,onReload}:{amount:number;onDeclare:(amount:number)=>Promise<boolean>;onReload:()=>void}) {
+  const [phase,setPhase]=useState<"idle"|"confirm"|"busy"|"unknown">("idle");
+  return <section className={styles.root} data-onsite-declare="">
+    <h3>Règlement en espèces</h3>
+    <p>Total accepté, avenants compris <strong>{money(amount)}</strong></p>
+    <p>{feeNotice()}</p>
+    <p>Commission estimée <strong>{money(cashFee(amount))}</strong></p>
+    {phase==="idle"?<button type="button" className="button outline" onClick={()=>setPhase("confirm")}>Déclarer les espèces reçues</button>
+    :phase==="unknown"?<><p role="alert">La déclaration n’a pas pu être vérifiée. Rechargez avant toute nouvelle tentative.</p><button className="button outline" type="button" onClick={onReload}>Recharger</button></>
+    :<><p>Le client pourra confirmer ou contester cette déclaration. Vérifiez que vous avez reçu la totalité de la somme.</p>
+      <div className={styles.actions}>
+        <button type="button" className="button primary" disabled={phase==="busy"} onClick={()=>{setPhase("busy");void onDeclare(amount).then(ok=>{if(!ok)setPhase("unknown");});}}>Je confirme avoir reçu {money(amount)} en espèces</button>
+        <button type="button" className="button outline" disabled={phase==="busy"} onClick={()=>setPhase("idle")}>Revenir</button>
+      </div></>}
+  </section>;
 }

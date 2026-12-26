@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 // Back-office search, assignment and names (2026-12-26, migration 20261226120003): p5.1, p5.2,
 // p5.5, p5.o3. Real migrations on an isolated PGlite.
 import assert from "node:assert/strict";
@@ -19,6 +20,7 @@ try {
   for (const n of names)
     await db.query("insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values($1,$2,$3,now())",
       [u[n].id, `${n}@example.test`, JSON.stringify({ full_name: full[n] ?? `Compte ${n}`, role: artisans.includes(n) ? "artisan" : "client" })]);
+  await testMandates(db, [u.good.id]);
   await db.query("update public.profiles set role='admin' where id=$1", [u.admin.id]);
   await db.query("insert into public.platform_operator_grants(user_id,scope,status,granted_by) values($1,'support_read','active',$2)", [u.operator.id, u.admin.id]);
   const org = (await one("insert into public.organizations(name,owner_id) values('Résidence Bœuf-Gras',$1) returning id", [u.client.id])).id;

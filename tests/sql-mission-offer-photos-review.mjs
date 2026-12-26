@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { asUser, freshDatabase } from './phase2-lot-a-http-harness.mjs';
@@ -10,6 +11,7 @@ try {
       [actor.id, { role, full_name: 'Recette ' + role }, actor.id + '@example.invalid']);
   await db.query('update public.profiles set artisan_approved=true where id=$1',[artisan.id]);
   await db.query("insert into public.artisan_profiles(user_id,company_name,siret,address,postal_codes,categories,application_status,available) values($1,'Recette','00000000000000','Recette',array['97200'],array['socket'],'approved',true)",[artisan.id]);
+  await testMandates(db, [artisan.id]);
   const job = randomUUID();
   await db.query("insert into public.interventions(id,client_id,category,description,address,postal_code,city,urgency,estimate_min_cents,estimate_max_cents) values($1,$2,'socket','Description de recette','Adresse privée','97200','Ville QA','scheduled',100,200)",[job,owner.id]);
   const photo = randomUUID(), pdf = randomUUID();

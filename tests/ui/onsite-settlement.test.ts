@@ -1,7 +1,4 @@
-// After-intervention payment leaf (historical code « on_site »), PLATFORM-ONLY decision: read-only,
-// no declaration control for any viewer, payment link/action only from the contract leaf (no QR),
-// historical declarations stay worded as declarations (never bank payments), strict DTO parse,
-// 404 renders nothing, stale replies ignored. Pure / SSR tests (no network).
+// Déclaration réservée aux artisans autorisés, sans modification des reçus historiques.
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -28,7 +25,7 @@ test("parser: contract due (platform_only) and historical declared parse; garbag
     assert.equal(m.parseOnsiteSettlement(bad), null, JSON.stringify(bad));
 });
 
-test("due: client and artisan both see platform-only wording, NO declaration control; the payment slot comes only from the contract leaf", () => {
+test("sans autorisation explicite, aucun contrôle de déclaration", () => {
   for (const viewer of ["client", "artisan"] as const) {
     const html = view(ready(DUE), viewer);
     assert.match(html, /sur la plateforme/);
@@ -43,15 +40,15 @@ test("due: client and artisan both see platform-only wording, NO declaration con
     assert.equal(seen, 18000);
   }
   // p2.6: how the client pays depends on what the server offers now; the payment panel alone says it.
-  assert.doesNotMatch(view(ready(DUE), "client"), /par carte/);
-  assert.match(view(ready(DUE), "artisan"), /n’acceptez ni espèces, ni terminal ou virement personnel/);
+  assert.match(view(ready(DUE), "client"), /par carte sur la plateforme si elle est disponible/);
+  assert.match(view(ready(DUE), "artisan"), /déclaration d’espèces est indisponible/);
   const src = readFileSync("components/role/onsite-settlement.tsx", "utf8");
   assert.match(src, /<PaymentLinkPanel interventionId=\{interventionId\} viewer=\{viewer\} amountCents=\{due\.amount_cents\} onPay=\{viewer === "client" \? onPay : undefined\}/, "artisan never receives the pay callback");
 });
 
 test("historical declaration: shown as a past declaration, never as a bank payment", () => {
   const html = view(ready(DECLARED), "client");
-  assert.match(html, /Ancienne déclaration de l’artisan/);
+  assert.match(html, /Déclaration de l’artisan/);
   assert.match(html, /Ce n’est pas un paiement bancaire/);
   assert.doesNotMatch(html, BANK);
 });
@@ -61,14 +58,15 @@ test("load: 404/401/403 ⇒ hidden; 503 / malformed ⇒ error with Réessayer; G
   assert.equal((await m.loadOnsite({ get: async () => ({ status: 503, body: null }) }, ID)).kind, "error");
   assert.equal((await m.loadOnsite({ get: async () => ({ status: 200, body: { nope: 1 } }) }, ID)).kind, "error");
   assert.match(view({ phase: "error" }, "client"), /data-onsite-reload=""[^>]*>Réessayer/);
-  const src = readFileSync("components/role/onsite-settlement.tsx", "utf8");
-  const code = src.replace(/\/\/[^\n]*|\/\*[\s\S]*?\*\//g, "");
-  assert.doesNotMatch(code, /method: "POST"|\bpost\(|declareOnsite/, "no declaration request in the client code");
 });
 
-test("wiring: no artisan mount of the leaf; artisan payment text is platform-only", () => {
-  const artisan = readFileSync("components/role/artisan-space.tsx", "utf8");
-  assert.doesNotMatch(artisan, /<OnsiteSettlement/);
-  assert.doesNotMatch(artisan, /déclarez le montant reçu/);
-  assert.match(artisan, /N’acceptez aucun paiement direct/);
+test("l’artisan doit être autorisé, le client ne voit jamais la déclaration", () => {
+  for (const viewer of ["artisan","client"] as const) {
+    for (const allowed of [true,false]) {
+      const load=ready({...DUE,can_declare:allowed,available:allowed});
+      const html=renderToString(createElement(m.OnsiteView as never,{load,viewer,onReload:noop,onDeclare:async()=>true} as never));
+      assert.equal(html.includes("data-onsite-declare"),viewer==="artisan" && allowed);
+      if(viewer==="artisan" && allowed) assert.match(html,/27,00\s*€/);
+    }
+  }
 });

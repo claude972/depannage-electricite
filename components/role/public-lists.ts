@@ -19,7 +19,7 @@ export const HOME_STEPS: PublicStep[] = [
 /** Four facts of the reassurance strip (M11): product facts, never service promises. */
 export const HOME_FACTS: PublicFact[] = [
   { icon: "document", title: "Devis avant travaux", text: "Accepté explicitement, version exacte." },
-  { icon: "lock", title: "Règlement sur la plateforme", text: "Après l’intervention, jamais directement à l’artisan." },
+  { icon: "lock", title: "Règlement après intervention", text: "Par carte sur la plateforme ou en espèces selon le dossier." },
   { icon: "shield", title: "Attribution contrôlée", text: "Une mission, un seul artisan éligible." },
   { icon: "list", title: "Suivi au même endroit", text: "Demande, devis, échanges et documents." },
 ];
@@ -33,7 +33,7 @@ export const HELP_PROCESS: PublicStep[] = [
 // Wording kept verbatim from the previous public help page; only the icons are new (M70).
 export const FAQ: FaqEntry[] = [
   { icon: "euro", question: "Quelle différence entre estimation et devis ?", answer: "L’estimation donne une fourchette indicative. Le devis est établi par l’artisan à partir de votre besoin et détaille les prestations, les taxes et le montant proposé. Vous le validez avant le début des travaux." },
-  { icon: "lock", question: "Quand dois-je régler l’intervention ?", answer: "Le paiement est proposé une fois l’intervention terminée, sur la base du devis accepté, toujours sur la plateforme : par carte via votre suivi, un lien sécurisé ou un QR code. Jamais directement à l’artisan. Une redirection de paiement ne suffit pas à confirmer son encaissement." },
+  { icon: "lock", question: "Quand dois-je régler l’intervention ?", answer: "Réglez le montant accepté après l’intervention, par carte sur la plateforme ou en espèces si cette option est proposée. Dans ce cas, confirmez ou contestez la déclaration de l’artisan dans votre dossier." },
   { icon: "eye", question: "Comment suivre ma demande ?", answer: "Dans « Mes demandes », ouvrez une intervention pour consulter son état, son devis et les échanges associés." },
   { icon: "wrench", question: "Comment sont attribuées les missions ?", answer: "Un artisan éligible accepte une demande disponible. L’attribution est contrôlée pour qu’une même mission ne soit pas acceptée par plusieurs artisans. Aucun délai n’est garanti à ce stade." },
   { icon: "shield", question: "Où consulter les conditions de garantie ?", answer: WARRANTY_SUMMARY },

@@ -30,7 +30,8 @@ create table storage.objects(id uuid primary key default gen_random_uuid(),bucke
 alter table storage.objects enable row level security;
 `);
 const dir=new URL('../supabase/migrations/',import.meta.url);
-const migrations=(await readdir(dir)).filter(n=>n.endsWith('.sql')).sort();
+// This historical rollback script checks the pre-mandate, setting-based reconciliation (1000 bps).
+const migrations=(await readdir(dir)).filter(n=>n.endsWith('.sql') && n<'20261227000300').sort();
 for(const name of migrations)await db.exec((await isolatedMigrationSql(db, name, await readFile(new URL(name,dir),'utf8'))).replace('create extension if not exists pgcrypto;','-- extension omitted only in this isolated harness'));
 assert.ok(migrations.some(n=>n.includes('_platform_operators'))&&migrations.some(n=>n.includes('_quote_documents'))&&migrations.some(n=>n.includes('_site_operations')),'014/015/017 present');
 console.log(`PASS: ${migrations.length} migrations execute under isolated PostgreSQL with Auth/Storage stubs`);

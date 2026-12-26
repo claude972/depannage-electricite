@@ -243,7 +243,7 @@ export function BookingConfirm({
                 {booking.payment === "on_site"
                   ? onlineReady === false
                     ? `Rien n’est payé à l’envoi de la demande. ${ONLINE_PAYMENT_NOT_READY}`
-                    : "Rien n’est payé à l’envoi de la demande. Après les travaux, vous réglez le montant du devis accepté sur la plateforme (par carte depuis le suivi du dossier) — jamais directement à l’artisan."
+                    : "Rien n’est payé à l’envoi de la demande. Après les travaux, vous réglez le montant du devis accepté par carte sur la plateforme ou en espèces si cette option est proposée. Confirmez tout règlement en espèces dans votre dossier."
                   : "Une empreinte n’est pas un débit ; seul le montant du devis accepté peut être prélevé."}
               </small>
               {booking.payment === "card_hold" && booking.request_id && (verifyCardHold || cancelCardHold) && (

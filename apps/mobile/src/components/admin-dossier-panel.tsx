@@ -47,9 +47,9 @@ function Panel({id,token,actor,status,artisanId,clientId,onChanged}:Props){
    {dossier.data&&(settlement?<>
     <Copy selectable>Montant réglé par carte · {euros(settlement.amount_cents)}</Copy>
     <Copy selectable>Commission plateforme ({commissionRate(settlement.fee_bps)}) · {euros(settlement.fee_cents)}</Copy>
-    <Copy selectable>Part nette de l’artisan · {euros(settlement.net_cents)}</Copy>
+    <Copy selectable>Part de l’artisan avant frais de carte · {euros(settlement.net_cents)}</Copy>
     <Copy kind="muted">Montants figés par le serveur lors du règlement. Ils ne prouvent pas un virement sur le compte bancaire de l’artisan.</Copy>
-   </>:<Copy>Aucun règlement par carte confirmé sur ce dossier : aucune commission n’est figée.</Copy>)}
+   </>:<Copy>Aucun règlement par carte confirmé sur ce dossier. Les commissions sur les espèces et les frais Stripe sont suivis dans l’espace Finance du site.</Copy>)}
   </Card>
   <Reassign id={id} token={token} status={status} artisanId={artisanId} artisanName={artisan?.full_name?.trim()||null} onSaved={reload}/>
   <Escalations id={id} token={token} actor={actor}/>

@@ -1,4 +1,5 @@
 "use client";
+import { feeNotice } from "../../../shared/artisan-dues-ui";
 import { useOnlineReadRetry } from "../../app/use-online-read-retry";
 import { useDossierPoll } from "../../app/dossier-poll";
 // Available missions (artisan): anonymized eligible offers from GET /api/artisan/missions, oldest
@@ -32,6 +33,7 @@ export type AvailableMissionsProps = {
   demo?: boolean;
   demoItems?: MissionOffer[];
   /** Existing locked accept action; resolves true only when the server accepted. */
+  acceptanceBlocked?: boolean;
   onAccept(id: string): Promise<boolean>;
   /** Opens the PRIVATE dossier, only after a successful accept (and refresh). */
   onOpenAccepted(id: string): void;
@@ -176,6 +178,7 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
             <div><dt>Demande créée</dt><dd>{dateTime(point.offer.created_at)}</dd></div>
             <div><dt>Distance</dt><dd>{nearest ? `${bandLabel(band)} (approximation entre centres de communes)` : MISSIONS_COPY.noBand}</dd></div>
           </dl>
+          <p className={styles.hint}>{feeNotice()}</p>
           <p className={styles.hint}>L’adresse exacte, le contact et la description sont transmis après acceptation.</p>
           {props.offerExtra?.(point.id)}
           {state.acceptError && !(props.refusalInBanner && state.acceptError === MISSIONS_COPY.acceptFailed) && <p className={styles.error} role="alert" data-available-accept-error="">{state.acceptError}</p>}
@@ -189,7 +192,7 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
         <div className={styles.declineForm} role="group" aria-label="Confirmer l’acceptation">
           <p className={styles.note} role="status">{MISSIONS_COPY.acceptConfirm}</p>
           <div className={styles.actions}>
-            <button type="button" className={styles.primary} disabled={locked} onClick={() => accept(point.id)} data-available-accept-confirm="" autoFocus>
+            <button type="button" className={styles.primary} disabled={locked || props.acceptanceBlocked} onClick={() => accept(point.id)} data-available-accept-confirm="" autoFocus>
               {state.accepting === point.id ? "Acceptation…" : "Oui, accepter la mission"}
             </button>
             <button type="button" className={styles.secondary} disabled={locked} onClick={() => setConfirmingId(null)}>Annuler</button>
@@ -198,7 +201,7 @@ export function AvailableMissionsPanel(props: AvailableMissionsProps) {
       )}
       <div className={styles.actions}>
         {point.phase === "ready" && point.offer && !declining && !confirming && (
-          <button type="button" className={styles.primary} disabled={locked} onClick={() => setConfirmingId(point.id)} data-available-accept="">
+          <button type="button" className={styles.primary} disabled={locked || props.acceptanceBlocked} onClick={() => setConfirmingId(point.id)} data-available-accept="">
             Accepter la mission
           </button>
         )}

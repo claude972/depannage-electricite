@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { isolatedMigrationSql } from "./sql-isolated-migrations.mjs";
@@ -69,6 +70,7 @@ try {
         }),
       ],
     );
+  await testMandates(db, [ids.artisan]);
   async function as(name, sql, args = []) {
     await db.exec("set role authenticated");
     await db.query("select set_config('request.jwt.claim.sub',$1,false)", [

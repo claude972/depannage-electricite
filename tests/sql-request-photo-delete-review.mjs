@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 // R-SRV-16 — deleting a request photo races a mission acceptance. Real migrations in isolated
 // PGlite (one connection: interleavings are replayed step by step, both orders; the shared row
 // lock is checked on the tuple and in the source). Not a live Supabase claim.
@@ -15,6 +16,7 @@ try {
   for (const [actor, role] of [[owner, 'client'], [artisan, 'artisan'], [rival, 'artisan'], [outsider, 'client']])
     await db.query("insert into auth.users(id,raw_user_meta_data,email,email_confirmed_at) values($1,$2,$3,now())",
       [actor.id, { role, full_name: 'Recette ' + role }, actor.id + '@example.invalid']);
+  await testMandates(db, [artisan.id, rival.id]);
   for (const a of [artisan, rival]) {
     await db.query('update public.profiles set artisan_approved=true where id=$1', [a.id]);
     await db.query("insert into public.artisan_profiles(user_id,company_name,siret,address,postal_codes,categories,application_status,available) values($1,'Recette','00000000000000','Recette',array['97200'],array['socket'],'approved',true)", [a.id]);

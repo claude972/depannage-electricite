@@ -27,7 +27,7 @@ test("wording: on site never « payé »; card dated, not a charge, not forever"
   const onSite = bookingPaymentText({ method: "on_site", status: "due_on_site" }, (d) => d);
   assert.match(onSite, /Aucun paiement n’a encore été confirmé/);
   assert.match(onSite, /sur la plateforme/);
-  assert.match(onSite, /ne réglez jamais l’artisan directement/);
+  assert.match(onSite, /en espèces si cette option est proposée/);
   assert.doesNotMatch(onSite, /\bpayé\b/);
   const card = bookingPaymentText({ method: "card_hold", status: "authorization_recorded", checked_at: "2026-11-01" }, (d) => `le ${d}`.replace("le ", ""));
   assert.match(card, /vérifiée le 2026-11-01/);
@@ -69,12 +69,12 @@ test("settlement leaf: mounted only for a completed card-hold booking with an ac
   assert.match(app, /const cardContext = \{ generation: \(\) => guard\.generation\(\), userId: \(\) => userId\.current \};/);
 });
 
-test("after-intervention: client widget on completed|paid replaces the generic line; NO artisan widget; refresh only while not paid", () => {
+test("after-intervention: client widget on completed|paid replaces the generic line; artisan declaration on completed dossiers; refresh only while not paid", () => {
   const client = readFileSync("components/role/client-space.tsx", "utf8");
   assert.match(client, /currentBookingStatus\.payment\.method === "on_site" && \(i\.status === "completed" \|\| \(i\.status === "paid" && payment\?\.status !== "paid"\)\) && \(\s*<OnsiteSettlement[\s\S]*?viewer="client"[\s\S]*?onSettled=\{i\.status === "paid" \? undefined : \(\) => void session\.refresh\(\)\}/);
   assert.match(client, /currentBookingStatus\?\.kind === "booking" && !\(currentBookingStatus\.payment\.method === "on_site" && \(i\.status === "completed" \|\| i\.status === "paid"\)\) && \(\s*<p className=\{styles\.paymentLine\}/, "no contradictory sentence next to the cash widget");
   const artisan = readFileSync("components/role/artisan-space.tsx", "utf8");
-  assert.doesNotMatch(artisan, /<OnsiteSettlement/, "platform-only: no artisan declaration widget for new operations");
+  assert.match(artisan, /live && i.status==="completed" && !i.site_id && <OnsiteSettlement[^>]*viewer="artisan"/);
   assert.doesNotMatch(client, /viewer="artisan"/, "a client never gets the artisan declaration");
 });
 

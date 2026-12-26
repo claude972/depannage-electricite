@@ -51,7 +51,7 @@ test(`parcours interactif client ↔ artisan (démo) à ${width} px : demande �
     await page.waitForTimeout(600);
     const created = await main(page);
     assert.match(created, /Demande enregistrée dans la démonstration/);
-    assert.match(created, /Règlement choisi : Après intervention — paiement sur la plateforme \(démonstration, rien n’est payé\)/);
+    assert.match(created, /Règlement choisi : Après intervention — carte ou espèces selon le dossier \(démonstration, rien n’est payé\)/);
     let s = await store(page);
     const job = s.data.interventions.find((i) => i.description === DESCRIPTION)!;
     assert.ok(job, "stored demo request");
@@ -193,7 +193,7 @@ test("#new connecté : le choix de règlement est proposé après l’adresse ; 
     await phone.fill("+590 690 12 34 56");
     await click(page, "Continuer vers le règlement");
     await page.waitForTimeout(400);
-    assert.match(await main(page), /Après intervention — paiement sur la plateforme/);
+    assert.match(await main(page), /Après intervention — carte ou espèces selon le dossier/);
     assert.match(await main(page), /Empreinte bancaire/);
     await page.locator("[data-booking-send]").click();
     await page.waitForTimeout(300);
@@ -219,7 +219,7 @@ test("#new connecté : le choix de règlement est proposé après l’adresse ; 
     assert.match(again, /Confirmez l’envoi de votre demande/);
     assert.match(again, /12 rue Lamartine, 97200 Fort-de-France/);
     assert.match(again, /\+590690123456/, "contact phone kept after editing the address");
-    assert.match(again, /Après intervention — paiement sur la plateforme/, "payment choice kept");
+    assert.match(again, /Après intervention — carte ou espèces selon le dossier/, "payment choice kept");
     assert.equal((await store(page)).data.interventions.filter((i) => i.description === DESCRIPTION).length, 0, "nothing created between the steps");
     // The edited photo set is what the kept booking now holds.
     await click(page, "Modifier la demande");

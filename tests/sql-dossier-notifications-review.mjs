@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 // Dossier notifications (2026-12-26, migration 20261226110002): recipients of a site dossier, one
 // notification per quote sent, reopened offers and repeated attributions, reason given to the removed
 // artisan, distinct journal entries. Real migrations on an isolated PGlite.
@@ -21,6 +22,7 @@ try {
   for (const n of names)
     await db.query("insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values($1,$2,$3,now())",
       [u[n].id, `${n}@example.test`, JSON.stringify({ full_name: n, role: ["artisan", "second"].includes(n) ? "artisan" : "client" })]);
+  await testMandates(db, [u.artisan.id, u.second.id]);
   await db.query("update public.profiles set role='admin' where id=$1", [u.admin.id]);
   await db.query("update public.profiles set artisan_approved=true where id=any($1)", [[u.artisan.id, u.second.id]]);
   for (const a of [u.artisan, u.second]) {

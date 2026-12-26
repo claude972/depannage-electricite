@@ -11,7 +11,7 @@ export const PAY_EXPLAIN =
   "Le montant à régler comprend le devis accepté et tous les avenants acceptés. Il est calculé par la plateforme et détaillé sur la page de paiement sécurisée avant toute validation.";
 
 export const PAY_UNAVAILABLE =
-  "Le paiement en ligne n’est pas encore disponible sur la plateforme (configuration en cours). Aucun règlement ne peut être lancé pour le moment ; aucun montant n’a été débité.";
+  "Le paiement en ligne n’est pas encore disponible sur la plateforme (configuration en cours). Aucun paiement par carte ne peut être lancé pour le moment. Aucun montant n’a été débité.";
 
 /** Whether the platform can take a card now, from the server only: false = explicitly not configured,
  *  null = not asked, unknown or failed (nothing is claimed). */

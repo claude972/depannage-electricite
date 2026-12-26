@@ -73,7 +73,7 @@ test("p2.6 — payment on the platform is announced with its reserve while it is
   const onSite = { method: "on_site" } as Parameters<typeof bookingPaymentText>[0];
   assert.ok(bookingPaymentText(onSite, String, false, false).endsWith(ONLINE_PAYMENT_NOT_READY));
   assert.doesNotMatch(bookingPaymentText(onSite, String, false, false), /par carte/);
-  for (const ready of [true, null]) assert.match(bookingPaymentText(onSite, String, false, ready), /par carte depuis le suivi du dossier/);
+  for (const ready of [true, null]) assert.match(bookingPaymentText(onSite, String, false, ready), /par carte sur la plateforme ou en espèces si cette option est proposée/);
   assert.equal(bookingPaymentText(onSite, String, true, false), "Demande annulée : aucun paiement n’est dû.");
 });
 

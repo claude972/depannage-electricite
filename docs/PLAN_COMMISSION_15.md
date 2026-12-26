@@ -1,0 +1,9 @@
+# Commission de 15 % — 26 décembre 2026
+
+Décision du propriétaire applicable aux nouveaux règlements. Garder les montants historiques. Pour un paiement en ligne, Stripe Connect prélève la commission sur le règlement du client. L’artisan rembourse séparément les frais de traitement réellement observés sur cette transaction. Aucun supplément pour le client. Pour les espèces, le montant du devis et des avenants acceptés fait foi. La confirmation du client ou la décision motivée de l’administration rend les 15 % exigibles.
+
+Un mandat SEPA souscrit chez Stripe est nécessaire pour accepter de nouvelles missions. Un prélèvement a une référence stable et une seule tentative ouverte. La réception d’un événement signé déclenche une relecture chez Stripe. Un retour navigateur ne prouve rien. En cas d’échec, bloquer les nouvelles missions, laisser l’historique accessible et autoriser une nouvelle tentative explicite. Ne jamais présenter la créance ou un débit en cours comme de l’argent reçu.
+
+Vérifications prévues sur base isolée et avec un prestataire simulé, y compris les refus d’accès, arrondis, doublons, paiements concurrents, contestations, remboursements et échecs. Vérifier séparément le mode test Stripe avant toute activation réelle. Il reste à faire valider les conditions commerciales, les notifications SEPA, le traitement comptable et les éventuels frais propres au recouvrement.
+
+La plateforme avance les frais de carte. Le mandat couvre leur remboursement et le tarif fixe du prélèvement SEPA accepté séparément, limité au tarif enregistré pour la dette. Le script exige le tarif contractuel en mode réel. Les frais variables de recouvrement, de rejet et de litige nécessitent un contrôle distinct. Un client qui ne déclare rien et un artisan qui dissimule un encaissement ne peuvent pas être détectés automatiquement. Voir [les contrôles avant ouverture](lancement/STRIPE_MISE_EN_SERVICE.md).

@@ -1,3 +1,4 @@
+import { MobileDues, DeclareCash } from '@/components/artisan-dues';
 import { quoteSubmission } from '@/lib/intervention-drafts';
 import { useRef, useState } from 'react';
 import { Alert, Linking, Platform, View, type ScrollViewInstance } from 'react-native';
@@ -143,6 +144,7 @@ function DossierScreen() {
   const quotes = data.data?.quotes.status === 'ok' ? data.data.quotes.items : undefined;
   const payments = data.data?.payments.status === 'ok' ? data.data.payments.items : undefined;
   const accepted = quotes?.find(quote => quote.status === 'accepted');
+  const declared = accepted && payments?.find(item=>item.quote_id===accepted.id && item.status==='paid' && item.method==='on_site_declared');
   const amount = job ? dossierAmount(job, quotes, payments) : null;
   const role = artisan ? 'artisan' : owner ? 'client' : 'manager';
   const access = owner || artisan ? data.data?.booking_location : null;
@@ -167,7 +169,7 @@ function DossierScreen() {
         {artisan && settlement && <>
           <Copy selectable>Montant réglé · {euros(settlement.amount_cents)}</Copy>
           <Copy selectable>Commission plateforme ({commissionRate(settlement.fee_bps)}) · − {euros(settlement.fee_cents)}</Copy>
-          <Copy kind="subtitle" selectable>Net à percevoir · {euros(settlement.net_cents)}</Copy>
+          <Copy kind="subtitle" selectable>Net à percevoir avant frais de carte · {euros(settlement.net_cents)}</Copy>
           <Copy kind="muted">{settlementPayout(settlement.transfer)}</Copy>
         </>}
       </Card>}
@@ -184,6 +186,7 @@ function DossierScreen() {
             <PublicLink label="Finalisez ce règlement sur le site" onPress={()=>openPortal('/#detail/'+id)} />
             {portalError && <Copy kind="error">{portalError}</Copy>}
           </> : booking.loading ? <Copy kind="muted">Vérification du règlement…</Copy> : accepted && (stripeMode==='live' ? paymentOptions.data?.live_checkout_available : paymentOptions.data?.test_checkout_available) ? <Action label={stripeMode==='live' ? 'Régler par carte' : 'Régler sur Stripe en mode test'} disabled={busy} onPress={() => pay(accepted.id)} /> : <Copy kind="muted">{paymentOptions.loading ? 'Vérification de la disponibilité du règlement…' : 'Le paiement en ligne est momentanément indisponible. Aucun montant n’a été débité ; réessayez plus tard ou écrivez à l’assistance.'}</Copy>}
+          {!job.site_id && booking.data?.payment.method==='on_site' && <Copy>Avant de régler en espèces, vérifiez que l’artisan peut déclarer ce règlement. Confirmez ou contestez ensuite le montant ici. Ne payez qu’une fois.</Copy>}
           {report && !receipt && <Action secondary label="Consulter et signer le compte rendu" onPress={() => showSection('report')} />}
         </>}
         {artisan && job.status === 'assigned' && <Action label="Préparer le devis" onPress={() => showSection('quotes')} />}
@@ -193,6 +196,9 @@ function DossierScreen() {
         {artisan && job.status === 'completed' && <Copy>L’intervention est terminée. Le règlement du client reste à confirmer par la plateforme ; ce statut ne prouve pas un versement à l’artisan.</Copy>}
         {!owner && !artisan && <Copy>{admin?'Lecture d’administration : participants, réaffectation et journal figurent ci-dessous.':'Consultez les informations autorisées du dossier ci-dessous.'}</Copy>}
       </Card>}
+      {token && auth && artisan && job.status==='completed' && !job.site_id && <DeclareCash key={auth.user.id+id} token={token} id={id} onSaved={reload}/>}
+      {token && auth && artisan && job.status==='paid' && <MobileDues key={auth.user.id+id} token={token} actor={auth.user.id} interventionId={id}/>}
+      {token && auth && owner && !job.site_id && declared && <MobileDues key={auth.user.id+id} token={token} actor={auth.user.id} interventionId={id} cashAmount={declared.total_cents}/>}
       {owner && accepted && token && auth && <PaymentReturnStatus key={accepted.id+':'+returnEpoch} id={id} actor={auth.user.id} token={token} quote={accepted.id} fromLink={params.retourPaiement==='1'} onPaid={reload} />}
       {counterpart&&<Card>
         <Copy kind="subtitle">{owner?'Votre artisan':'Client'}</Copy>

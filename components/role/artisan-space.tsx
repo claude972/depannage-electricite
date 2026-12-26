@@ -7,6 +7,9 @@ import { PayoutAccountStatus, PayoutWarning } from "../app/payout-account-status
 // Artisan space (role "artisan"). Presentational: every mutation goes through `session`.
 // Master references: M35 (shell + dashboard), M67 (offer), M34 (quote), M14 (documents),
 // M65 (application), M36 (profile). Structure is reproduced, example figures are not.
+import { feeNotice } from "../../shared/artisan-dues-ui";
+import { ArtisanDues } from "./artisan-dues";
+import { OnsiteSettlement } from "./onsite-settlement";
 import { PaymentLinkPanel } from "./payment-link";
 import {
   Fragment,
@@ -1365,8 +1368,10 @@ function Missions({ session, declinedIds, onDeclined, availability, available = 
         </details>
       )}
       {segment === "available" && (
+        <ArtisanDues role="artisan" context={session.mutationContext} demo={demo}>{allowed =>
         <AvailableMissionsPanel
           key={`${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}|${demo ? "demo" : "live"}|${confirmed?.rev ?? 0}|${shownOrder}|${demo ? "-" : String(available)}`}
+          acceptanceBlocked={!allowed}
           order={shownOrder}
           nearestAvailable={!demo && confirmed?.active === true}
           radiusVersion={confirmed?.version ?? null}
@@ -1384,7 +1389,7 @@ function Missions({ session, declinedIds, onDeclined, availability, available = 
           onDecline={(id, reason) => session.operate(id, { action: "decline_offer", reason })}
           onDeclined={onDeclined}
           offerExtra={demo ? undefined : (id) => <OfferPhotoGallery interventionId={id} context={session.mutationContext} />}
-        />
+        />}</ArtisanDues>
       )}
       {segment === "available" && demo && hidden > 0 && (
         <p className={styles.sectionNote}>
@@ -1613,6 +1618,7 @@ function OfferView({
           <OfferPhotoGallery interventionId={i.id} context={session.mutationContext} />
         </section>
       )}
+      <p className={styles.sectionNote}>{feeNotice()}</p>
       {blocked && (
         <div className="alert warning" role="status">
           <Icon name="shield" />
@@ -1629,14 +1635,15 @@ function OfferView({
         </div>
       )}
       <div className={styles.offerActions}>
+        <ArtisanDues role="artisan" context={session.mutationContext} demo={session.mode==="demo"}>{allowed =>
         <ConfirmAction
           label={session.busy ? "Acceptation…" : "Accepter la mission"}
           message={MISSIONS_COPY.acceptConfirm}
           confirmLabel="Oui, accepter la mission"
           className={`button primary large ${styles.block}`}
-          busy={session.busy || blocked}
+          busy={session.busy || blocked || !allowed}
           onConfirm={() => session.action(i.id, "accept_mission")}
-        />
+        />}</ArtisanDues>
         {!declining ? (
           <button
             type="button"
@@ -1855,8 +1862,8 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
         </div>
         <aside className={styles.dossierSide}>
           <ParticipantsPanel ops={ops} pending={pending} state={state} />
-          {/* Platform-only payment: no artisan declaration of a payment received on site. The
-              payment panel below shows the state (and keeps historical declarations honest). */}
+          {live && i.status==="completed" && !i.site_id && <OnsiteSettlement key={scope} viewer="artisan" interventionId={i.id} context={session.mutationContext} onSettled={()=>void session.refresh()} />}
+          {live && i.status==="paid" && <ArtisanDues role="artisan" context={session.mutationContext} interventionId={i.id} />}
           {["completed", "paid"].includes(i.status) && (
             <PaymentPanel session={session} intervention={i} />
           )}
@@ -2811,7 +2818,7 @@ function PaymentPanel({ session, intervention: i }: { session: Session; interven
   } else {
     tag = <Tag tone="neutral">Règlement attendu du client</Tag>;
     awaiting = true;
-    text = "Le client règle le devis accepté (avenants acceptés compris) sur la plateforme après l’intervention, par carte depuis le suivi du dossier ; vous pouvez lui transmettre le lien de suivi ci-dessous. N’acceptez aucun paiement direct : espèces, terminal ou virement personnel.";
+    text = "Le montant à régler comprend les avenants acceptés. Envoyez le lien de suivi pour un règlement par carte. Les frais réels de traitement Stripe vous sont refacturés séparément par prélèvement SEPA. Si le client règle en espèces, déclarez les fonds reçus dans ce dossier lorsque cette option est disponible.";
   }
   return (
     <section className="panel" aria-labelledby="dossier-payment">
@@ -2839,7 +2846,7 @@ function PaymentPanel({ session, intervention: i }: { session: Session; interven
             <dd data-artisan-commission="">− {money(settlement.feeCents)}</dd>
           </div>
           <div>
-            <dt>Net à percevoir</dt>
+            <dt>Net à percevoir avant frais de carte</dt>
             <dd data-artisan-net="">{money(settlement.netCents)}</dd>
           </div>
         </dl>
@@ -3489,6 +3496,7 @@ function Application({
         title="Dossier de candidature"
         subtitle="Les informations examinées par l’opérateur avant de vous confier des missions."
       />
+      <p className={styles.sectionNote}>{feeNotice()} Un mandat SEPA est obligatoire avant d’accepter une mission.</p>
       {pending ? (
         <Loader label="Lecture de votre dossier…" />
       ) : !dossier ? (
@@ -4095,6 +4103,7 @@ function Profile({
   return (
     <>
       <PageTitle title="Profil artisan" />
+      {session.mode==="live" && <ArtisanDues role="artisan" context={session.mutationContext} onOpen={id=>session.openIntervention(id)} />}
       {artisan && typeof artisan.capacity_version === "number" && session.mode === "live" && onReload && (
         <CapacityPreference artisan={artisan} onCommand={onCommand} onReload={onReload} reloading={pending} />
       )}

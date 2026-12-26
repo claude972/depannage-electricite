@@ -10,6 +10,7 @@ poser() { # nom, description, moment, commande
 poser sauvegarde "sauvegarde chiffrée" "*-*-* 03:20:00 America/Martinique" "$ICI/sauvegarder.sh"
 poser essai-restauration "essai de restauration" "Sun *-*-* 04:20:00 America/Martinique" "$ICI/restaurer.sh"
 poser surveillance "surveillance" "*:0/5" "$ICI/surveiller.sh"
+poser commissions "commissions et frais artisans" "*:0/5" "$ICI/commissions.sh"
 systemctl daemon-reload
-systemctl enable --now domdepannage-sauvegarde.timer domdepannage-essai-restauration.timer domdepannage-surveillance.timer
+systemctl enable --now domdepannage-sauvegarde.timer domdepannage-essai-restauration.timer domdepannage-surveillance.timer domdepannage-commissions.timer
 echo "✓ Tâches automatiques : sauvegarde chaque nuit, essai de restauration chaque dimanche, surveillance toutes les 5 minutes"

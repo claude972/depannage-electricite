@@ -12,6 +12,7 @@ export const EVENEMENTS_FINANCIERS = [
 ];
 export const EVENEMENTS_PLATEFORME = [
   "checkout.session.completed", "checkout.session.async_payment_succeeded", "checkout.session.async_payment_failed", "checkout.session.expired",
+  "mandate.updated", "payment_intent.succeeded", "payment_intent.payment_failed", "payment_intent.canceled", "charge.refunded",
   "refund.created", "refund.updated", "refund.failed",
   ...EVENEMENTS_FINANCIERS,
 ];

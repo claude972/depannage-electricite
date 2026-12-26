@@ -6,9 +6,11 @@ import type { BillingSubject, ContractState, Dispute, DisputeOutcome, FinanceCon
 import { orderReference } from "../../../shared/order-reference";
 import { COMMISSION_CEILING_BPS, COMMISSION_CEILING_MESSAGE } from "../../../shared/commission-ceiling";
 import { COMMISSION_NOT_CONFIGURED, outstandingEstimate, refundExecutionMessage } from "../../../lib/features/platform-operations/config";
-import { ApiRequestError } from "../../app/api";
+import { api, ApiRequestError } from "../../app/api";
+import { z } from "zod";
 import { PLATFORM_MFA_MESSAGE, platformMfaRequired } from "../../../shared/platform-mfa";
 import { PlatformMfaPanel, PlatformMfaStepUp } from "./platform-mfa-panel";
+import { ArtisanDues } from "../../role/artisan-dues";
 import { PendingPayments } from "./pending-payments";
 import { RefundExecutionPanel } from "../refund-execution/refund-execution-panel";
 import { ReconciliationPanel } from "../finance-reconciliation/reconciliation-panel";
@@ -23,8 +25,8 @@ import styles from "./platform-operations.module.css";
 import { TAX_RATE_OPTIONS, isTaxRate, parseTaxRateInput, taxRateLabel, type TaxRate } from "../../app/tax-rate";
 
 export type PlatformFinanceViewProps = { state: ContractState; unavailableMessage: string; scope: PlatformViewScope; client: PlatformClient; context: ReconciliationContext; demo?: PlatformDemo; onNavigate?: (view: string, param?: string) => void };
-type Tab = "overview" | "pending" | "ledger" | "invoices" | "refunds" | "disputes" | "observations" | "proofs" | "subscriptions" | "settings";
-const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Vérification des comptes" }, { id: "pending", label: "Paiements en attente" }, { id: "ledger", label: "Écritures" }, { id: "invoices", label: "Factures et avoirs" }, { id: "refunds", label: "Remboursements" }, { id: "disputes", label: "Litiges" }, { id: "observations", label: "Observations du prestataire" }, { id: "proofs", label: "Preuves" }, { id: "subscriptions", label: "Abonnements" }, { id: "settings", label: "Paramètres" }];
+type Tab = "overview" | "dues" | "pending" | "ledger" | "invoices" | "refunds" | "disputes" | "observations" | "proofs" | "subscriptions" | "settings";
+const TABS: { id: Tab; label: string }[] = [{ id: "overview", label: "Vérification des comptes" }, { id: "pending", label: "Paiements en attente" }, { id: "ledger", label: "Écritures" }, { id: "dues", label: "Commissions et frais artisans" }, { id: "invoices", label: "Factures et avoirs" }, { id: "refunds", label: "Remboursements" }, { id: "disputes", label: "Litiges" }, { id: "observations", label: "Observations du prestataire" }, { id: "proofs", label: "Preuves" }, { id: "subscriptions", label: "Abonnements" }, { id: "settings", label: "Paramètres" }];
 const DEMO_NOTE = "Mode démonstration : aucune action n’est envoyée.";
 const KIND_LABEL: Record<LedgerEntry["entry_kind"], string> = { payment_settled: "Règlement enregistré", commission_estimated: "Commission estimée (non prélevée)", commission_withheld: "Commission prélevée (confirmée)", refund_settled: "Remboursement confirmé" };
 const MISSING_LABEL: Record<string, string> = { billing_contact: "coordonnées de facturation manquantes", payment_not_settled: "paiement non confirmé", quote_not_accepted: "devis non accepté", already_issued: "facture déjà émise pour ce paiement", artisan_company_name: "raison sociale de l’artisan manquante", artisan_siret: "SIRET de l’artisan manquant", artisan_legal_status: "forme juridique de l’artisan manquante", artisan_address: "adresse de l’artisan manquante", artisan_identity: "identité légale de l’artisan incomplète", platform_issuer: "émetteur plateforme non configuré", platform_commission_vat_rate: "taux de TVA de commission non configuré", commission_not_confirmed: "commission non confirmée par le prestataire de paiement", payment_total_mismatch: "montant du règlement incohérent avec le devis", amendment_snapshot_mismatch: "versions des avenants à vérifier", invoice_mixed_tax_rates: "plusieurs taux de TVA : une facture adaptée est nécessaire", invoice_lines_limit: "trop de lignes pour ce document", invoice_tax_rounding_mismatch: "arrondi de TVA à vérifier", amendment_invalid: "avenant non exploitable" };
@@ -78,7 +80,7 @@ export function ConfirmBox({ title, summary, confirmLabel, busy, onConfirm, onCa
 
 // ---- F4: ledger basis — allowlisted business keys only, provider ids never shown ----------------
 const SOURCE_LABEL: Record<string, string> = { payments: "règlement enregistré", provider_event: "confirmé par le prestataire de paiement" };
-const RATE_SOURCE_LABEL: Record<string, string> = { platform_setting: "paramètre plateforme" };
+const RATE_SOURCE_LABEL: Record<string, string> = { platform_setting: "paramètre enregistré à l’époque", checkout_snapshot: "taux enregistré lors du paiement en ligne", hold_snapshot: "taux enregistré lors de l’empreinte bancaire" };
 const BASIS_LABELS: Record<string, { label: string; format: (v: unknown) => string | null }> = {
   // Own-property lookups only: inherited names (« __proto__ », « constructor »…) are never labels.
   source: { label: "Origine", format: (v) => (typeof v === "string" && Object.prototype.hasOwnProperty.call(SOURCE_LABEL, v) && SOURCE_LABEL[v]) || null },
@@ -152,7 +154,7 @@ function Inner({ scope, client, context, demo, onNavigate }: PlatformFinanceView
       {scope.authority.canWrite && !ctx.canWrite && !demo && <ReadOnly reason="votre habilitation Finance ne permet pas de modifier." />}
       {demo && <p className={styles.alert}>{DEMO_NOTE}</p>}
       <ConfigNotices config={me.data.config} />
-      <div className={styles.tabs} role="tablist" aria-label="Sections finance">{TABS.filter((t) => (t.id !== "settings" || me.data?.super_admin) && (t.id !== "observations" || demo || me.data?.super_admin || me.data?.scopes.includes("finance_read")) && (t.id !== "subscriptions" || demo || me.data?.super_admin || me.data?.scopes.includes("finance_read")) && (t.id !== "proofs" || demo || me.data?.super_admin || me.data?.scopes.includes("finance_read"))).map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={styles.tab} onClick={() => { setTab(t.id); notify(null); }}>{t.label}</button>)}</div>
+      <div className={styles.tabs} role="tablist" aria-label="Sections finance">{TABS.filter((t) => (t.id !== "dues" || demo || me.data?.super_admin || me.data?.scopes.includes("finance_read")) && (t.id !== "settings" || me.data?.super_admin) && (t.id !== "observations" || demo || me.data?.super_admin || me.data?.scopes.includes("finance_read")) && (t.id !== "subscriptions" || demo || me.data?.super_admin || me.data?.scopes.includes("finance_read")) && (t.id !== "proofs" || demo || me.data?.super_admin || me.data?.scopes.includes("finance_read"))).map((t) => <button key={t.id} type="button" role="tab" aria-selected={tab === t.id} className={styles.tab} onClick={() => { setTab(t.id); notify(null); }}>{t.label}</button>)}</div>
       {message && <p className={message.kind === "ok" ? styles.success : styles.error} role={message.kind === "ok" ? "status" : "alert"}>{message.text}</p>}
       {/* securite.3 — any tab may be asked for the code: the panel stays above the current tab and
           the typed values below are kept. */}
@@ -163,6 +165,7 @@ function Inner({ scope, client, context, demo, onNavigate }: PlatformFinanceView
       }} />}
       {tab === "overview" && <Overview ctx={ctx} />}
       {tab === "pending" && <PendingPayments ctx={ctx} />}
+      {tab === "dues" && (demo || me.data.super_admin || me.data.scopes.includes("finance_read")) && <ArtisanDues role="admin" demo={Boolean(demo)} context={context} canWrite={canWrite && !ctx.busy} onMfa={()=>setMfaRequired(true)} onOpen={onNavigate ? id=>onNavigate("intervention",id) : undefined} />}
       {tab === "ledger" && <Ledger ctx={ctx} />}
       {tab === "invoices" && <Invoices ctx={ctx} />}
       {tab === "refunds" && <Refunds ctx={ctx} />}
@@ -204,12 +207,12 @@ function Overview({ ctx }: { ctx: Ctx }) {
   return (
     <>
       <Panel title="Paiements et écritures" intro={`Comptes exacts au ${dateTime(r.generated_at)}. Les montants sont TTC, en euros.`}
-        action={ctx.canWrite && <button type="button" className={`${styles.button} ${styles.primary}`} disabled={ctx.busy} onClick={() => ctx.act(() => ctx.client.command.reconcile({ limit: 200 }), "Vérification faite ; le taux appliqué est celui des paramètres. Les déclarations sur place restent des déclarations, pas des preuves bancaires.", data.reload)}>Inscrire les règlements manquants</button>}>
+        action={ctx.canWrite && <button type="button" className={`${styles.button} ${styles.primary}`} disabled={ctx.busy} onClick={() => ctx.act(() => ctx.client.command.reconcile({ limit: 200 }), "Vérification terminée. Les commissions sont calculées au taux enregistré pour chaque règlement. Les espèces sont suivies dans Commissions et frais artisans.", data.reload)}>Inscrire les règlements manquants</button>}>
         <div className={styles.strip}>
-          <Stat label="Paiements réglés" value={`${r.payments.paid_count} · ${money(r.payments.paid_cents)}`} note={`Inclut les règlements déclarés reçus sur place par l’artisan (pas une preuve bancaire). En attente : ${r.payments.pending_count} · échoués : ${r.payments.failed_count} · tentatives échouées : ${r.payments.failed_attempts}`} />
-          <Stat label="Règlements au registre" value={`${r.ledger.settled_count} · ${money(r.ledger.settled_cents)}`} note={r.ledger.missing_settlement ? `${r.ledger.missing_settlement > 1 ? `${r.ledger.missing_settlement} règlements confirmés pas encore inscrits` : "1 règlement confirmé pas encore inscrit"} au registre. Cette vérification traite jusqu’à 200 règlements à la fois. S’il en reste, consultez le journal d’audit pour vérifier les éventuels conflits avant de relancer.` : "Tous les règlements sont inscrits. Le registre peut inclure des déclarations sur place, qui ne sont pas une preuve bancaire."} />
+          <Stat label="Paiements réglés" value={`${r.payments.paid_count} · ${money(r.payments.paid_cents)}`} note={`Règlements par carte uniquement. En attente : ${r.payments.pending_count} · échoués : ${r.payments.failed_count} · tentatives échouées : ${r.payments.failed_attempts}`} />
+          <Stat label="Règlements au registre" value={`${r.ledger.settled_count} · ${money(r.ledger.settled_cents)}`} note={r.ledger.missing_settlement ? `${r.ledger.missing_settlement > 1 ? `${r.ledger.missing_settlement} règlements confirmés pas encore inscrits` : "1 règlement confirmé pas encore inscrit"} au registre. Cette vérification traite jusqu’à 200 règlements à la fois. S’il en reste, consultez le journal d’audit pour vérifier les éventuels conflits avant de relancer.` : "Tous les règlements par carte sont inscrits. Les anciennes déclarations sur place ne prouvent pas un encaissement bancaire."} />
           <Stat label="Écarts de montant" value={String(r.ledger.amount_mismatches)} note="Écritures dont le montant ou la devise diffère du paiement." />
-          <Stat label="Commission estimée (non prélevée)" value={`${estimate.count} · ${money(estimate.cents)}`} note={`${r.commission_setting ? `Au taux ${(r.commission_setting.bps / 100).toFixed(2)} % (version ${r.commission_setting.version}).` : COMMISSION_NOT_CONFIGURED}${estimate.superseded ? ` Hors ${estimate.superseded.count} ${estimate.superseded.count > 1 ? "estimations" : "estimation"} du registre (${money(estimate.superseded.cents)}) portant sur des règlements dont la commission est déjà prélevée et confirmée.` : ""}`} />
+          <Stat label="Commission estimée (non prélevée)" value={`${estimate.count} · ${money(estimate.cents)}`} note={`Taux enregistré pour chaque transaction.${estimate.superseded ? ` Hors ${estimate.superseded.count} ${estimate.superseded.count > 1 ? "estimations" : "estimation"} du registre (${money(estimate.superseded.cents)}) portant sur des règlements dont la commission est déjà prélevée et confirmée.` : ""}`} />
           <Stat label="Commission prélevée (confirmée)" value={`${r.ledger.commission_withheld_count} · ${money(r.ledger.commission_withheld_cents)}`} note={`Connue seulement après confirmation du prestataire de paiement.${r.ledger.refund_settled_count > 0 ? " Montant prélevé à l’origine : la part de commission éventuellement restituée par le prestataire lors d’un remboursement n’en est pas déduite ici ; elle figure dans les observations du prestataire « à examiner »." : ""}`} />
           <Stat label="Remboursements confirmés" value={`${r.ledger.refund_settled_count} · ${money(r.ledger.refund_settled_cents)}`} note={r.ledger.refund_settled_count > 0 ? "Confirmés par le prestataire de paiement. Le transfert à l’artisan et la commission sont ajustés par le prestataire selon la politique de remboursement en vigueur." : undefined} />
         </div>
@@ -368,14 +371,59 @@ export function ReadinessResult({ readiness, paymentId, paymentLabel, busy, onIs
     </div>
   );
 }
-function IssueForm({ ctx, onIssued, onBilling }: { ctx: Ctx; onIssued: () => void; onBilling: (subject: BillingSubject) => void }) {
+const cashInvoiceRows = z.object({ payments: z.array(z.object({
+  payment_id: z.uuid(), intervention_id: z.uuid(), amount_cents: z.number().int().positive(),
+  paid_at: z.iso.datetime({ offset: true }),
+})) });
+export async function readCashInvoicePayments(read: (path:string)=>Promise<unknown> = api) {
+  const result = cashInvoiceRows.safeParse(await read("/api/artisan-dues?invoice=1"));
+  if (!result.success) throw Error("Les commissions en espèces n’ont pas pu être vérifiées.");
+  return result.data.payments.map(row=>({
+    id: row.payment_id,
+    label: `${orderReference(row.intervention_id)} · ${money(row.amount_cents)} hors frais SEPA · ${dateTime(row.paid_at)}`,
+  }));
+}
+
+// Exclusive to commission invoices. A cash declaration never enters the card/refund picker.
+function CashInvoicePicker({ctx,value,error,onPick}:{
+  ctx:Ctx; value:string; error:string; onPick:(id:string,label:string)=>void;
+}) {
+  const list=useLoad(async()=>{
+    try { return await readCashInvoicePayments(); }
+    catch(issue) {
+      if (issue instanceof ApiRequestError && platformMfaRequired(issue.status,issue))
+        await ctx.act(async()=>{throw issue;},"");
+      throw issue;
+    }
+  },[ctx.scopeKey,ctx.mfaPending]);
+  if (list.error) return <ErrorBox message={list.error} onRetry={list.reload}/>;
+  if (list.loading) return <Loading label="Lecture des commissions prélevées…"/>;
+  if (!list.data?.length) return <Message>Aucune commission sur espèces avec prélèvement confirmé.</Message>;
+  return <Field full label="Commission sur espèces prélevée" error={error} hint="Le montant facturable exclut les frais de prélèvement SEPA.">
+    <select value={value} disabled={ctx.busy} data-cash-invoice-picker="" onChange={event=>{
+      const choice=list.data?.find(row=>row.id===event.target.value);
+      onPick(choice?.id??"",choice?.label??"");
+    }}>
+      <option value="">Sélectionner…</option>
+      {list.data.map(row=><option key={row.id} value={row.id}>{row.label}</option>)}
+    </select>
+  </Field>;
+}
+export function IssueForm({ ctx, onIssued, onBilling }: { ctx: Ctx; onIssued: () => void; onBilling: (subject: BillingSubject) => void }) {
   const [basis, setBasis] = useState<"service" | "platform_commission">("service"); const [paymentId, setPaymentId] = useState(""); const [error, setError] = useState(""); const [requestId, setRequestId] = useState(newRequestId);
   const [paymentLabel, setPaymentLabel] = useState("");
+  const [cashInvoice,setCashInvoice] = useState(false);
   // Readiness is bound to the exact target it was requested for (payment, basis, scope); a late result for another target is discarded.
   const [model, setModel] = useState(EMPTY_READINESS);
   const [confirm, setConfirm] = useState<Confirmation<{ request_id: string; basis: typeof basis; payment_id: string }>>(null);
   const target = (): ReadinessTarget => ({ payment_id: paymentId.trim().toLowerCase(), basis, scope_key: ctx.scopeKey });
   const onInput = (next: { basis?: typeof basis; paymentId?: string }) => { setConfirm(null); const b = next.basis ?? basis, p = next.paymentId ?? paymentId; if (next.basis) setBasis(next.basis); if (next.paymentId !== undefined) setPaymentId(next.paymentId); setModel((m) => readinessReduce(m, { type: "input", target: { payment_id: p.trim().toLowerCase(), basis: b, scope_key: ctx.scopeKey } })); };
+  function selectPayment(id:string,label:string) {
+    setPaymentLabel(label); setError(""); onInput({paymentId:id});
+  }
+  function changeSource(nextBasis:typeof basis, cash:boolean) {
+    setCashInvoice(cash);setError("");setPaymentLabel("");onInput({basis:nextBasis,paymentId:""});
+  }
   const check = () => {
     if (!UUID_RE.test(paymentId.trim())) { setError("Choisissez le dossier réglé."); return; }
     setError(""); setConfirm(null); const t = target(), fingerprint = readinessFingerprint(t);
@@ -389,8 +437,16 @@ function IssueForm({ ctx, onIssued, onBilling }: { ctx: Ctx; onIssued: () => voi
   return (
     <Panel title="Émettre une facture" intro="Vérifiez d’abord les conditions ; rien n’est inventé pour les données manquantes.">
       <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); check(); }}>
-        <Field label="Base"><select value={basis} disabled={ctx.busy} onChange={(e) => onInput({ basis: e.target.value as typeof basis })}><option value="service">Prestation (émetteur : artisan)</option><option value="platform_commission">Commission (émetteur : plateforme)</option></select></Field>
-        <PaymentPicker ctx={ctx} value={paymentId} disabled={ctx.busy} error={error} onPick={(id, label) => { setPaymentLabel(label); setError(""); onInput({ paymentId: id }); }} />
+        <Field label="Base"><select value={basis} disabled={ctx.busy} onChange={(e) => changeSource(e.target.value as typeof basis,false)}><option value="service">Prestation (émetteur : artisan)</option><option value="platform_commission">Commission (émetteur : plateforme)</option></select></Field>
+        {basis === "platform_commission" && !ctx.demo && <Field label="Origine de la commission">
+          <select value={cashInvoice?"cash":"card"} disabled={ctx.busy} onChange={event=>changeSource(basis,event.target.value==="cash")}>
+            <option value="card">Paiement par carte</option>
+            <option value="cash">Espèces avec prélèvement confirmé</option>
+          </select>
+        </Field>}
+        {basis === "platform_commission" && cashInvoice && !ctx.demo
+          ? <CashInvoicePicker ctx={ctx} value={paymentId} error={error} onPick={selectPayment}/>
+          : <PaymentPicker ctx={ctx} value={paymentId} disabled={ctx.busy} error={error} onPick={selectPayment}/>}
         <div className={`${styles.actions} ${styles.full}`}><button type="submit" className={styles.button} disabled={ctx.busy}>{model.pending ? "Vérification…" : "Vérifier les conditions"}</button></div>
       </form>
       {readiness && bound && !stale && !confirm && (
@@ -613,7 +669,7 @@ export function commissionRateBps(raw: string): { ok: true; bps: number } | { ok
 export function commissionSummary(bps: number, current: number | null, checkout: number | null): string[] {
   const lines = [`Nouveau taux : ${percentInput(bps)} %, soit ${money(bps)} sur un paiement de ${money(10000)}.`, current === null ? "Aucun taux n’était enregistré." : `Taux actuel : ${percentInput(current)} %, soit ${money(current)} sur ${money(10000)}.`];
   if (current !== null && Math.abs(bps - current) >= 500) lines.push("Attention : l’écart avec le taux actuel est important. Vérifiez que ce n’est pas une erreur de saisie.");
-  if (bps === 0) lines.push("Attention : à 0 %, la plateforme n’est plus rémunérée dans les estimations.");
+  if (bps === 0) lines.push("Attention, le taux de référence sera de 0 %.");
   lines.push(checkout === null ? "Le taux prélevé sur les paiements par carte se règle à part : il n’est pas modifié ici." : checkout === bps ? "C’est aussi le taux prélevé aujourd’hui sur les paiements par carte." : `Le taux prélevé sur les paiements par carte reste de ${percentInput(checkout)} % : ce réglage se change à part.`);
   return lines;
 }
@@ -633,7 +689,7 @@ function Settings({ ctx, onSaved }: { ctx: Ctx; onSaved: () => void }) {
   if (!ctx.superAdmin) return <ReadOnly reason="les paramètres sont réservés aux super administrateurs." />;
   return (
     <>
-      <Panel title="Taux de commission de la plateforme" intro="Taux utilisé pour estimer la commission sur les paiements enregistrés. Il est inscrit avec chaque écriture ; les écritures déjà faites ne changent pas.">
+      <Panel title="Taux de commission de la plateforme" intro="Ce paramètre de référence ne modifie ni le taux prélevé par carte ni les commissions historiques. Chaque transaction conserve son taux.">
         <form className={styles.form} noValidate onSubmit={(e) => {
           e.preventDefault();
           const parsed = commissionRateBps(rate);

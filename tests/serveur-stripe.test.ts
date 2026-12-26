@@ -56,7 +56,7 @@ test("paiement.7 : clé de test acceptée ⇒ fichier 600 complet, mode noté da
   assert.equal(value(r.secrets, "STRIPE_WEBHOOK_SECRET"), "whsec_FAKEPLATFORM01");
   assert.equal(value(r.secrets, "STRIPE_CONNECT_WEBHOOK_SECRET"), "whsec_FAKECONNECT001");
   assert.equal(value(r.secrets, "STRIPE_LIVE_PAYMENTS_ENABLED"), "false");
-  assert.equal(value(r.env, "PLATFORM_FEE_BPS"), "1000");
+  assert.equal(value(r.env, "PLATFORM_FEE_BPS"), "1500");
   assert.equal(value(r.secrets, "STRIPE_CONNECT_COUNTRY"), "FR");
   assert.equal(value(r.secrets, "AUTRE_REGLAGE"), "conserve");
   assert.equal(r.secrets!.split("STRIPE_SECRET_KEY=").length - 1, 1);
@@ -81,17 +81,18 @@ test("paiement.7 : clé mal formée ou refusée par Stripe ⇒ rien n’est écr
 });
 
 test("paiement.7 : la clé réelle demande le mot REEL ; commission et remboursements viennent des réponses", () => {
-  const r = run([LIVE_KEY, "REEL", "fr", "12,5", "o", "n"], { bps: "1000" });
+  const r = run([LIVE_KEY, "REEL", "fr", "15", "o", "n", "25"], { bps: "1000" });
   assert.equal(r.status, 0, r.out);
   assert.equal(value(r.secrets, "STRIPE_LIVE_PAYMENTS_ENABLED"), "true");
-  assert.equal(value(r.env, "PLATFORM_FEE_BPS"), "1250");
+  assert.equal(value(r.secrets, "ARTISAN_SEPA_FEE_CENTS"), "25");
+  assert.equal(value(r.env, "PLATFORM_FEE_BPS"), "1500");
   assert.equal(value(r.secrets, "STRIPE_CONNECT_COUNTRY"), "FR");
   assert.equal(value(r.secrets, "PLATFORM_REFUND_REVERSE_TRANSFER"), "true");
   assert.equal(value(r.secrets, "PLATFORM_REFUND_APPLICATION_FEE"), "false");
   assert.match(value(r.secrets, "PLATFORM_REFUND_POLICY_VERSION")!, /^\d{4}-\d{2}-\d{2}$/);
   assert.match(r.log, /SQL set_stripe_mode\(true,false\)/);
   assert.match(r.out, /Finance signalera un écart/);
-  for (const bad of ["51", "abc", "100"]) { const refused = run([TEST_KEY, "", bad]); assert.equal(refused.status, 1); assert.equal(refused.secrets, null); }
+  for (const bad of ["10", "12,5", "51", "abc", "100"]) { const refused = run([TEST_KEY, "", bad]); assert.equal(refused.status, 1); assert.equal(refused.secrets, null); }
 });
 
 test("paiement.o1 : du test au réel avec des comptes de test ⇒ explication, OUI, sauvegarde, puis remise à zéro", () => {
@@ -99,7 +100,7 @@ test("paiement.o1 : du test au réel avec des comptes de test ⇒ explication, O
   const refused = run([LIVE_KEY, "REEL", "non"], { state: "false 3 1", secrets: before });
   assert.equal(refused.status, 1); assert.equal(refused.secrets, before); assert.doesNotMatch(refused.log, /SQL |sauvegarde|DC /);
   assert.match(refused.out, /3 compte\(s\) de versement/); assert.match(refused.out, /1 paiement\(s\)/);
-  const r = run([LIVE_KEY, "REEL", "OUI", "", "", ""], { state: "false 3 1", secrets: before });
+  const r = run([LIVE_KEY, "REEL", "OUI", "", "", "", "0"], { state: "false 3 1", secrets: before });
   assert.equal(r.status, 0, r.out);
   assert.ok(r.log.indexOf("sauvegarde") >= 0 && r.log.indexOf("sauvegarde") < r.log.indexOf("SQL set_stripe_mode(true,true)"));
   // Nouveau mode : les anciens secrets de test ne sont jamais gardés.
@@ -133,7 +134,7 @@ test("paiement.7 : les événements demandés à Stripe sont exactement ceux que
   assert.ok(EVENEMENTS_CONNECT.every((e: string) => financialEventType(e)));
   const route = readFileSync(new URL("../app/api/payments/webhook/route.ts", import.meta.url), "utf8") + readFileSync(new URL("../lib/payment-events.ts", import.meta.url), "utf8");
   for (const e of EVENEMENTS_PLATEFORME.filter((e: string) => !financialEventType(e))) assert.ok(route.includes(`"${e}"`), e);
-  assert.equal(EVENEMENTS_PLATEFORME.filter((e: string) => !financialEventType(e)).length, 7);
+  assert.equal(EVENEMENTS_PLATEFORME.filter((e: string) => !financialEventType(e)).length, 12);
   assert.deepEqual(adresses("https://s.example"), { plateforme: "https://s.example/api/payments/webhook", connect: "https://s.example/api/payments/webhook?source=connect" });
 });
 
@@ -193,12 +194,12 @@ test("paiement.7 : création interrompue ⇒ les anciennes destinations restent,
 
 test("paiement.o1 : clé de test posée à la main avant le script ⇒ le passage au réel est reconnu et nettoyé", () => {
   const before = `STRIPE_SECRET_KEY=${TEST_KEY}\n`;
-  const r = run([LIVE_KEY, "REEL", "OUI", "", "", ""], { state: "aucun 2 0", secrets: before, env: "PLATFORM_FEE_BPS=1250\n" });
+  const r = run([LIVE_KEY, "REEL", "OUI", "", "", "", "0"], { state: "aucun 2 0", secrets: before, env: "PLATFORM_FEE_BPS=1250\n" });
   assert.equal(r.status, 0, r.out); assert.match(r.out, /2 compte\(s\) de versement/);
   assert.ok(r.log.indexOf("SQL set_stripe_mode(false,false)") >= 0 && r.log.indexOf("SQL set_stripe_mode(false,false)") < r.log.indexOf("SQL set_stripe_mode(true,true)"));
-  assert.equal(value(r.env, "PLATFORM_FEE_BPS"), "1250", "la commission proposée est celle en place");
+  assert.equal(value(r.env, "PLATFORM_FEE_BPS"), "1500", "le mandat impose 15 % même si un ancien taux est enregistré");
   // Sans clé auparavant : rien à reconnaître, rien n’est effacé.
-  const fresh = run([LIVE_KEY, "REEL", "", "", ""], { state: "aucun 2 0" });
+  const fresh = run([LIVE_KEY, "REEL", "", "", "", "0"], { state: "aucun 2 0" });
   assert.equal(fresh.status, 0, fresh.out); assert.match(fresh.log, /SQL set_stripe_mode\(true,false\)/); assert.doesNotMatch(fresh.log, /\(false,false\)/);
   assert.match(run([], { env: "PLATFORM_FEE_BPS=1250\n", args: ["etat"], state: "false 2 0", secrets: before }).out, /Commission de la plateforme \(%\)\s+: 12,50/);
 });

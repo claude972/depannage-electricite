@@ -1,3 +1,4 @@
+import { MobileDues } from '@/components/artisan-dues';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Action, Card, Copy, ReadState } from './ui';
@@ -59,6 +60,7 @@ function Offers({ actor, token }: { actor: string; token: string }) {
 
   return <Card>
     <Copy kind="subtitle">Offres disponibles</Copy>
+    <MobileDues actor={actor} token={token}>{()=>null}</MobileDues>
     <ReadState loading={(radius.loading && !settled) || first.loading} error={first.error ?? error} onRetry={() => { setError(null); radius.reload(); first.reload(); }} />
     {near && <Copy kind="muted">Plus proches d’abord. Distances approximatives entre centres de communes.</Copy>}
     {radius.data && <Action secondary label={near ? 'Modifier mon rayon de mission' : 'Choisir un rayon de mission'} onPress={() => router.push('/rayon')} />}

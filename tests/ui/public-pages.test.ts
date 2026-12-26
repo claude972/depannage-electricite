@@ -61,7 +61,7 @@ test("aucune valeur légale ou commerciale inventée sur les pages publiques", (
   assert.equal(caught("pricing", URGENCY_RULE.replace(String(URGENCY_SURCHARGE_PERCENT), "30")), true, "another surcharge");
   assert.equal(caught("pricing", `Majoration de nuit : +${URGENCY_SURCHARGE_PERCENT} %`), true, "same percentage, other claim");
   assert.equal(caught("join", NETWORK_COMMISSION_TEXT), false);
-  assert.equal(caught("join", NETWORK_COMMISSION_TEXT.replace(`${PLATFORM_COMMISSION_PERCENT} %`, "15 %")), true, "another commission");
+  assert.equal(caught("join", NETWORK_COMMISSION_TEXT.replace(`${PLATFORM_COMMISSION_PERCENT} %`, "10 %")), true, "another commission");
   assert.equal(caught("pricing", NETWORK_COMMISSION_TEXT), true, "commission outside the join page");
 });
 

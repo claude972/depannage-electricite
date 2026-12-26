@@ -7,7 +7,7 @@
 SECRETS="${SECRETS_SITE:-$FICHIER_SECRETS_SITE}"
 secret() { [ ! -f "$SECRETS" ] || { grep -E "^$1=" "$SECRETS" || true; } | tail -1 | cut -d= -f2-; }
 # La commission se lit dans .env : compose.yaml la donne au site et elle l'emporte sur secrets-site.env.
-commission() { local b; b="$(lire_env PLATFORM_FEE_BPS)"; echo "${b:-1000}"; }
+commission() { local b; b="$(lire_env PLATFORM_FEE_BPS)"; echo "${b:-1500}"; }
 mode_de() { case "$1" in sk_test_*|rk_test_*) echo test ;; sk_live_*|rk_live_*) echo reel ;; *) echo aucun ;; esac; }
 nom_mode() { case "$1" in test|false) echo "test (aucun argent réel)" ;; reel|true) echo "réel" ;; *) echo "aucun" ;; esac; }
 # La clé passe par l'entrée standard ; le programme, lui, n'a rien de secret.
@@ -93,15 +93,14 @@ PAYS="$(printf %s "${PAYS:-$DEFAUT}" | tr a-z A-Z)"
 [[ "$PAYS" =~ ^[A-Z]{2}$ ]] || erreur "Ce pays n'est pas valable (deux lettres, par exemple celles de votre compte Stripe). Rien n'a été modifié."
 
 BPS_REGLAGE="$(sql -At -c "select value->>'bps' from public.platform_settings where key='commission_bps'" 2>/dev/null || true)"
-BPS_DEFAUT="$(lire_env PLATFORM_FEE_BPS)"; BPS_DEFAUT="${BPS_DEFAUT:-${BPS_REGLAGE:-1000}}"
-[[ "$BPS_DEFAUT" =~ ^[0-9]{1,4}$ ]] || BPS_DEFAUT=1000
+BPS_DEFAUT=1500
 POUR_CENT_DEFAUT="$(pour_cent "$BPS_DEFAUT")"
 read -r -p "Commission de la plateforme sur chaque paiement, en % [$POUR_CENT_DEFAUT] : " POUR_CENT
 POUR_CENT="${POUR_CENT:-$POUR_CENT_DEFAUT}"; POUR_CENT="${POUR_CENT/,/.}"
 [[ "$POUR_CENT" =~ ^([0-9]{1,2})(\.([0-9]{1,2}))?$ ]] || erreur "Cette commission n'est pas valable (exemples : 10 ou 12,5). Rien n'a été modifié."
 ENTIER="${BASH_REMATCH[1]}"; DECIMALES="${BASH_REMATCH[3]:-}"; [ ${#DECIMALES} -ne 1 ] || DECIMALES="${DECIMALES}0"
 BPS=$((10#$ENTIER * 100 + 10#${DECIMALES:-0}))
-[ "$BPS" -le 5000 ] || erreur "La commission est plafonnée à 50 %. Rien n'a été modifié."
+[ "$BPS" -eq 1500 ] || erreur "Le mandat et les conditions prévoient 15 %. Rien n’a été modifié."
 [ -z "$BPS_REGLAGE" ] || [ "$BPS_REGLAGE" = "$BPS" ] ||
   echo "⚠ Le réglage de commission de l'application (Administration > Finance) indique $(pour_cent "$BPS_REGLAGE") % : mettez les deux d'accord, sinon Finance signalera un écart."
 
@@ -115,6 +114,15 @@ case "$REPONSE" in
   n|N) REMB=false; REMB_FRAIS=false ;;
   *) erreur "Répondez o, n ou Entrée. Rien n'a été modifié." ;;
 esac
+
+FRAIS_SEPA=0
+if [ "$VIF" = true ]; then
+  echo "Vérifiez votre contrat Stripe. Saisissez exclusivement le tarif fixe par prélèvement SEPA réussi."
+  echo "Si le tarif est variable ou inconnu, interrompez la configuration. Aucune estimation."
+  read -r -p "Frais en centimes, zéro si sans frais : " FRAIS_SEPA
+  [[ "$FRAIS_SEPA" =~ ^[0-9]{1,4}$ ]] || erreur "Tarif SEPA manquant ou invalide."
+  FRAIS_SEPA=$((10#$FRAIS_SEPA))
+fi
 
 # Les deux adresses où Stripe confirme les paiements. Le script les crée lui-même : pas de secret à recopier.
 GARDER_P=non; GARDER_C=non
@@ -140,12 +148,13 @@ fi
 [ "$WH_P" != "$WH_C" ] || erreur "Les deux secrets de signature doivent être différents. Rien n'a été enregistré sur ce serveur."
 echo "✓ Adresses de confirmation prêtes."
 
-GERES='STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET|STRIPE_CONNECT_WEBHOOK_SECRET|STRIPE_LIVE_PAYMENTS_ENABLED|PLATFORM_FEE_BPS|STRIPE_CONNECT_COUNTRY'
+GERES='ARTISAN_SEPA_FEE_CENTS|STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET|STRIPE_CONNECT_WEBHOOK_SECRET|STRIPE_LIVE_PAYMENTS_ENABLED|PLATFORM_FEE_BPS|STRIPE_CONNECT_COUNTRY'
 [ -z "$REMB" ] || GERES="$GERES|PLATFORM_REFUND_POLICY_VERSION|PLATFORM_REFUND_REVERSE_TRANSFER|PLATFORM_REFUND_APPLICATION_FEE"
 umask 077; N="$(mktemp "$SECRETS.XXXXXX")"; trap 'rm -f "$N"' EXIT
 [ ! -f "$SECRETS" ] || { grep -vE "^($GERES)=" "$SECRETS" || true; } > "$N"
 printf 'STRIPE_SECRET_KEY=%s\nSTRIPE_WEBHOOK_SECRET=%s\nSTRIPE_CONNECT_WEBHOOK_SECRET=%s\nSTRIPE_LIVE_PAYMENTS_ENABLED=%s\nSTRIPE_CONNECT_COUNTRY=%s\n' \
   "$CLE" "$WH_P" "$WH_C" "$VIF" "$PAYS" >> "$N"
+printf 'ARTISAN_SEPA_FEE_CENTS=%s\n' "$FRAIS_SEPA" >> "$N"
 [ -z "$REMB" ] || printf 'PLATFORM_REFUND_POLICY_VERSION=%s\nPLATFORM_REFUND_REVERSE_TRANSFER=%s\nPLATFORM_REFUND_APPLICATION_FEE=%s\n' "$(date +%F)" "$REMB" "$REMB_FRAIS" >> "$N"
 # Le mode est noté dans la base : cartes enregistrées proposées au paiement, et ménage au changement de mode.
 [ -z "$A_NOTER" ] || sql -At -c "select public.set_stripe_mode($A_NOTER,false)" >/dev/null || erreur "La base n'a pas pu noter l'ancien mode. Rien n'a été enregistré sur ce serveur."

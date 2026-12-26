@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { isolatedMigrationSql } from "./sql-isolated-migrations.mjs";
@@ -50,6 +51,7 @@ try {
 
  const ids=Object.fromEntries(['artisan','other','client','manager','admin'].map(x=>[x,crypto.randomUUID()]));
  for(const[n,id]of Object.entries(ids)){await q('insert into auth.users(id,raw_user_meta_data)values($1,$2)',[id,JSON.stringify({full_name:'QA',role:'client'})]);await q('update public.profiles set role=$2,artisan_approved=true where id=$1',[id,['artisan','other'].includes(n)?'artisan':n])}
+  await testMandates(db, [ids.artisan,ids.other]);
  async function as(actor,role='authenticated'){await db.exec('reset role');await q("select set_config('request.jwt.claim.sub',$1,false)",[ids[actor]??'']);await db.exec(`set role ${role}`)}
  const deny=async(p,code='42501')=>{await assert.rejects(p,e=>e.code===code);checks++};
  const insert=async(artisan,status,site=null)=>one("insert into public.interventions(client_id,artisan_id,site_id,category,description,address,postal_code,city,urgency,status,estimate_min_cents,estimate_max_cents,created_at)values($1,$2,$3,'panel','QA panne synthétique','QA adresse','97200','QA ville','scheduled',$4,100,200,'2026-11-07T00:00:00.123456Z')returning id v",[ids.client,artisan,site,status]);

@@ -58,6 +58,8 @@ if (dossier?.application_status !== "approved") {
   await app(admin, "/api/admin/artisans", { user_id: artisan.id, command_id: randomUUID(), action: "approve", expected_version: dossier.application_version });
   ok("candidature approuvée par l’administrateur");
 }
+const mandat = await app(artisan, "/api/artisan-dues");
+verifier(mandat.mandate_active === true, "mandat de test SEPA actif requis avant toute mission");
 await app(artisan, "/api/artisan", { action: "set_availability", available: true });
 
 const { intervention } = await app(client, "/api/interventions", { category: "socket", description: "Essai technique : prise qui ne fonctionne plus.", address: "1 rue Fictive", postal_code: "97200", city: "Fort-de-France", urgency: "scheduled", request_id: randomUUID() });

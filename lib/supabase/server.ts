@@ -110,6 +110,8 @@ export function assertOrigin(request: Request) {
     throw new ApiError(403, "Origine de la requête non autorisée.");
 }
 const KNOWN_REFUSALS: Record<string, string> = {
+  "Active debit mandate required": "Un mandat SEPA actif est nécessaire. Ouvrez votre espace artisan pour l’autoriser.",
+  "Unpaid artisan debit": "Un prélèvement a échoué. Régularisez votre situation avant d’accepter une autre mission.",
   "Approval required": "Ce devis doit d’abord être approuvé par votre organisation (règle d’approbation du site). Il pourra ensuite être accepté.",
   "Advanced approval required for exact quote": "Ce devis doit d’abord être approuvé dans le circuit de votre organisation, pour cette version exacte. Il pourra ensuite être accepté.",
   "Créneau déjà occupé": "Ce créneau est déjà occupé dans le planning de l’artisan. Choisissez un autre horaire.",

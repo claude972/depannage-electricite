@@ -57,7 +57,7 @@ test("paiement : 2 choix depuis les options ; carte indisponible désactivée av
   assert.doesNotMatch(radios[0], /disabled/);
   assert.match(radios[1], /disabled=""/);
   const t = text(step);
-  assert.match(t, /Après intervention, sur la plateforme Réglez après les travaux sur notre plateforme, par carte via votre suivi, un lien sécurisé ou un QR code\. Aucun paiement direct à l’artisan\./);
+  assert.match(t, /Après intervention Réglez par carte sur la plateforme ou en espèces si cette option est proposée\. Confirmez les espèces dans votre dossier\./);
   assert.match(t, /Empreinte bancaire Une autorisation sur votre carte, sans débit à la réservation\. Seul le montant du devis accepté pourra être prélevé ensuite\./);
   assert.match(t, /Le paiement par carte n’est pas encore activé\./); // raison du serveur
   assert.doesNotMatch(t.replace("reste non payée", ""), /payé|garanti|numéro de carte|cvc|cryptogramme/i);

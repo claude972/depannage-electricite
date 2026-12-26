@@ -49,8 +49,7 @@ export type BookingDraft = {
   unsent?: true;
   photo_selected?: true;
   /** Guest checkout: the customer's choice. « on_site » (historical code) = pay AFTER the
-   *  intervention ON THE PLATFORM (card via the follow-up, secure link or QR code) — never a direct
-   *  payment to the artisan; « card_hold » = card authorisation (empreinte, NOT a charge).
+   *  intervention by card or in cash when eligible; « card_hold » = card authorisation (empreinte, NOT a charge).
    *  Optional for legacy drafts (then asked again). */
   payment?: PaymentChoice;
   /** PUB-02: indicative estimate version reviewed and sent with THIS request_id (same storage, TTL and
@@ -67,7 +66,7 @@ export type BookingDraft = {
 export const PAYMENT_CHOICES = ["on_site", "card_hold"] as const;
 export type PaymentChoice = (typeof PAYMENT_CHOICES)[number];
 export const PAYMENT_LABEL: Record<PaymentChoice, string> = {
-  on_site: "Après intervention — paiement sur la plateforme",
+  on_site: "Après intervention — carte ou espèces selon le dossier",
   card_hold: "Empreinte bancaire (aucun débit immédiat)",
 };
 

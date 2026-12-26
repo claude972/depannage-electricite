@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -11,6 +12,7 @@ test("booking location is available to the client and current artisan, only on t
     const people = [[requester, "client"], [actor, "artisan"], [assignee, "artisan"], [operator, "client"], [outsider, "client"]];
     for (const [person, role] of people)
       await db.query("insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)", [person.id, person.email, { role, full_name: "Personne de recette" }]);
+    await testMandates(db, [actor.id, assignee.id]);
     await db.query("update public.profiles set role='admin' where id=$1", [operator.id]);
 
     const job = randomUUID(), intent = randomUUID(), pendingIntent = randomUUID(), unrelatedJob = randomUUID();

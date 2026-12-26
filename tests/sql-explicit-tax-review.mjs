@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import { isolatedMigrationSql } from './sql-isolated-migrations.mjs';
 process.on('uncaughtException',error=>{console.error(error.message,error.query||'',error.detail||'');process.exit(1)});
 // Explicit-tax SQL execution. Auth/Storage/cron are simulated, never cloud evidence.
@@ -25,6 +26,7 @@ for(const file of files.filter(n=>!n.includes('explicit_tax_rates')))await apply
 const ids={client:'10000000-0000-4000-8000-000000000001',artisan:'10000000-0000-4000-8000-000000000002',foreign:'10000000-0000-4000-8000-000000000003'};
 for(const[n,id]of Object.entries(ids))await db.query('insert into auth.users(id,raw_user_meta_data,email,email_confirmed_at)values($1,$2,$3,now())',[id,JSON.stringify({role:n==='artisan'?'artisan':'client',full_name:'QA '+n}),n+'@example.invalid']);
 await db.query('update public.profiles set artisan_approved=true where id=$1',[ids.artisan]);await db.query("insert into public.artisan_profiles(user_id,application_status,company_name,siret,address)values($1,'approved','QA artisan','12345678901234','QA adresse synthétique')",[ids.artisan]);
+await testMandates(db, [ids.artisan]);
 let checks=0;function ok(v,m){assert.ok(v,m);checks++;}async function denied(fn,code){await assert.rejects(fn,e=>e.code===code);checks++;}
 async function as(who,sql,args=[]){await db.exec('set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[ids[who]]);try{return await db.query(sql,args);}finally{await db.exec('reset role');}}
 async function job(){return(await db.query("insert into public.interventions(client_id,artisan_id,category,description,address,postal_code,city,urgency,status,estimate_min_cents,estimate_max_cents,report_evidence_required)values($1,$2,'socket','QA panne synthétique','QA adresse fixture','97200','QA ville','scheduled','assigned',10000,20000,false)returning id",[ids.client,ids.artisan])).rows[0].id;}

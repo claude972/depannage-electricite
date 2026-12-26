@@ -1655,13 +1655,16 @@ function ArtisanDossierPanel({
   }
   return <Panel title="Entreprise et dossier">{body}</Panel>;
 }
-/** The rate in force is the versioned Finance setting, never a figure written in the page. */
+/** Show the checkout rate first, with the versioned setting as a fallback. */
 function CommissionRate() {
   const [text, setText] = useState("Lecture du taux…");
   useEffect(() => {
     let active = true;
-    api<{ config: { commission: { setting_bps: number | null } } }>("/api/platform-operations/finance", undefined, "GET").then(
-      ({ config }) => active && setText(config.commission.setting_bps === null ? "Non configuré" : `${(config.commission.setting_bps / 100).toLocaleString("fr-FR")} %`),
+    api<{ config: { commission: { setting_bps: number | null; checkout_bps: number | null } } }>("/api/platform-operations/finance", undefined, "GET").then(
+      ({ config }) => {
+        const rate = config.commission.checkout_bps ?? config.commission.setting_bps;
+        if (active) setText(rate == null ? "Non configuré" : `${(rate / 100).toLocaleString("fr-FR")} %`);
+      },
       () => active && setText("Consultable dans Finance, selon vos habilitations"),
     );
     return () => { active = false; };

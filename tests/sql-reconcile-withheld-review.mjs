@@ -34,8 +34,8 @@ try {
   const ids = Object.fromEntries(["operator", "reader", "client", "artisan"].map((x) => [x, crypto.randomUUID()]));
   for (const [n, id] of Object.entries(ids)) await q("insert into auth.users(id,raw_user_meta_data,email,email_confirmed_at)values($1,$2,$3,now())", [id, JSON.stringify({ role: n === "artisan" ? "artisan" : "client", full_name: "QA" }), n + "@example.invalid"]);
   for (const [who, scopes] of [["operator", ["finance_read", "finance_write"]], ["reader", ["finance_read"]]]) for (const scope of scopes) await q("insert into public.platform_operator_grants(user_id,scope,granted_by)values($1,$2,$1)", [ids[who], scope]);
-  // Audited commission setting, 10 % (owner decision of 21 November 2026).
-  await q("insert into public.platform_settings(key,value,version,updated_by)values('commission_bps','{\"bps\":1000}',1,$1)", [ids.operator]);
+  // Today’s 15 % must never be applied retroactively to a 10 % payment.
+  await q("insert into public.platform_settings(key,value,version,updated_by)values('commission_bps','{\"bps\":1500}',1,$1)", [ids.operator]);
 
   async function paidCheckout(tag, { amount = 12000, bps = 1000, fee = 1200 } = {}) {
     await as(null, null);
@@ -92,6 +92,26 @@ try {
   // ---- 6. The run is audited with the number of skipped payments.
   const audit = await one("select details v from public.platform_audit where action='reconciliation_run' order by created_at desc, id desc limit 1");
   eq(typeof audit.commission_skipped_withheld, "number", "le journal d’audit porte le nombre de paiements à commission déjà prélevée");
+
+  const current = await paidCheckout("New", { bps: 1500, fee: 1800 });
+  const unproven = await paidCheckout("Missing");
+  await q("delete from public.platform_checkouts where id=$1", [unproven.checkout]);
+  run = await reconcile();
+  eq(run.commission_added, 1, "sans preuve du taux, aucune estimation");
+  eq(await kinds(unproven.payment), ["payment_settled"], "aucun taux de substitution");
+  const rates = await q("select amount_cents,basis from public.platform_ledger_entries where payment_id in ($1,$2) and entry_kind='commission_estimated' order by amount_cents", [E.payment, current.payment]);
+  eq(rates.map(r => [r.amount_cents, r.basis.bps, r.basis.rate_source]), [[1085,1000,"checkout_snapshot"], [1800,1500,"checkout_snapshot"]], "taux et origine figés par paiement");
+
+  // The missing checkout is now matched to a paid manual capture. The card rate
+  // is the one frozen on that capture, even though its authorization was larger.
+  await q(`insert into public.guest_settlements(intervention_id,actor_id,quote_id,artisan_id,request_id,session_id,intent_id,
+    authorized_max,amount_cents,amendments,account_id,fee_bps,fee_cents,transfer_cents,status,charge_id,transfer_id,captured_at,paid_at)
+    values($1,$2,$3,$4,gen_random_uuid(),$5,'pi_QA',15000,12000,'[]','acct_QA',1000,1200,10800,'paid','ch_QA','tr_QA',now(),now())`,
+    [unproven.job,ids.client,unproven.quote,ids.artisan,unproven.session]);
+  run = await reconcile();
+  eq(run.commission_added, 1, "une seule estimation pour la capture");
+  eq(await one("select basis v from public.platform_ledger_entries where payment_id=$1 and entry_kind='commission_estimated'", [unproven.payment]),
+    {rate_source:"hold_snapshot",bps:1000,gross_cents:12000}, "assiette de la capture partielle");
 
   console.log(`PASS: manual reconciliation never estimates a commission already withheld (${checks} checks, isolated PostgreSQL, not live Supabase)`);
 } finally { await db.close(); }

@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -12,6 +13,7 @@ test("personal location export covers pending reservations and excludes foreign 
     const people = [[client, "client"], [outsider, "client"], [artisan, "artisan"], [operator, "client"]];
     for (const [person, role] of people)
       await db.query("insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)", [person.id, person.email, { role, full_name: "Personne de recette" }]);
+    await testMandates(db, [artisan.id]);
     await db.query("update public.profiles set role='admin' where id=$1", [operator.id]);
 
     const org = randomUUID(), site = randomUUID();

@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
@@ -10,6 +11,7 @@ test("E25 — a future publication keeps the previously effective quote grid ava
       actor.id, actor.email, { role: "manager", full_name: "Gestionnaire de recette" },
       assignee.id, assignee.email, { role: "artisan", full_name: "Artisan de recette" },
     ]);
+    await testMandates(db, [assignee.id]);
     await db.query("update public.profiles set artisan_approved=true where id=$1", [assignee.id]);
     await db.query("insert into public.artisan_profiles(user_id,application_status) values($1,'approved')", [assignee.id]);
     const site = await asUser(db, actor, "select to_jsonb(public.create_site('Site QA','office','12 rue du Test',0,null)) v");

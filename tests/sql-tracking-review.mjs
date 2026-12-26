@@ -27,6 +27,10 @@ create function pg_temp.t_deny(actor uuid,statement text,expected text,label tex
  perform pg_temp.t_check(code=expected,label||' ['||coalesce(code,'success')||']');end$$;
 ${Object.entries(ids).map(([name,id])=>`insert into auth.users(id,aud,role,email,raw_user_meta_data,email_confirmed_at,created_at,updated_at) values(${q(id)},'authenticated','authenticated',${q('qa-tracking-'+run+'-'+name+'@qa.invalid')},${q(JSON.stringify({full_name:'QA tracking '+name,role:['artisan','former'].includes(name)?'artisan':name==='owner'||name==='viewer'?'manager':'client'}))}::jsonb,now(),now(),now());`).join('\n')}
 update public.profiles set role='admin' where id=${q(ids.admin)};
+update saved_payment_private.checkout_control set live_mode=false;
+insert into public.artisan_mandates(artisan_id,live,session_id,customer_id,method_id,mandate_id,accepted_at)
+ select id,false,'cs_test_'||id,'cus_test_'||id,'pm_test_'||id,'mandate_test_'||id,now()
+ from public.profiles where id in (${q(ids.artisan)},${q(ids.former)});
 do $$declare
  client uuid=${q(ids.client)};other_id uuid=${q(ids.other)};artisan uuid=${q(ids.artisan)};former uuid=${q(ids.former)};admin uuid=${q(ids.admin)};owner_id uuid=${q(ids.owner)};viewer uuid=${q(ids.viewer)};
  a jsonb; s jsonb; job uuid; job2 uuid; site uuid; org uuid; sid uuid=gen_random_uuid(); v integer; point jsonb; now_text text;

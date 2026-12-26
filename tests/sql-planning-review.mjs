@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import { isolatedMigrationSql } from './sql-isolated-migrations.mjs';
 import { completeApplications } from "./artisan-application-fixture.mjs";
 process.on('uncaughtException',error=>{console.error(error.message,error.query||'',error.detail||'',(error.stack||'').split('\n').find(l=>l.includes('sql-planning-review'))||'');process.exit(1)});
@@ -23,6 +24,7 @@ for(const actor of['client','otherClient','manager','delegate','artisan','otherA
  const role=actor.endsWith('rtisan')?'artisan':actor==='manager'||actor==='delegate'?'manager':'client';
  await db.query('insert into auth.users(id,raw_user_meta_data,email,email_confirmed_at) values($1,$2,$3,now())',[ids[actor],JSON.stringify({role,full_name:actor}),`${actor.toLowerCase()}@example.invalid`]);
 }
+await testMandates(db, [ids.artisan, ids.otherArtisan, ids.freshArtisan]);
 await db.query("update public.profiles set role='admin' where id=$1",[ids.admin]);
 async function as(actor,sql,params=[]){await db.exec('set role authenticated');await db.query("select set_config('request.jwt.claim.sub',$1,false)",[ids[actor]??'']);try{return await db.query(sql,params)}finally{await db.exec('reset role');await db.query("select set_config('request.jwt.claim.sub','',false)")}}
 async function scalar(actor,sql,params=[]){return(await as(actor,sql,params)).rows[0].v}

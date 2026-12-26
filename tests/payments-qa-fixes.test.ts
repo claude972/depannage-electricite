@@ -12,12 +12,12 @@ import { formatDateTimeMartinique } from "../lib/features/quote-documents/format
 import { siteAddressParts } from "../components/app/site-address";
 import { showsMobileAppReturn } from "../components/app/mobile-return";
 import { payerMemberLabels } from "../components/features/delegated-payer/member-labels";
-import { PLATFORM_COMMISSION_BPS } from "../shared/commercial-facts";
+
 
 const paid = { status: "paid", total_cents: 13020, method: "stripe" };
 
 test("ART-11 : le détail vient de l’instantané serveur du Checkout réglé (10 % figés), jamais d’un taux recalculé", () => {
-  const s = artisanSettlementFrom(paid, { amount_cents: 13020, fee_bps: PLATFORM_COMMISSION_BPS, fee_cents: 1302, status: "paid" }, null);
+  const s = artisanSettlementFrom(paid, { amount_cents: 13020, fee_bps: 1000, fee_cents: 1302, status: "paid" }, null);
   assert.deepEqual(s, { channel: "checkout", amount_cents: 13020, fee_bps: 1000, fee_cents: 1302, net_cents: 11718, transfer: "with_payment" });
   // Montant différent du paiement confirmé, commission incohérente, Checkout non réglé ⇒ rien.
   assert.equal(artisanSettlementFrom(paid, { amount_cents: 13000, fee_bps: 1000, fee_cents: 1300, status: "paid" }, null), null);

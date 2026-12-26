@@ -55,8 +55,9 @@ services:
       TRUSTED_PROXY: "1"
       APP_ENVIRONMENT: ${APP_ENVIRONMENT:-production}
       # Commission et garantie : décisions du propriétaire (docs/DECISIONS.md). Ces valeurs l'emportent sur
-      # secrets-site.env : les changer dans .env. La garantie n'ouvre qu'une fois ses conditions publiées en base.
-      PLATFORM_FEE_BPS: ${PLATFORM_FEE_BPS:-1000}
+      # secrets-site.env. Commission fixe de 15 %. La garantie n'ouvre qu'une fois ses conditions publiées en base.
+      ARTISAN_COLLECTION_SECRET: ${ARTISAN_COLLECTION_SECRET:-}
+      PLATFORM_FEE_BPS: "1500"
       WARRANTY_REQUESTS_ENABLED: ${WARRANTY_REQUESTS_ENABLED:-true}
       # Invitations et notifications par e-mail : mêmes réglages que les e-mails de compte ; vides, rien ne part.
       SMTP_HOST: ${SMTP_HOST:-}

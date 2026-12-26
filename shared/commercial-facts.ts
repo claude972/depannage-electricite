@@ -22,9 +22,9 @@ export type ValidatedOperatorField = keyof typeof VALIDATED_OPERATOR;
 export const OPERATOR_REGISTRATION = "RCS Fort-de-France";
 export const OPERATOR_MANAGER = "Brafa Claude Thierry";
 
-/** Commission de la plateforme : 10 % (1 000 points de base, valeur attendue de PLATFORM_FEE_BPS). */
-export const PLATFORM_COMMISSION_PERCENT = 10;
-export const PLATFORM_COMMISSION_BPS = 1000;
+/** Commission de la plateforme : 15 % (1 500 points de base, valeur attendue de PLATFORM_FEE_BPS). */
+export const PLATFORM_COMMISSION_PERCENT = 15;
+export const PLATFORM_COMMISSION_BPS = 1500;
 
 /** Zone desservie : Martinique entière, soit tout code postal commençant par 972. */
 export const COVERAGE_POSTAL_PREFIX = "972";
@@ -42,7 +42,7 @@ export const PRICING_RULES: { label: string; text: string }[] = [
 export const URGENCY_NOTICE = `Intervention en urgence : majoration de ${URGENCY_SURCHARGE_PERCENT} %, indiquée sur le devis précis remis avant travaux.`;
 
 /** Conditions du réseau artisans : seule la commission est arrêtée. */
-export const NETWORK_COMMISSION_TEXT = `Commission de la plateforme : ${PLATFORM_COMMISSION_PERCENT} % du montant de l’intervention réglé sur la plateforme.`;
+export const NETWORK_COMMISSION_TEXT = `Commission de la plateforme : ${PLATFORM_COMMISSION_PERCENT} % du montant réglé, par carte ou en espèces, avenants acceptés compris. Les frais réels de traitement par carte sont à la charge de l’artisan. Un mandat SEPA permet de prélever ces frais et les commissions sur les espèces.`;
 
 /** Garantie : phrase vraie que des conditions soient publiées ou non ; rien n’est promis avant leur publication. */
 export const WARRANTY_SUMMARY = "Les conditions de garantie sont celles publiées dans l’aide, rubrique Garantie. Tant qu’aucune n’est publiée, aucune demande de garantie ne peut être déposée.";

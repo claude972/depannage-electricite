@@ -94,7 +94,7 @@ export default function Profile() {
         {profile.role === 'artisan' && <AccountRow icon="shield" label="Ma candidature" hint="Entreprise, zones et justificatifs" onPress={() => router.push('/candidature')} />}
         {profile.role === 'artisan' && <>
           <AccountRow icon="calendar" label="Planning" hint="Rendez-vous et temps libre" onPress={() => router.push('/planning')} />
-          <AccountRow icon="activity" label="Versements" hint="Virements vers votre banque" onPress={() => router.push('/versements')} />
+          <AccountRow icon="activity" label="Versements" hint="Mandat SEPA, commissions, frais et virements" onPress={() => router.push('/versements')} />
           <AccountRow icon="pin" label="Rayon de mission" hint="Offres proches d’abord" onPress={() => router.push('/rayon')} />
         </>}
         {profile.role === 'client' && <AccountRow icon="pin" label="Adresses enregistrées" hint="Adresses d’intervention" onPress={() => router.push('/adresses')} />}

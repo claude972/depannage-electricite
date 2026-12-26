@@ -32,3 +32,7 @@ Le propriétaire demande que DomDépannage soit sur le VPS mais isolé. La porte
 - Les inscriptions par e-mail sur le site et dans la nouvelle application transmettent la version affichée des conditions et des règles des messages après accord explicite. Une version absente ou différente est refusée par ces deux routes. Pas de preuve rétroactive pour les anciens comptes. Le texte fonctionnel et sa version restent à faire relire avant publication.
 - Le numéro d’un brouillon public peut exister avant la tentative d’envoi. Le marqueur `unsent` permet de vérifier le tarif dès le premier clic et de réserver l’avertissement d’envoi incertain aux tentatives réelles. Un ancien brouillon numéroté sans marqueur reste traité avec prudence.
 - La publication du devis et de sa validité se fait dans la même transaction si la date est fournie. Les deux éditeurs web exigent une date, le mobile permet de la préciser. Les anciens appels sans date restent compatibles.
+
+## 26 décembre 2026 — commission et frais
+
+La décision du propriétaire remplace le taux du 21 novembre pour les nouveaux paiements. DomDépannage prend 15 % du montant réglé, espèces comprises. Les frais de traitement Stripe sont à la charge de l’artisan. Conserver les anciens montants. Voir [le circuit de recouvrement](PLAN_COMMISSION_15.md).

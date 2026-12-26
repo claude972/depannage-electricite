@@ -1,3 +1,4 @@
+import { testMandates } from "./artisan-mandate-fixture.mjs";
 import assert from "node:assert/strict";
 import { readdir, readFile } from "node:fs/promises";
 import { isolatedMigrationSql } from "./sql-isolated-migrations.mjs";
@@ -50,6 +51,7 @@ try {
  const users=Object.fromEntries(['client','foreign','artisan','other'].map(x=>[x,crypto.randomUUID()]));
  for(const [name,id]of Object.entries(users))await q('insert into auth.users(id,email,email_confirmed_at,raw_user_meta_data)values($1,$2,now(),$3)',[id,`${id}@example.test`,JSON.stringify({role:['artisan','other'].includes(name)?'artisan':'client',full_name:'QA'})]);
  for(const id of [users.artisan,users.other]){await q('update public.profiles set artisan_approved=true where id=$1',[id]);await q("insert into public.artisan_profiles(user_id,company_name,siret,address,postal_codes,categories,application_status,available)values($1,'QA','00000000000000','QA address',array['97200'],array['socket'],'approved',true)",[id])}
+ await testMandates(db, [users.artisan, users.other]);
  const job=await one("insert into public.interventions(client_id,artisan_id,status,category,description,address,postal_code,city,urgency,estimate_min_cents,estimate_max_cents)values($1,$2,'assigned','socket','QA description','QA address','97200','QA city','scheduled',100,200)returning id v",[users.client,users.artisan]);
  const photo=await one("insert into public.documents(owner_id,intervention_id,name,path,mime_type)values($1,$2,'Private name','private/photo.png','image/png')returning id v",[users.client,job]);
  const foreignPhoto=await one("insert into public.documents(owner_id,intervention_id,name,path,mime_type)values($1,$2,'Other','private/foreign.png','image/png')returning id v",[users.foreign,job]);

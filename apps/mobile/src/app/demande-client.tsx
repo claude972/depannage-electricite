@@ -471,7 +471,7 @@ function ConfirmBooking({ actor, identity, token, service, addressFirst, initial
       {locationBlocked && !bookingOptions.loading && <Copy kind="error">Le repère ou le complément d’accès est conservé dans votre brouillon. Le service ne permet pas encore son envoi. Actualisez les options pour réessayer.</Copy>}
       {locationBlocked && !bookingOptions.loading && !bookingOptions.error && <Action secondary label="Actualiser les options" onPress={bookingOptions.reload} />}
       {eligible && !review && <Action secondary={!onSite} label="Régler après l’intervention" onPress={() => setOnSite(true)} />}
-      {review && (onSite || alreadySending) && <Copy>Règlement après l’intervention via DomDépannage.</Copy>}
+      {review && (onSite || alreadySending) && <Copy>Règlement après les travaux par carte sur la plateforme ou en espèces si cette option est proposée. Confirmez les espèces dans votre dossier.</Copy>}
       {alreadySending && <Copy>Le prochain essai réutilise la même référence de demande.</Copy>}
       {!alreadySending && !eligible && !bookingOptions.loading && !bookingOptions.error && <Copy kind="muted">Ce mode de règlement est indisponible pour le moment.</Copy>}
       {draft.error && <ReadState loading={false} error={draft.error} onRetry={draft.retry} />}

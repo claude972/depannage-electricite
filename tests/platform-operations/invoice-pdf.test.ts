@@ -125,6 +125,11 @@ test("p6.10: the date of the work and the settlement frozen at issuance are prin
   assert.ok(text.includes("R\\351gl\\351e le 25/12/2026 par carte bancaire sur la plateforme."));
   assert.ok(!text.includes("Aucun \\351tat de r\\350glement suppl\\351mentaire") && !text.includes("acquitt"));
   assert.equal(settlementSentence({ ...facts, payment_method: "on_site_declared" }), "Règlement sur place déclaré le 25/12/2026.");
+  const sepa = invoiceFacts({ ...facts, payment_method: "sepa_debit" });
+  assert.equal(settlementSentence(sepa), "Réglée le 25/12/2026 par prélèvement SEPA.");
+  const debit = pdfText(sample({ basis: "platform_commission", facts: sepa }));
+  assert.ok(debit.includes("par pr\\351l\\350vement SEPA.") && !debit.includes("par carte bancaire"));
+  assert.throws(() => parseInvoicePdfInput(sample({ facts: sepa })), InvoicePdfError);
   assert.equal(settlementSentence({ ...facts, payment_method: null }), "Réglée le 25/12/2026.");
   assert.equal(settlementSentence({ ...facts, payment_settled_at: null }), null);
   assert.equal(settlementSentence(null), null);
