@@ -87,7 +87,7 @@ test("formulations : jamais « reçu en banque » ni « versé sur votre compte 
   const fv = readFileSync("components/features/platform-operations/platform-finance-view.tsx", "utf8");
   assert.match(fv, /\{ id: "proofs", label: "Preuves" \}/);
   assert.match(fv, /\(t\.id !== "proofs" \|\| demo \|\| me\.data\?\.super_admin \|\| me\.data\?\.scopes\.includes\("finance_read"\)\)/);
-  assert.match(fv, /<FinanceProofsTab demo=\{Boolean\(demo\)\} canRead=\{me\.data\.super_admin \|\| me\.data\.scopes\.includes\("finance_read"\)\} canWrite=\{scope\.authority\.canWrite && !demo && \(me\.data\.super_admin \|\| \(me\.data\.scopes\.includes\("finance_read"\) && me\.data\.scopes\.includes\("finance_write"\)\)\)\}/);
+  assert.match(fv, /<FinanceProofsTab paymentPicker=\{\(value, onPick, error\) => <PaymentPicker ctx=\{ctx\} value=\{value\} onPick=\{onPick\} error=\{error\} \/>\} demo=\{Boolean\(demo\)\} canRead=\{me\.data\.super_admin \|\| me\.data\.scopes\.includes\("finance_read"\)\} canWrite=\{scope\.authority\.canWrite && !demo && \(me\.data\.super_admin \|\| \(me\.data\.scopes\.includes\("finance_read"\) && me\.data\.scopes\.includes\("finance_write"\)\)\)\}/);
   const rp = readFileSync("components/features/finance-reconciliation/reconciliation-panel.tsx", "utf8");
   assert.match(rp, /\{d\.record\.event\.family === "payout" && <PayoutProofSection eventId=\{id\} canWrite=\{canWrite\}/, "payout proof only in the detail of a payout observation");
 });
