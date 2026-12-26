@@ -1,3 +1,4 @@
+import { quoteSubmission } from '@/lib/intervention-drafts';
 import { useRef, useState } from 'react';
 import { Alert, Linking, Platform, View, type ScrollViewInstance } from 'react-native';
 import { useLocalSearchParams, useRouter } from 'expo-router';
@@ -221,7 +222,7 @@ function DossierScreen() {
         {(owner || artisan) && <Copy kind="muted">{job.status==='accepted'?'L’artisan a signalé son départ. Le créneau ne peut plus être modifié.':'Le créneau ne peut plus être modifié. L’intervention a démarré ou est clôturée.'}</Copy>}</Card>
         : owner && ops.data && job.status === 'requested' ? <Card><Copy kind="subtitle">Rendez-vous</Copy><Copy kind="muted">Le créneau se fixe une fois un artisan attribué.</Copy></Card> : null}
       <View onLayout={event => { sections.current.quotes = event.nativeEvent.layout.y; }} style={{gap:16}}>
-      {artisan&&auth&&job.status==='assigned'&&<QuoteEditor key={quoteDraftKey(auth.user.id,id)} draftKey={quoteDraftKey(auth.user.id,id)} busy={busy} urgent={job.urgency==='urgent'} onSend={(lines,tax_rate,onSaved)=>confirm('Envoyer le devis ?', 'Le client pourra examiner le devis et décider avant les travaux.',()=>action({action:'send_quote',lines,tax_rate},onSaved))}/>}
+      {artisan&&auth&&job.status==='assigned'&&<QuoteEditor key={quoteDraftKey(auth.user.id,id)} draftKey={quoteDraftKey(auth.user.id,id)} busy={busy} urgent={job.urgency==='urgent'} onSend={(lines,tax_rate,onSaved,{validUntil})=>confirm('Envoyer le devis ?', 'Le client pourra examiner le devis et décider avant les travaux.',()=>action(quoteSubmission(lines,tax_rate,validUntil),onSaved))}/>}
       {data.data?.quotes.status==='error'&&<Copy kind="error">Les devis n’ont pas pu être chargés.</Copy>}
       {data.data?.quotes.status==='ok'&&data.data.quotes.items.map(quote=><Card key={quote.id}>
         <Copy kind="subtitle">Devis {quote.status==='accepted'?'accepté':quote.status==='rejected'?'refusé':'proposé'}</Copy>

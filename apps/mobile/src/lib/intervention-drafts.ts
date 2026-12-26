@@ -6,12 +6,15 @@ const quoteLine = z.object({ label: z.string().max(160), quantity: z.string().ma
 export const quoteDraft = z.object({
   lines: z.array(quoteLine).min(1).max(30),
   rate: z.union(quoteRates.map(rate => z.literal(rate))).nullable(),
-  // Avenant uniquement : motif obligatoire et date de validité facultative (JJ/MM/AAAA).
+  // Motif pour un avenant, date de validité facultative pour les deux documents.
   reason: z.string().max(2000).optional(),
   validUntil: z.string().max(10).optional(),
 });
 export type DraftLine = z.infer<typeof quoteLine>;
 export type PricedLine = { label: string; quantity: number; unit_price_cents: number };
+export function quoteSubmission(lines: PricedLine[], tax_rate: number, validUntil: string | null) {
+  return { action: 'send_quote' as const, lines, tax_rate, ...(validUntil ? { valid_until: validUntil } : {}) };
+}
 export const priceLine = (line: DraftLine): PricedLine => {
   const price = line.price.trim().replace(',', '.');
   const cents = /^\d{1,6}(?:\.\d{1,2})?$/.test(price) ? Math.round(Number(price) * 100) : -1;

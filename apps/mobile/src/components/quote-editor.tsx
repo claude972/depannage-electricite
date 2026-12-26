@@ -8,7 +8,7 @@ import { URGENCY_SURCHARGE_PERCENT } from '../../../../shared/commercial-facts';
 
 const newLine = (): DraftLine => ({ label: '', quantity: '1', price: '' });
 
-/** Même éditeur pour le devis et l’avenant : l’avenant ajoute un motif obligatoire et une date de validité facultative. */
+/** Même éditeur pour le devis et l’avenant : l’avenant ajoute un motif obligatoire. */
 export function QuoteEditor({ draftKey, busy, urgent = false, amendment = false, onSend, onCancel }: {
   draftKey: string;
   busy: boolean;
@@ -82,7 +82,7 @@ export function QuoteEditor({ draftKey, busy, urgent = false, amendment = false,
     </>}
     <Copy>Taux de TVA applicable</Copy>
     {quoteRates.map(value => <Action key={value} label={`${value.toLocaleString('fr-FR')} %`} selected={rate === value} secondary={rate !== value} disabled={disabled} onPress={() => draft.edit(current => ({ ...current, rate: value }))} />)}
-    {amendment && <Field label="Valable jusqu’au (facultatif)" placeholder="JJ/MM/AAAA" value={validUntil} onChangeText={value => draft.edit(current => ({ ...current, validUntil: value }))} maxLength={10} keyboardType="numbers-and-punctuation" editable={!disabled} />}
+    <Field label="Valable jusqu’au (facultatif)" placeholder="JJ/MM/AAAA" value={validUntil} onChangeText={value => draft.edit(current => ({ ...current, validUntil: value }))} maxLength={10} keyboardType="numbers-and-punctuation" editable={!disabled} />
     <Copy kind="label">{amendment ? 'MONTANT DE L’AVENANT' : 'MONTANT DU DEVIS'}</Copy>
     {totals ? <>
       <Copy selectable>Total HT · {euros(totals.subtotal)}</Copy>
