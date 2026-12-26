@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react';
 import { useFocusEffect, useRouter } from 'expo-router';
 import { Action, Card, Copy, ReadState } from './ui';
 import { api, useResource } from '@/lib/api';
-import { distanceBand, missionRadius, offersPath } from '@/lib/artisan-space';
+import { distanceBand, missionRadius, offersPath, offersReadPath } from '@/lib/artisan-space';
 import { categories, euros } from '@/lib/contracts';
 import { offers } from '@/lib/mission-offers';
 import { useSession } from '@/lib/session';
@@ -21,7 +21,9 @@ function Offers({ actor, token }: { actor: string; token: string }) {
   const radius = useResource('/api/artisan/mission-radius', missionRadius, token, actor);
   const near = Boolean(radius.data?.preference.radius_km);
   // Le rayon d’abord : il décide de l’ordre. S’il est illisible, les offres restent dans l’ordre d’arrivée.
-  const first = useResource(radius.loading ? null : offersPath(radius.data), offers, token, actor, extended ? 0 : 20_000);
+  const [settled, setSettled] = useState(false);
+  useEffect(() => { if (!radius.loading) setSettled(true); }, [radius.loading]);
+  const first = useResource(offersReadPath(radius, settled), offers, token, actor, extended ? 0 : 20_000);
   const refresh = first.reload, refreshRadius = radius.reload;
   useFocusEffect(useCallback(() => { refreshRadius(); refresh(); }, [refresh, refreshRadius]));
   const [page, setPage] = useState<{ base: z.infer<typeof offers>; items: z.infer<typeof offers>['items']; next: string | null }>();
@@ -57,7 +59,7 @@ function Offers({ actor, token }: { actor: string; token: string }) {
 
   return <Card>
     <Copy kind="subtitle">Offres disponibles</Copy>
-    <ReadState loading={radius.loading || first.loading} error={first.error ?? error} onRetry={() => { setError(null); radius.reload(); first.reload(); }} />
+    <ReadState loading={(radius.loading && !settled) || first.loading} error={first.error ?? error} onRetry={() => { setError(null); radius.reload(); first.reload(); }} />
     {near && <Copy kind="muted">Plus proches d’abord. Distances approximatives entre centres de communes.</Copy>}
     {radius.data && <Action secondary label={near ? 'Modifier mon rayon de mission' : 'Choisir un rayon de mission'} onPress={() => router.push('/rayon')} />}
     {first.data && !items.length && <Copy kind="muted">{first.data.eligible ? 'Aucune offre pour le moment.' : 'Votre profil doit être approuvé et disponible. Utilisez la disponibilité en haut de cet écran, ou consultez votre profil.'}</Copy>}

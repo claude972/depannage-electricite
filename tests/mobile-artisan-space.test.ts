@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import test from 'node:test';
-import { distanceBand, matchingCommunes, missionRadius, offersPath, payouts, payoutStatus, planning, planningWeek, wholeRadius } from '../apps/mobile/src/lib/artisan-space';
+import { distanceBand, matchingCommunes, missionRadius, offersPath, offersReadPath, payouts, payoutStatus, planning, planningWeek, wholeRadius } from '../apps/mobile/src/lib/artisan-space';
 import { offers } from '../apps/mobile/src/lib/mission-offers';
 import { PAYOUT_STATUS_LABEL } from '../lib/features/artisan-payouts/model';
 import { demoPlanning } from '../lib/features/planning/demo';
@@ -13,6 +14,15 @@ test('offres : le classement par distance n’est demandé qu’avec un rayon en
   assert.equal(offersPath(radius(null), 'a+b'), '/api/artisan/missions?cursor=a%2Bb');
   assert.equal(offersPath(radius(20)), '/api/artisan/missions?order=nearest');
   assert.equal(offersPath(radius(20), 'suite'), '/api/artisan/missions?order=nearest&cursor=suite');
+});
+
+test('offres : le rayon ne les retarde qu’à sa première lecture, jamais lors d’une relecture lente ou en échec', () => {
+  assert.equal(offersReadPath({ loading: true, data: null }, false), null);
+  assert.equal(offersReadPath({ loading: false, data: null }, false), '/api/artisan/missions', 'rayon illisible : ordre d’arrivée');
+  assert.equal(offersReadPath({ loading: true, data: null }, true), '/api/artisan/missions', 'relecture après un échec : la liste reste');
+  assert.equal(offersReadPath({ loading: false, data: radius(20) }, true), '/api/artisan/missions?order=nearest');
+  const source = readFileSync(new URL('../apps/mobile/src/components/artisan-offers.tsx', import.meta.url), 'utf8');
+  assert.match(source, /useResource\(offersReadPath\(radius, settled\), offers,/);
 });
 
 test('offres : les deux réponses du serveur sont admises et la tranche se lit comme sur le site', () => {

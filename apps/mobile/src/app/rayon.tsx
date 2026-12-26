@@ -10,7 +10,7 @@ export default function MissionRadiusScreen() {
   return <Screen refreshing={radius.loading && Boolean(radius.data)} onRefresh={radius.reload}>
     <Copy kind="title">Rayon de mission</Copy>
     <Copy>Choisissez une commune de référence et un rayon : les offres les plus proches passent en premier.</Copy>
-    <Copy kind="muted">Distances approximatives entre centres de communes, sans GPS ni durée de trajet. L’application ne lit pas votre position.</Copy>
+    <Copy kind="muted">Distances approximatives entre centres de communes, sans GPS ni durée de trajet. Votre position n’est jamais utilisée ici.</Copy>
     <ReadState loading={radius.loading} error={radius.error} onRetry={radius.reload} />
     {session && radius.data && <RadiusForm key={radius.data.preference.version} view={radius.data} token={session.access_token} reload={radius.reload} />}
   </Screen>;

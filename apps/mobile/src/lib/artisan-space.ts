@@ -15,6 +15,9 @@ export const offersPath = (radius: MissionRadius | null, cursor?: string) => {
   const query = new URLSearchParams({ ...(radius?.preference.radius_km ? { order: 'nearest' } : {}), ...(cursor ? { cursor } : {}) }).toString();
   return '/api/artisan/missions' + (query ? '?' + query : '');
 };
+/** Le rayon ne retarde les offres qu’à sa première lecture : ensuite, une relecture lente ou en échec ne vide plus la liste. */
+export const offersReadPath = (radius: { loading: boolean; data: MissionRadius | null }, settled: boolean) =>
+  radius.loading && !settled ? null : offersPath(radius.data);
 /** Tranche de 5 km entre centres de communes, jamais une distance exacte. */
 export const distanceBand = (band: number | null) => band === null ? 'Distance inconnue' : band <= 5 ? 'Jusqu’à 5 km' : `${band - 5}–${band} km`;
 export const wholeRadius = (value: string) => /^\d{1,3}$/.test(value.trim()) && Number(value) >= 1 && Number(value) <= 200 ? Number(value) : null;

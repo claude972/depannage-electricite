@@ -53,7 +53,7 @@ export default function Dossier() {
   })();
   const settlement=useResource(token&&settledQuote?`/api/payments/status?quote_id=${settledQuote}`:null,paymentSettlement,token,auth?.user.id).data?.artisan_settlement;
   const [error,setError]=useState<string|null>(null), [busy,setBusy]=useState(false);
-  const [returnEpoch,setReturnEpoch]=useState(0);
+  const [returnEpoch,setReturnEpoch]=useState(0), [readEpoch,setReadEpoch]=useState(0);
   const [ack,setAck]=useState(false), [name,setName]=useState(''), [reason,setReason]=useState('');
   const lock=useRef(false);
   const scroll = useRef<ScrollViewInstance>(null);
@@ -64,7 +64,8 @@ export default function Dossier() {
   // Empreinte de carte prise à la réservation : elle se finalise sur le site, jamais par un second paiement ici.
   const booking=useResource(id&&token&&owner&&job?.status==='completed'?'/api/bookings/status?intervention_id='+id:null,bookingPayment,token,auth?.user.id);
   const {openPortal,portalError}=usePublicPortal();
-  const reload=()=>{data.reload();ops.reload();};
+  // Devis, avenants et factures sont relus avec le dossier : un avenant proposé ou décidé ailleurs apparaît à l’actualisation.
+  const reload=()=>{data.reload();ops.reload();setReadEpoch(value=>value+1);};
   async function run(work:()=>Promise<unknown>, refresh=true) {
     if(lock.current)return;
     lock.current=true;setBusy(true);setError(null);
@@ -265,7 +266,7 @@ export default function Dossier() {
         </View>)}
         {data.data.documents.limited&&<Copy kind="muted">Les pièces les plus récentes sont affichées.</Copy>}
       </Card>}
-      {token && auth && <DossierDocuments key={'docs:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} artisan={artisan} payments={payments} onAmended={reload} version={[job.status, ...(quotes ?? []).map(quote => `${quote.id}:${quote.status}`)].join('|')} />}
+      {token && auth && <DossierDocuments key={'docs:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} artisan={artisan} payments={payments} onAmended={reload} version={[readEpoch, job.status, ...(quotes ?? []).map(quote => `${quote.id}:${quote.status}`)].join('|')} />}
       {data.data?.payments.status === 'ok' && (data.data.payments.limited || data.data.payments.incomplete) && <Copy kind="muted">L’historique des règlements est partiel. Vérifiez le suivi du règlement avant toute nouvelle tentative.</Copy>}
       {data.data?.quotes.status === 'ok' && data.data.quotes.limited && <Copy kind="muted">Les devis affichés sont limités aux plus récents.</Copy>}
       {data.data?.payments.status === 'error' && <Copy kind="error">Les règlements n’ont pas pu être chargés. Actualisez le dossier pour vérifier leur état.</Copy>}

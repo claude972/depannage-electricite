@@ -42,6 +42,21 @@ test('avenants : les quatre commandes du serveur sont proposées selon ses droit
   for (const right of ['can_propose', 'can_decide', 'can_withdraw']) assert.ok(source.includes(`permissions.${right}`), right);
 });
 
+test('avenants : actualiser le dossier relit aussi les devis et les avenants', () => {
+  const source = screen('app/dossier/[id].tsx');
+  assert.match(source, /const reload=\(\)=>\{data\.reload\(\);ops\.reload\(\);setReadEpoch\(value=>value\+1\);\};/);
+  assert.match(source, /onRefresh=\{reload\}/);
+  assert.match(source, /<DossierDocuments [^\n]*onAmended=\{reload\} version=\{\[readEpoch, job\.status,/);
+  // Le composant relit ses trois listes dès que cette version change.
+  assert.match(screen('components/dossier-documents.tsx'), /seen\.current = version;\s+rereadQuotes\(\); rereadBills\(\); rereadFiles\(\);/);
+});
+
+test('rayon de mission : le texte ne parle que de ce réglage, l’application utilisant la position ailleurs', () => {
+  const source = screen('app/rayon.tsx');
+  assert.match(source, /Votre position n’est jamais utilisée ici\./);
+  assert.doesNotMatch(source, /ne lit pas votre position/);
+});
+
 test('écrans artisan : protégés par la session', () => {
   const guarded = screen('app/_layout.tsx').split('<Stack.Protected guard={Boolean(session)}>')[1];
   for (const name of ['planning', 'versements', 'rayon']) assert.ok(guarded.includes(`<Stack.Screen name="${name}"`), name);
