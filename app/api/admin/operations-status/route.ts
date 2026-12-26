@@ -4,6 +4,8 @@
 // is assumed: a check that fails is reported with its error, and what the application cannot know
 // (backups, restore tests, alerting — they belong to the hosting providers) is stated as unknown.
 import { adminClient, apiError, ApiError, authenticatedClient, dbError } from "@/lib/supabase/server";
+import { stripeClient } from "@/lib/supabase/stripe";
+import { stripePaymentMode, stripeReadFailure, stripeSetupChecks } from "@/lib/features/payments/configuration";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -40,12 +42,19 @@ export async function GET(request: Request) {
     ]);
     const stripeKey = process.env.STRIPE_SECRET_KEY ?? "";
     const live = /^(sk|rk)_live_/.test(stripeKey);
+    // Payment provider: a real read, the one a payment makes, with the key of this server.
     const payment: Check = !stripeKey
-      ? { key: "payment", label: "Prestataire de paiement", state: "not_configured", detail: "Aucune clé de paiement sur ce serveur : aucun paiement en ligne ne peut être créé ici." }
-      : { key: "payment", label: "Prestataire de paiement", state: "ok", detail: live ? (process.env.STRIPE_LIVE_PAYMENTS_ENABLED === "true" ? "Clé de production configurée, paiements réels activés." : "Clé de production configurée, paiements réels non activés.") : "Clé de test configurée : aucun paiement réel." };
-    const webhook: Check = process.env.STRIPE_WEBHOOK_SECRET
-      ? { key: "payment_webhook", label: "Confirmation des paiements par le prestataire", state: "ok", detail: "Secret de signature configuré. La bonne réception des confirmations se vérifie dans Finance > rapprochement." }
-      : { key: "payment_webhook", label: "Confirmation des paiements par le prestataire", state: "not_configured", detail: "Secret de signature absent sur ce serveur : les confirmations du prestataire ne peuvent pas y être vérifiées." };
+      ? { key: "payment", label: "Prestataire de paiement", state: "not_configured", detail: "Aucune clé de paiement sur ce serveur : aucun paiement en ligne ne peut être créé ici. Lancez serveur/stripe.sh sur le serveur." }
+      : stripePaymentMode(process.env) === null
+        ? live
+          ? { key: "payment", label: "Prestataire de paiement", state: "not_configured", detail: "Clé réelle enregistrée, paiements réels non autorisés : aucun paiement ne peut être créé." }
+          : { key: "payment", label: "Prestataire de paiement", state: "error", detail: "La clé enregistrée n’a pas la forme d’une clé secrète Stripe. Lancez serveur/stripe.sh sur le serveur." }
+        : await timed("payment", "Prestataire de paiement", live ? "Stripe accepte la clé réelle : les cartes sont vraiment débitées." : "Stripe accepte la clé de test : aucun paiement réel.", async () => {
+            try { await stripeClient().checkout.sessions.list({ limit: 1 }); return null; } catch (error) { return stripeReadFailure(error); }
+          });
+    const operations = await admin.rpc("stripe_operations_state");
+    const state = operations.error ? null : operations.data as { live_mode: boolean | null; waiting_checkouts: number; last_event_at: string | null } | null;
+    const settings: Check[] = stripeSetupChecks(process.env, state ? state.live_mode : undefined);
     const outbound: Check = process.env.NOTIFICATION_RESEND_API_KEY || process.env.NOTIFICATIONS_EMAIL_PROVIDER
       ? { key: "outbound", label: "E-mails et notifications externes", state: "ok", detail: "Un fournisseur d’envoi est configuré sur ce serveur." }
       : { key: "outbound", label: "E-mails et notifications externes", state: "not_configured", detail: "Aucun fournisseur d’envoi configuré : aucun e-mail, SMS ni alerte ne part de ce serveur." };
@@ -68,7 +77,17 @@ export async function GET(request: Request) {
           ? { key: "refund_conflict", label: "Dernier conflit de remboursement", at: conflict.data[0].created_at as string, detail: "à examiner dans Finance" }
           : { key: "refund_conflict", label: "Dernier conflit de remboursement", at: null, detail: "aucun conflit enregistré" },
     ];
-    const checks = [database, storage, signIn, payment, webhook, outbound];
+    incidents.push(
+      !state
+        ? { key: "payment_last_event", label: "Dernière confirmation reçue de Stripe", at: null, detail: "lecture impossible pour l’instant" }
+        : state.last_event_at
+          ? { key: "payment_last_event", label: "Dernière confirmation reçue de Stripe", at: state.last_event_at, detail: "reçue et vérifiée" }
+          : { key: "payment_last_event", label: "Dernière confirmation reçue de Stripe", at: null, detail: "aucune reçue pour l’instant" },
+      !state
+        ? { key: "payment_waiting", label: "Paiements commencés sans confirmation depuis plus de 30 minutes", at: null, detail: "lecture impossible pour l’instant" }
+        : { key: "payment_waiting", label: "Paiements commencés sans confirmation depuis plus de 30 minutes", at: null, detail: state.waiting_checkouts ? `${state.waiting_checkouts} — le plus souvent un client qui n’a pas terminé ; à relire dans Finance si un client dit avoir payé` : "aucun" },
+    );
+    const checks = [database, storage, signIn, payment, ...settings, outbound];
     return Response.json({
       checked_at: new Date().toISOString(),
       environment: process.env.VERCEL_ENV ?? process.env.APP_ENVIRONMENT ?? "local",

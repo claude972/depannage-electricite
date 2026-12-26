@@ -96,5 +96,46 @@ try {
   eq([read.reason, read.eligible], ["card_hold_settlement", false]);
   await denied(asUser(db, client, "select public.read_refund_execution($1) v", [request]), "42501");
 
+  // ---- paiement.9 / paiement.o1 : the mode is recorded by the script only; test -> real releases test references ----
+  const state = () => service("select public.stripe_operations_state() v");
+  for (const who of [client, admin]) await denied(asUser(db, who, "select public.set_stripe_mode(false)"), "42501");
+  await denied(service("select public.set_stripe_mode(false) v"), "42501");
+  await denied(asUser(db, admin, "select public.stripe_operations_state() v"), "42501");
+  eq((await state()).live_mode, null);
+  const sqlMode = async (live, reset = false) => (await one("select public.set_stripe_mode($1,$2) v", [live, reset])).v;
+  // First recording: nothing is cleared, even with an existing account.
+  const firstMode = await sqlMode(false);
+  eq([firstMode.changed, firstMode.payout_accounts_cleared, firstMode.checkouts_released], [true, 0, 0]);
+  eq((await sqlMode(false)).changed, false);
+  eq((await one("select stripe_account_id from public.profiles where id=$1", [artisan.id])).stripe_account_id, "acct_QAReady");
+  // A test Checkout is open and a test payout account exists when the real key arrives.
+  const m = await completedJob();
+  const open = await begin(m.quote);
+  await service("select public.qualify_platform_checkout($1,$2,'acct_QAReady',1000,'https://example.test')", [open, client.id]);
+  await service("select public.bind_platform_checkout($1,$2,'cs_test_QAMode',10850,'eur',clock_timestamp()+interval '23 hours')", [open, client.id]);
+  eq((await one("select status from public.payments where session_id='cs_test_QAMode'")).status, "pending");
+  eq((await state()).waiting_checkouts, 0);
+  await age(open, "31 minutes");
+  eq((await state()).waiting_checkouts, 1);
+  const asked = await sqlMode(true);
+  eq([asked.changed, asked.needs_reset, asked.payout_accounts_cleared, asked.checkouts_released], [false, true, 1, 1]);
+  eq((await state()).live_mode, false);
+  eq(await status(open), "open");
+  const switched = await sqlMode(true, true);
+  eq([switched.changed, switched.live_mode, switched.payout_accounts_cleared, switched.checkouts_released], [true, true, 1, 1]);
+  eq(await status(open), "expired");
+  eq((await one("select status,failure_code from public.payments where session_id='cs_test_QAMode'")), { status: "failed", failure_code: "expired" });
+  eq((await one("select stripe_account_id from public.profiles where id=$1", [artisan.id])).stripe_account_id, null);
+  const after = await state();
+  eq([after.live_mode, after.payout_accounts, after.unpaid_checkouts, after.waiting_checkouts, after.last_event_at], [true, 0, 0, 0, null]);
+  eq((await rows("select details from public.platform_audit where action='stripe_mode_changed' order by id")).map(r => r.details.live), [false, true]);
+  // The artisan opens a real account, the payer starts again: a new ledger, in the recorded mode only.
+  await db.query("update public.profiles set stripe_account_id='acct_QALive' where id=$1", [artisan.id]);
+  await denied(begin(m.quote), "42501"); // server still on the test key: refused, nothing created
+  const liveCheckout = await asUser(db, client, "select public.begin_platform_checkout_with_saved_customer($1,true) v", [m.quote]);
+  assert.notEqual(liveCheckout, open); checks++;
+  // The paid history of the other mode is never rewritten.
+  eq(await status(third), "expired");
+
   console.log(`PASS: stripe readiness SQL review (${checks} checks)`);
 } finally { await db.close(); }
