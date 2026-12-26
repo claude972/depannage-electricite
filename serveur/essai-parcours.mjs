@@ -5,7 +5,7 @@ const { SITE, API, CLE, SUPABASE_SERVICE_ROLE_KEY: SERVICE } = process.env;
 const comptes = ["client", "artisan", "admin"].map((role) => ({ role, email: process.env[`${role.toUpperCase()}_EMAIL`], motDePasse: process.env[`${role.toUpperCase()}_MOT_DE_PASSE`] }));
 const NOMS = { client: ["Client", "Essai"], artisan: ["Artisan", "Essai"], admin: ["Admin", "Essai"] };
 async function appel(url, { attendu = [200, 201], ...options } = {}) {
-  const r = await fetch(url, { signal: AbortSignal.timeout(15000), ...options, headers: { "Content-Type": "application/json", ...options.headers } });
+  const r = await fetch(url, { signal: AbortSignal.timeout(15000), ...options, headers: { ...(options.body instanceof FormData ? {} : { "Content-Type": "application/json" }), ...options.headers } });
   const texte = await r.text(); let corps; try { corps = JSON.parse(texte); } catch { corps = texte.slice(0, 200); }
   if (!attendu.includes(r.status)) throw new Error(`${options.method ?? "GET"} ${new URL(url).pathname} → ${r.status} ${JSON.stringify(corps).slice(0, 300)}`);
   return corps;
@@ -41,7 +41,18 @@ if (!zone.version) {
 
 let dossier = (await app(artisan, "/api/artisan")).artisan_profile;
 if (dossier?.application_status !== "approved") {
-  await app(artisan, "/api/artisan", { action: "save_profile", company_name: "Artisan d’essai (fictif)", siret: "00000000000000", legal_status: "Essai", employee_count: 1, address: "Adresse fictive d’essai", postal_codes: ["97200"], categories: ["outage", "panel", "socket", "lighting", "diagnostic"] });
+  await app(artisan, "/api/artisan", { action: "save_profile", company_name: "Artisan d’essai (fictif)", siret: "00000000000018", legal_status: "Essai", employee_count: 1, address: "Adresse fictive d’essai", postal_codes: ["97200"], categories: ["outage", "panel", "socket", "lighting", "diagnostic"] });
+  // Un pixel transparent par pièce de recette, jamais un vrai justificatif.
+  const pixel = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mNgYAAAAAMAASsJTYQAAAAASUVORK5CYII=", "base64");
+  for (const kind of ["registration", "liability", "qualification"]) {
+    const body = new FormData();
+    body.set("file", new Blob([pixel], { type: "image/png" }), "essai-fictif-" + kind + ".png");
+    const { document } = await appel(SITE + "/api/documents", {
+      method: "POST", headers: { Authorization: "Bearer " + artisan.jeton }, body, attendu: [201],
+    });
+    await app(artisan, "/api/artisan", { action: "link_credential", document_id: document.id, kind, expires_on: null });
+    ok("pièce fictive jointe : " + kind);
+  }
   dossier = (await app(artisan, "/api/artisan", { action: "submit_application" })).artisan_profile;
   ok("candidature artisan soumise");
   await app(admin, "/api/admin/artisans", { user_id: artisan.id, command_id: randomUUID(), action: "approve", expected_version: dossier.application_version });
@@ -56,11 +67,14 @@ let offre = await app(artisan, `/api/artisan/missions?id=${id}`);
 verifier(offre.items[0]?.id === id && offre.items[0].postal_code === "972**" && !JSON.stringify(offre).includes("rue Fictive"), "offre visible par l’artisan, adresse masquée");
 await app(artisan, `/api/interventions/${id}/actions`, { action: "accept_mission" });
 ok("mission acceptée par l’artisan");
-await app(artisan, `/api/interventions/${id}/actions`, { action: "send_quote", lines: [{ label: "Remplacement d’une prise (essai)", quantity: 1, unit_price_cents: 8000 }], tax_rate: 8.5 });
+const validUntil = new Date(Date.now() + 7 * 86400000).toISOString().slice(0, 10);
+await app(artisan, `/api/interventions/${id}/actions`, { action: "send_quote", valid_until: validUntil, lines: [{ label: "Remplacement d’une prise (essai)", quantity: 1, unit_price_cents: 8000 }], tax_rate: 8.5 });
 ok("devis envoyé");
 let detail = await app(client, `/api/interventions/${id}`);
 const devis = (detail.quotes?.items ?? detail.quotes ?? [])[0];
 verifier(devis?.total_cents === 8680 && devis.status === "sent", "devis de 86,80 € lu par le client");
+const terms = await service(`/rest/v1/quote_terms?quote_id=eq.${devis.id}&select=valid_until`);
+verifier(terms.length === 1 && terms[0].valid_until === validUntil, "validité enregistrée avec le devis");
 await app(artisan, `/api/interventions/${id}/actions`, { action: "accept_quote", quote_id: devis.id }, [403, 404, 409]);
 ok("l’artisan ne peut pas accepter son propre devis");
 await app(client, `/api/interventions/${id}/actions`, { action: "accept_quote", quote_id: devis.id });

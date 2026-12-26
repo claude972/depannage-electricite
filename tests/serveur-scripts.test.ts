@@ -287,3 +287,15 @@ test("l'image du site contient tous les fichiers que next.config.ts lit au déma
     assert.doesNotMatch(lire(fichier), /from "(\.|@\/)/, `${fichier} : un import de plus serait à copier aussi`);
   }
 });
+
+test("la candidature de recette envoie les trois justificatifs avant sa soumission", async () => {
+  const { isValidSiret } = await import("../shared/siret");
+  const source = readFileSync(path.join(ROOT, "serveur/essai-parcours.mjs"), "utf8");
+  assert.ok(isValidSiret(source.match(/siret: "(\d{14})"/)?.[1] ?? ""));
+  assert.match(source, /action: "send_quote", valid_until: validUntil/);
+  assert.match(source, /quote_terms\?quote_id=eq/);
+  const before = source.split('action: "submit_application"')[0];
+  assert.match(before, /\["registration", "liability", "qualification"\]/);
+  assert.match(before, /\/api\/documents/);
+  assert.match(before, /action: "link_credential"/);
+});
