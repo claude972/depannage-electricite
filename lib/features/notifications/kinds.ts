@@ -37,12 +37,19 @@ const AMENDMENT_EVENT_LABELS: Record<string, string> = {
   accepted: "Avenant accepté",
   rejected: "Avenant refusé",
 };
+const PAYMENT_NOTICE_LABELS: Record<string, string> = {
+  payout_account_required: "Compte de versement à terminer",
+  hold_settlement_due: "Règlement à valider",
+  hold_settlement_reminder: "Règlement à valider",
+};
 export function notificationLabel(n: { kind: NotificationKind; payload?: Record<string, unknown> | null }): string {
   const payload = n.payload;
   if (payload && payload.subject === "quote_amendment" && typeof payload.event === "string" && Object.hasOwn(AMENDMENT_EVENT_LABELS, payload.event)) return AMENDMENT_EVENT_LABELS[payload.event];
   // ENT-12 — the artisan is told that the client organisation did not approve the quote: stored under
   // approval_decided, labelled for what it means to its recipient.
   if (payload && payload.subject === "quote_not_approved" && n.kind === "approval_decided") return "Devis non approuvé par le client";
+  // Payment notices sent by the platform share the stored kind of a reminder the person programmed.
+  if (payload && n.kind === "payment_reminder" && typeof payload.reason === "string" && Object.hasOwn(PAYMENT_NOTICE_LABELS, payload.reason)) return PAYMENT_NOTICE_LABELS[payload.reason];
   return KIND_LABELS[n.kind] ?? "Notification";
 }
 /** Label of a kind in the PREFERENCES list: muting a quote kind also mutes the amendment events

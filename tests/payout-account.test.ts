@@ -29,8 +29,8 @@ test("paiement.2 : chaque état a une phrase simple, sans identifiant", () => {
 });
 
 test("paiement.2 : GET /api/payments/connect répond à l’artisan pour son propre compte, sans identifiant Stripe", async () => {
-  const route = (role: string, accountId: string | null) => {
-    const db = { from: () => ({ select: () => ({ eq: (_: string, id: string) => ({ single: async () => ({ data: id === "artisan-1" ? { role, stripe_account_id: accountId } : null, error: null }) }) }) }) };
+  const route = (role: string, accountId: string | null, approved = true) => {
+    const db = { from: () => ({ select: () => ({ eq: (_: string, id: string) => ({ single: async () => ({ data: id === "artisan-1" ? { role, artisan_approved: approved, stripe_account_id: accountId } : null, error: null }) }) }) }) };
     return loadModule("app/api/payments/connect/route.ts", {
       "@/lib/supabase/server": { ...fakeServerHelpers({ db }), authenticatedClient: async () => ({ db, user: { id: "artisan-1" } }), ApiError },
       "@/lib/supabase/stripe": { stripeClient: stripe(account("pending"))as never, appUrl: () => "https://app.example" },
@@ -43,6 +43,8 @@ test("paiement.2 : GET /api/payments/connect répond à l’artisan pour son pro
   assert.deepEqual({ ...JSON.parse(text), message: undefined }, { linked: true, transfers: "inactive", message: undefined });
   assert.match(JSON.parse(text).message, /Stripe attend encore/);
   assert.deepEqual(JSON.parse(await (await route("artisan", null).GET(new Request("https://app.example/api/payments/connect"))).text()).linked, false);
+  // Not approved yet: opening an account would be refused, so it is not suggested.
+  assert.match((await (await route("artisan", null, false).GET(new Request("https://app.example/api/payments/connect"))).json()).message, /une fois votre candidature d’artisan validée/);
   assert.equal((await route("client", null).GET(new Request("https://app.example/api/payments/connect"))).status, 403);
 });
 

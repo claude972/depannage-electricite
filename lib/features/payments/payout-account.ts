@@ -21,7 +21,8 @@ export async function readPayoutAccount(accountId: string | null, stripe: () => 
 }
 
 /** What the artisan reads under « Configurer mes règlements ». */
-export function payoutAccountMessage(state: PayoutAccountState): string {
+export function payoutAccountMessage(state: PayoutAccountState, approved = true): string {
+  if (!state.linked && !approved) return "Votre compte de versement s’ouvrira une fois votre candidature d’artisan validée.";
   if (!state.linked) return "Aucun compte de versement pour l’instant. Configurez vos règlements pour pouvoir être payé.";
   if (state.transfers === "active") return "Compte de versement actif : vos clients peuvent vous régler.";
   if (state.transfers === "inactive") return "Stripe attend encore des informations de votre part. Reprenez la configuration : tant qu’elle n’est pas terminée, vos clients ne peuvent pas vous régler.";

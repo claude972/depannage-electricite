@@ -17,11 +17,11 @@ const privateHeaders = { "Cache-Control": "private, no-store" };
 export async function GET(request: Request) {
   try {
     const { db, user } = await authenticatedClient(request);
-    const profile = await db.from("profiles").select("role,stripe_account_id").eq("id", user.id).single();
+    const profile = await db.from("profiles").select("role,artisan_approved,stripe_account_id").eq("id", user.id).single();
     dbError(profile.error);
     if (profile.data?.role !== "artisan") throw new ApiError(403, "Le compte de versement concerne les comptes artisans.");
     const state = await readPayoutAccount(profile.data.stripe_account_id ?? null, stripeClient);
-    return Response.json({ ...state, message: payoutAccountMessage(state) }, { headers: privateHeaders });
+    return Response.json({ ...state, message: payoutAccountMessage(state, profile.data.artisan_approved === true) }, { headers: privateHeaders });
   } catch (error) {
     const response = apiError(error);
     response.headers.set("Cache-Control", "private, no-store");

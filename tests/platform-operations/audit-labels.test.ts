@@ -12,3 +12,10 @@ test("R-FIN-15: a settlement left out by a session conflict is named in the jour
   assert.deepEqual(auditActionLabel("settlement_entry_conflict"), { label: "Règlement non inscrit : session déjà liée à une autre écriture", code: "settlement_entry_conflict", known: true });
   assert.equal(isSensitiveAction("settlement_entry_conflict"), true);
 });
+
+test("lot paiement : chaque action écrite au journal a son libellé et compte comme sensible", () => {
+  for (const code of ["external_refund_observed", "checkout_recheck_requested", "finance_hold_capture_requested", "stripe_mode_changed"]) {
+    assert.equal(auditActionLabel(code).known, true, code);
+    assert.equal(isSensitiveAction(code), true, code);
+  }
+});
