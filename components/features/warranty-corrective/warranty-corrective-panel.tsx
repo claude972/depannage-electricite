@@ -6,11 +6,13 @@ import { useEffect, useRef, useState } from "react";
 import { category, STATUS } from "../../app/format";
 import type { Status } from "../../app/types";
 import { CASE_INITIAL, CASE_STATUS_LABEL, COPY, canLink, createCaseController, createCorrectiveApi, parseCases, parseNextCursor, tabStore, type CaseView, type Context, type CorrectiveApi, type Dossier, type Store, type WarrantyCaseRow } from "./model";
+import { orderReference } from "../../../shared/order-reference";
 import styles from "./warranty-corrective.module.css";
 
-const short = (v: string) => v.slice(0, 8).toUpperCase();
 const day = (iso: string) => new Date(iso).toLocaleDateString("fr-FR", { day: "numeric", month: "long", year: "numeric" });
-const dossierLabel = (d: Dossier) => `${category(d.category).label} · ${STATUS[d.status as Status] ?? d.status} · créé le ${day(d.created_at)}`;
+/** Sent to the administrator with the case, when readable. */
+const clientOf = (kase: WarrantyCaseRow) => { const name = (kase as { client_name?: unknown }).client_name; return typeof name === "string" && name ? ` · ${name}` : ""; };
+const dossierLabel = (d: Dossier) => `${orderReference(d.id)} · ${category(d.category).label} · ${STATUS[d.status as Status] ?? d.status} · créé le ${day(d.created_at)}`;
 
 export type WarrantyCorrectivePanelProps = {
   context: Context;
@@ -72,6 +74,7 @@ function Live({ context, superAdmin, onOpenDossier, api, store = tabStore, initi
     <section className={styles.panel} aria-labelledby="warranty-corrective-title" data-warranty-corrective="live">
       <h2 id="warranty-corrective-title" className={styles.title}>{COPY.title}</h2>
       <p className={styles.muted}>{COPY.noAccessGranted}</p>
+      <p className={styles.note} data-corrective-how-to="">{COPY.howTo}</p>
       {!superAdmin && <p className={styles.muted} data-corrective-superadmin-only="">{COPY.superAdminOnly}</p>}
       {cases === undefined && <p className={styles.muted} role="status">{COPY.casesLoading}</p>}
       {(cases === "error" || cases === null) && (
@@ -159,7 +162,7 @@ function CaseCorrective({ kase, context, superAdmin, onOpenDossier, api, store, 
   return (
     <article className={styles.case} aria-labelledby={`wc-${kase.id}`} data-corrective-case={kase.id} data-case-status={kase.status}>
       <h3 id={`wc-${kase.id}`} className={styles.caseTitle}>
-        Demande {short(kase.id)} · {CASE_STATUS_LABEL[kase.status]}
+        Garantie du dossier {orderReference(kase.intervention_id)}{clientOf(kase)} · {CASE_STATUS_LABEL[kase.status]}
       </h3>
       {view.phase === "loading" && <p className={styles.muted} role="status">{COPY.loading}</p>}
       {view.phase === "forbidden" && <p className={styles.muted}>{COPY.forbidden}</p>}
@@ -230,7 +233,7 @@ function CaseCorrective({ kase, context, superAdmin, onOpenDossier, api, store, 
           )}
           {confirm && (
             <div className={styles.confirm} role="alertdialog" aria-labelledby={`wc-confirm-${kase.id}`} data-corrective-confirm={confirm}>
-              <p id={`wc-confirm-${kase.id}`}>{COPY.confirm(short(confirm), short(kase.id))}</p>
+              <p id={`wc-confirm-${kase.id}`}>{COPY.confirm(orderReference(confirm), orderReference(kase.intervention_id))}</p>
               <div className={styles.actions}>
                 <button
                   type="button"

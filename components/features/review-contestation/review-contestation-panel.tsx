@@ -73,15 +73,17 @@ function Inner({ reviewId, context, demo }: Props) {
           <strong>Contestation {{ open: "ouverte", upheld: "retenue", dismissed: "rejetée" }[item.status]}</strong> : {item.reason}
           {item.decision_note && <p>Décision : {item.decision_note}</p>}
         </li>)}</ul>}
-        <button type="button" className="button outline" disabled={busy} onClick={() => setAttempt(n => n + 1)}>Actualiser la décision</button>
+        <button type="button" className="button outline" style={{ margin: "12px 0" }} disabled={busy} onClick={() => setAttempt(n => n + 1)}>Actualiser la décision</button>
         {history.limited && <p>Seules les 50 contestations les plus récentes sont affichées.</p>}
         {open ? <p>Une contestation est déjà ouverte pour cet avis.</p> : <form onSubmit={event => void submit(event)}>
+          <div className="field">
           <label htmlFor={`${label}-reason`}>Motif de la contestation</label>
-          <textarea id={`${label}-reason`} value={reason} maxLength={2000} disabled={busy || Boolean(pending.current)} onChange={event => { setReason(event.target.value); if (reasonError) setReasonError(""); }} aria-invalid={reasonError ? true : undefined} aria-describedby={reasonError ? `${label}-reason-error ${label}-help` : `${label}-help`} />
+          <textarea rows={4} style={{ width: "100%" }} id={`${label}-reason`} value={reason} maxLength={2000} disabled={busy || Boolean(pending.current)} onChange={event => { setReason(event.target.value); if (reasonError) setReasonError(""); }} aria-invalid={reasonError ? true : undefined} aria-describedby={reasonError ? `${label}-reason-error ${label}-help` : `${label}-help`} />
           {reasonError && <p id={`${label}-reason-error`} role="alert">{reasonError}</p>}
           <p id={`${label}-help`}>De 10 à 2 000 caractères. La plateforme examine votre demande ; l’avis n’est pas masqué automatiquement.</p>
+          </div>
           {pending.current && <p>Une tentative reste à confirmer. Le bouton reprend le même envoi sans créer de doublon.</p>}
-          <button className="button primary" disabled={busy} type="submit">{busy ? "Envoi en cours…" : pending.current ? "Vérifier et reprendre l’envoi" : "Contester cet avis"}</button>
+          <button className="button primary" style={{ marginTop: 12 }} disabled={busy} type="submit">{busy ? "Envoi en cours…" : pending.current ? "Vérifier et reprendre l’envoi" : "Contester cet avis"}</button>
         </form>}
       </>}
     </>}

@@ -1940,6 +1940,11 @@
 /* Request stepper: five equal columns that never exceed the card (320 px phones). */
 .stepper { grid-template-columns: repeat(5, minmax(0, 1fr)); }
 .stepper li { min-width: 0; }
+/* p6.14: at 390 px « Intervention » and « Règlement » were touching. */
+@media (max-width: 479px) {
+  .statusCard { padding-inline: 8px; }
+  .stepper li { font-size: 11px; letter-spacing: -.2px; }
+}
 @media (max-width: 359px) {
   .statusCard { padding-inline: 8px; }
   .stepper { gap: 0; }

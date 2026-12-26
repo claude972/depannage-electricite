@@ -4367,7 +4367,7 @@ function CloseDossierPanel({ session, intervention }: { session: Session; interv
   return (
     <Panel title="Clôturer le dossier" intro="Pour un dossier qui ne pourra pas aller à son terme. Cette décision est définitive.">
       <div className={styles.panelBody} data-admin-close="">
-        <Field label="Motif (obligatoire)" hint="Le client et l’artisan le liront dans les messages du dossier." error={touched ? error : undefined}>
+        <Field label="Motif de la clôture (obligatoire)" hint="Le client et l’artisan le liront dans les messages du dossier." error={touched ? error : undefined}>
           <textarea rows={3} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
         </Field>
         <ul className={styles.effects}>

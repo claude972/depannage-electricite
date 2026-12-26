@@ -375,8 +375,10 @@
   gap: 20px;
   align-items: start;
 }
-.detailGrid > aside {
+/* p8.o1: a very long word folds instead of widening the page. */
+.detailGrid > * {
   min-width: 0;
+  overflow-wrap: anywhere;
 }
 .panel {
   background: var(--surface);
