@@ -53,7 +53,7 @@ window.fetch = async (url, init) => {
   return new Response("{}", { status: 404 });
 };
 const draft = { category: "panel", description: "Le disjoncteur saute dès que j’allume le four", address: "3 rue des Ateliers", postal_code: "97200", city: "Fort-de-France", urgency: "urgent" };
-const initialBooking = { slug: "panne-tableau-electrique", urgent: true, slot: null, notes: "", contact: { civility: "", first_name: "Camille", last_name: "Dupont", email: "c@example.test", phone: "+596696000001", company: false }, payment: "on_site" };
+const initialBooking = { request_id: crypto.randomUUID(), unsent: true, slug: "panne-tableau-electrique", urgent: true, slot: null, notes: "", contact: { civility: "", first_name: "Camille", last_name: "Dupont", email: "c@example.test", phone: "+596696000001", company: false }, payment: "on_site" };
 function Host() {
   const [booking, setBooking] = useState(() => readBooking(sessionStorage.getItem(BOOKING_DRAFT_KEY))?.booking ?? initialBooking);
   const [message, setMessage] = useState("");

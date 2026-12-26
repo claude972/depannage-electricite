@@ -3279,7 +3279,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     },
     booking: mode === "live" ? (pendingDraft ? liveBooking : null) : demoBooking?.booking ?? null,
     // A key exists since a POST was attempted: unless the server refused it, it may have been recorded.
-    bookingUncertain: mode === "live" && booking?.payment === "on_site" && Boolean(booking.request_id) && !booking.estimate_review_required && booking.request_id !== refusedBooking,
+    bookingUncertain: mode === "live" && booking?.payment === "on_site" && Boolean(booking.request_id) && !booking.unsent && !booking.estimate_review_required && booking.request_id !== refusedBooking,
     cardReturn: mode === "live" ? cardReturn : null,
     mutationContext: cardContext,
     pendingLookupFailed: mode === "live" && pendingLookup === "error",

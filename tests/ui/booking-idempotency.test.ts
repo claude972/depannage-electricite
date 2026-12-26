@@ -77,6 +77,7 @@ test("finishBooking: generates a UUID once; going back and finishing again keeps
   const s = new Mem();
   assert.equal(booking.finishBooking({ storage: s as unknown as Storage, service, state: { ...state, step: 5, payment: "on_site" } as never, onSaved: () => {} }).ok, true);
   const first = readBooking(s.getItem(BOOKING_DRAFT_KEY))!.booking.request_id!;
+  assert.equal(readBooking(s.getItem(BOOKING_DRAFT_KEY))!.booking.unsent, true, "preparing a draft is not a POST");
   assert.match(first, REQUEST_ID);
   assert.equal(booking.finishBooking({ storage: s as unknown as Storage, service, state: { ...state, step: 5, payment: "on_site", notes: "Ajout" } as never, onSaved: () => {} }).ok, true);
   assert.equal(readBooking(s.getItem(BOOKING_DRAFT_KEY))!.booking.request_id, first, "same request, same key");

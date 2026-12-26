@@ -34,7 +34,7 @@ export async function sendReviewedBooking<T>({
   let next: BookingDraft = current;
   // A NEW booking, or a key refused with estimate_review_required (durable flag in the draft), is
   // reviewed now; any other retry resends the stored version unchanged with the same key.
-  const needsReview = !current.request_id || current.estimate_review_required === true;
+  const needsReview = !current.request_id || current.unsent || current.estimate_review_required === true;
   if (needsReview) {
     const rendered = shownVersion(REVIEW_SCOPES.bookingConfirm);
     await loadPrices(fetcher, true);
@@ -43,8 +43,8 @@ export async function sendReviewedBooking<T>({
     const decision = reviewDecision(rendered, fresh);
     if (decision.kind === "block") throw new Error(decision.message);
     if (current.estimate_review_required && decision.kind === "omit") throw new Error(REVIEW_COPY.blocked);
-    const { reviewed_estimate_version: _v, reviewed_estimate_range: _r, estimate_review_required: _f, ...rest } = current;
-    void _v, void _r, void _f;
+    const { unsent: _unsent, reviewed_estimate_version: _v, reviewed_estimate_range: _r, estimate_review_required: _f, ...rest } = current;
+    void _unsent, void _v, void _r, void _f;
     next =
       decision.kind === "send" && fresh.data
         ? { ...rest, reviewed_estimate_version: decision.version, reviewed_estimate_range: { ...fresh.data.ranges[category] } }

@@ -192,13 +192,17 @@ export function finishBooking({ storage, service, state, photo, onSaved = () => 
   // Idempotency key: generated ONCE per tab draft; going back and finishing again keeps the key
   // already stored for this service (never a new key for the same request).
   let keptId: string | undefined;
+  let unsent = true;
   try {
     const stored = readBooking(storage.getItem(BOOKING_DRAFT_KEY), now)?.booking;
-    if (stored?.slug === service.slug && stored.request_id) keptId = stored.request_id;
+    if (stored?.slug === service.slug && stored.request_id) {
+      keptId = stored.request_id;
+      unsent = stored.unsent === true;
+    }
   } catch {
     keptId = undefined;
   }
-  const booking = { ...toBooking(service, state), request_id: keptId ?? newRequestId(), ...(photo ? { photo_selected: true as const } : {}) };
+  const booking = { ...toBooking(service, state), request_id: keptId ?? newRequestId(), ...(unsent ? { unsent: true as const } : {}), ...(photo ? { photo_selected: true as const } : {}) };
   const values = {
     category: service.category,
     description: bookingDescription(service.title, booking),
