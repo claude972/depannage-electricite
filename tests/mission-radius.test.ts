@@ -33,3 +33,10 @@ test('unauthenticated, cross-origin and unknown query parameters cannot save',as
  assert.equal((await f.h.GET(new Request('https://app.test/api/artisan/mission-radius?actor=other'))).status,422);assert.equal(f.calls.length,0);
 });
 test('unexpected server coordinates fail closed instead of being serialized',async()=>{const f=fixture(null,true);assert.equal((await f.h.GET(new Request('https://app.test/api/artisan/mission-radius'))).status,503)});
+test('la requête est transmise à l’authentification : le jeton Bearer du mobile est lu',async()=>{
+ const seen:(string|null)[]=[];
+ const h=createMissionRadiusHandlers(async request=>{seen.push(request.headers.get('authorization'));return {db:{rpc:async()=>({data:base,error:null})}}});
+ const headers={authorization:'Bearer head.payload.signature'};
+ assert.equal((await h.GET(new Request('https://app.test/api/artisan/mission-radius',{headers}))).status,200);
+ assert.deepEqual(seen,[headers.authorization]);
+});

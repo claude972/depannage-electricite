@@ -1,6 +1,7 @@
 "use client";
 
 import { PublicChrome, serviceChromeHandlers } from "./public-chrome";
+import { ERASURE_DELAY_TEXT } from "../../shared/erasure-notice";
 import styles from "./public.module.css";
 import viewStyles from "./public-views.module.css";
 
@@ -29,10 +30,11 @@ export function AccountDeletionPage() {
             </section>
             <section className={styles.docSection}>
               <h2>Ce qui est conservé</h2>
-              <p>Les paiements, factures et avoirs, les devis acceptés, les dossiers qui ont donné lieu à un paiement et les journaux techniques.</p>
+              <p>Les paiements, factures et avoirs, les devis acceptés, les dossiers qui ont donné lieu à un paiement et les journaux techniques. Cette règle vaut aussi pour les comptes professionnels.</p>
             </section>
             <section className={styles.docSection}>
               <h2>Traitement de la demande</h2>
+              <p>{ERASURE_DELAY_TEXT}</p>
               <p>Chaque demande est examinée avant exécution. Un dossier en cours ou non réglé doit d’abord être terminé ou annulé. Vous suivez l’avancement dans votre espace ; la suppression exécutée est définitive.</p>
             </section>
           </div>

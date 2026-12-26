@@ -9,6 +9,7 @@ import { PublicLink, usePublicPortal } from '@/components/mobile-public-content'
 import { ApiFailure, api, useResource } from '@/lib/api';
 import { categories, statuses, timestamp } from '@/lib/contracts';
 import { useSession } from '@/lib/session';
+import { ERASURE_DELAY_TEXT, ERASURE_PROFESSIONAL_TEXT } from '../../../../shared/erasure-notice';
 
 // Contrat : app/api/profile/data. GET ?section=…[&after=uuid] → 100 lignes par page, propres au compte ;
 // POST { action:'request_erasure', request_id, confirmed:true } ouvre un ticket d’assistance, sans rien effacer.
@@ -169,7 +170,9 @@ function Data({ token, actor }: { token: string; actor: string }) {
     })}
     <Card>
       <Copy kind="subtitle">Supprimer mon compte</Copy>
-      <Copy kind="muted">Cette demande ouvre un ticket auprès de l’assistance de la plateforme, qui examinera l’effacement des données personnelles de votre compte. Aucune donnée n’est effacée à ce stade : l’effacement effectif et les durées de conservation sont traités séparément, et vous suivez la demande dans l’assistance.</Copy>
+      <Copy>{ERASURE_DELAY_TEXT}</Copy>
+      <Copy kind="muted">Votre demande est examinée par l’assistance, où vous la suivez. Aucune donnée n’est effacée avant cet examen. Un dossier en cours ou non réglé doit d’abord être terminé ou annulé.</Copy>
+      <Copy kind="muted">{ERASURE_PROFESSIONAL_TEXT}</Copy>
       {done && <>
         <Copy>{done.replayed ? 'Demande déjà déposée : c’est le même ticket d’assistance. Aucune donnée n’a été effacée à ce stade.' : 'Demande d’effacement enregistrée : un ticket d’assistance est ouvert. Aucune donnée n’a été effacée à ce stade.'}</Copy>
         <Copy kind="muted">Ticket {ticketLabels[done.status]}.</Copy>

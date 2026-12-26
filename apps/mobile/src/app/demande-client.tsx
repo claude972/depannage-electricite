@@ -25,6 +25,8 @@ import { claimEmailBooking, clearEmailBooking, discardUnclaimedEmailBooking, ema
 import { useWorkspace } from '@/lib/use-workspace';
 import { REQUEST_DESCRIPTION_LABEL, requestDescription } from '../../../../shared/request-details';
 import { orderReference } from '../../../../shared/order-reference';
+import { neutralCategory } from '../../../../shared/neutral-service';
+import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
 import { URGENCY_NOTICE } from '../../../../shared/commercial-facts';
 import { CoverageNotice } from '@/components/coverage-notice';
 
@@ -33,8 +35,9 @@ type BookingIdentity = { email: string; phone?: never } | { email?: never; phone
 
 export default function ClientBooking() {
   const auth = useSession();
-  const { service, field, urgency, commune, reprise } = useLocalSearchParams<{ service?: string; field?: string; urgency?: string; commune?: string; reprise?: string }>();
+  const { service, field, urgency, commune, reprise, description } = useLocalSearchParams<{ service?: string; description?: string; field?: string; urgency?: string; commune?: string; reprise?: string }>();
   const initialCity = typeof commune === 'string' ? commune.trim().slice(0, 120) : '';
+  const initialDescription = typeof description === 'string' ? description.trim().slice(0, 4000) : '';
   const addressFirst = field === 'address';
   const initialUrgency = urgency === 'urgent' || urgency === 'scheduled' ? urgency : undefined;
   const phone = verifiedPhone(auth.session?.user);
@@ -42,22 +45,24 @@ export default function ClientBooking() {
   useEffect(() => {
     if (auth.phoneResume === 'booking') auth.consumePhoneResume();
   }, [auth.phoneResume]);
-  if (!auth.session) return <BookingFields service={service} addressFirst={addressFirst} initialUrgency={initialUrgency} initialCity={initialCity} />;
+  if (!auth.session) return <BookingFields service={service} addressFirst={addressFirst} initialUrgency={initialUrgency} initialCity={initialCity} initialDescription={initialDescription} />;
   const identity = email && (reprise === 'email' || !phone) ? { email } : phone ? { phone } : null;
-  if (!identity) return <SignedInFallback service={service} initialCity={initialCity} initialUrgency={initialUrgency} />;
+  if (!identity) return <SignedInFallback service={service} initialCity={initialCity} initialUrgency={initialUrgency} initialDescription={initialDescription} />;
   return <VerifiedBooking key={auth.session.user.id + (identity.email ?? identity.phone)} actor={auth.session.user.id}
-    identity={identity} token={auth.session.access_token} service={service} addressFirst={addressFirst} initialUrgency={initialUrgency} initialCity={initialCity} />;
+    identity={identity} token={auth.session.access_token} service={service} addressFirst={addressFirst} initialUrgency={initialUrgency} initialCity={initialCity} initialDescription={initialDescription} />;
 }
 
-function SignedInFallback({ service, initialCity, initialUrgency }: { service?: string; initialCity: string; initialUrgency?: InitialUrgency }) {
+function SignedInFallback({ service, initialCity, initialUrgency, initialDescription }: { service?: string; initialCity: string; initialUrgency?: InitialUrgency; initialDescription: string }) {
   const router = useRouter();
   const catalogue = usePublicServices();
   const selected = catalogue.data?.items.find(item => item.slug === service);
+  const neutral = neutralCategory(service);
   return <Screen>
     <Copy kind="title">Nouvelle demande</Copy>
     <Copy>Continuez depuis votre espace connecté.</Copy>
-    <Action label="Ouvrir le formulaire" disabled={Boolean(service && catalogue.loading)} onPress={() => router.replace({ pathname: '/demande', params: {
-      ...(selected ? { type: selected.category, service: selected.slug } : {}),
+    <Action label="Ouvrir le formulaire" disabled={Boolean(service && !neutral && catalogue.loading)} onPress={() => router.replace({ pathname: '/demande', params: {
+      ...(neutral ? { type: neutral } : selected ? { type: selected.category, service: selected.slug } : {}),
+      ...(initialDescription ? { description: initialDescription } : {}),
       ...(initialCity ? { commune: initialCity } : {}),
       ...(initialUrgency ? { urgence: initialUrgency } : {}),
     } })} />
@@ -72,21 +77,23 @@ const defaultSteps: BookingStep[] = ['urgency', 'contact', 'address', 'review'];
 const addressSteps: BookingStep[] = ['address', 'urgency', 'contact', 'review'];
 type InitialUrgency = 'urgent' | 'scheduled';
 
-function BookingFields({ service, addressFirst, initialUrgency, initialCity, owner, initialRequest, onCancelEdit }: {
+function BookingFields({ service, addressFirst, initialUrgency, initialCity, initialDescription, owner, initialRequest, onCancelEdit }: {
   service?: string;
   addressFirst?: boolean;
   initialUrgency?: InitialUrgency;
   initialCity?: string;
+  initialDescription?: string;
   initialRequest?: StagedPhoneBooking;
   onCancelEdit?: () => void;
   owner?: { phone: string; first: string; last: string; email?: string; onReady: (request: StagedPhoneBooking) => Promise<void> };
 }) {
   const router = useRouter();
+  const { openPortal, portalError } = usePublicPortal();
   const { setBookingContact, session } = useSession();
   const catalogue = usePublicServices();
   const price = useResource('/api/public/indicative-prices', prices);
   const [slug, setSlug] = useState(initialRequest?.input.service_slug ?? service ?? '');
-  const [description, setDescription] = useState(initialRequest?.input.description ?? '');
+  const [description, setDescription] = useState(initialRequest?.input.description ?? initialDescription ?? '');
   const [address, setAddress] = useState(initialRequest?.input.address ?? '');
   const [postal, setPostal] = useState(initialRequest?.input.postal_code ?? '');
   const [city, setCity] = useState(initialRequest?.input.city ?? initialCity ?? '');
@@ -108,7 +115,8 @@ function BookingFields({ service, addressFirst, initialUrgency, initialCity, own
   const [guestStage, setGuestStage] = useState<{ key: string; email: string; request: StagedPhoneBooking } | null>(null);
   const savedPhoto = initialRequest?.photo ?? guestStage?.request.photo;
   const savingLock = useRef(false);
-  const chosen = catalogue.data?.items.find(item => item.slug === slug);
+  const neutral = neutralCategory(slug);
+  const chosen = neutral ? { slug, category: neutral, title: categories[neutral] } : catalogue.data?.items.find(item => item.slug === slug);
   const range = chosen && price.data?.ranges[chosen.category];
   const values = { service_slug: chosen?.slug, category: chosen?.category, description: requestDescription(description, chosen?.title ?? ""), address, postal_code: postal, city, urgency, ...(location ? { location } : {}) };
   const addressSchema = bookingInput.pick({ address: true, postal_code: true, city: true });
@@ -221,12 +229,12 @@ function BookingFields({ service, addressFirst, initialUrgency, initialCity, own
     <BookingProgress labels={steps.map(item => stepNames[item])} index={stepIndex} />
     {chosen && <Card>
       <Copy kind="subtitle">{chosen.title}</Copy>
-      {range && <Copy kind="muted">Estimation indicative : {euros(range.min_cents)} à {euros(range.max_cents)}</Copy>}
+      {range && <Copy kind="muted">Estimation indicative : {euros(range.min_cents)} à {euros(range.max_cents)}{urgency === 'urgent' ? ', hors majoration d’urgence' : ''}</Copy>}
       {urgency === 'urgent' && step !== 'urgency' && <Copy kind="muted">{URGENCY_NOTICE}</Copy>}
     </Card>}
 
     {step === 'urgency' && <>
-      <ReadState loading={catalogue.loading} error={catalogue.error} onRetry={catalogue.reload} />
+      {!neutral && <ReadState loading={catalogue.loading} error={catalogue.error} onRetry={catalogue.reload} />}
       {chosen ? <Card>
         <Copy kind="subtitle">Est-ce urgent ?</Copy>
         <Action label="Oui, c’est urgent" selected={urgency === 'urgent'} secondary={urgency !== 'urgent'} onPress={() => setUrgency('urgent')} />
@@ -235,7 +243,11 @@ function BookingFields({ service, addressFirst, initialUrgency, initialCity, own
         <Field label={REQUEST_DESCRIPTION_LABEL} value={description} onChangeText={setDescription} multiline maxLength={4000}
           returnKeyType="done" submitBehavior="blurAndSubmit" />
         <BookingPhotoPicker photo={photo} preservedPhotoId={savedPhoto?.fileId} onChange={setPhoto} onPicking={setPicking} />
-        <Action secondary disabled={picking} label="Changer de dépannage" onPress={() => setSlug('')} />
+        <Action secondary disabled={picking} label="Changer de dépannage" onPress={() => {
+          // L’intitulé prérempli (« Ajouter une prise ») ne vaut que pour la demande d’origine.
+          if (description === initialDescription) setDescription('');
+          setSlug('');
+        }} />
       </Card> : catalogue.data && <Card>
         <Copy kind="subtitle">Sélectionnez votre dépannage</Copy>
         {catalogue.data.items.length === 0 && <Copy kind="muted">Aucune intervention n’est proposée pour le moment.</Copy>}
@@ -249,7 +261,9 @@ function BookingFields({ service, addressFirst, initialUrgency, initialCity, own
       {!owner && <Field label="Adresse e-mail" value={email} onChangeText={setEmail} editable={!guestStage} keyboardType="email-address"
         autoComplete="email" autoCapitalize="none" autoCorrect={false} maxLength={254} />}
       <Field label="Téléphone de contact (obligatoire)" value={phone} onChangeText={setPhone} placeholder="+596 ou +590…" keyboardType="phone-pad" autoComplete="tel" maxLength={40} editable={!owner || Boolean(owner.email)} />
-      <Copy kind="muted">Ce numéro sert à vous joindre au sujet de l’intervention.</Copy>
+      <Copy kind="muted">Ce numéro sert à vous joindre au sujet de l’intervention. Vos données servent à traiter votre demande.</Copy>
+      <PublicLink label="Consulter la confidentialité" onPress={() => openPortal('/confidentialite')} />
+      {portalError && <Copy kind="error">{portalError}</Copy>}
     </Card>}
     {step === 'address' && <Card>
       {owner && session && <SavedAddressChoices token={session.access_token} actor={session.user.id} selected={{ address, postal_code: postal, city }} onChoose={saved => {
@@ -278,7 +292,7 @@ function BookingFields({ service, addressFirst, initialUrgency, initialCity, own
     {step === 'review'
       ? <Action label={saving ? 'Enregistrement…' : owner ? 'Continuer vers le règlement' : 'Enregistrer et continuer'} disabled={!range || saving}
           onPress={() => void continueRequest()} />
-      : <Action label="Continuer" disabled={picking || (step === 'urgency' && !catalogue.data)} onPress={nextStep} />}
+      : <Action label="Continuer" disabled={picking || (step === 'urgency' && !chosen && !catalogue.data)} onPress={nextStep} />}
     {stepIndex > 0 && <Action secondary label="Étape précédente" disabled={saving || picking}
       onPress={() => { setError(null); setStepIndex(stepIndex - 1); }} />}
     {onCancelEdit && <Action secondary label="Annuler les modifications" disabled={saving || picking} onPress={() => {
@@ -288,8 +302,8 @@ function BookingFields({ service, addressFirst, initialUrgency, initialCity, own
   </Screen>;
 }
 
-function VerifiedBooking({ actor, identity, token, service, addressFirst, initialUrgency, initialCity }: {
-  actor: string; identity: BookingIdentity; token: string; service?: string; addressFirst?: boolean; initialUrgency?: InitialUrgency; initialCity?: string;
+function VerifiedBooking({ actor, identity, token, service, addressFirst, initialUrgency, initialCity, initialDescription }: {
+  actor: string; identity: BookingIdentity; token: string; service?: string; addressFirst?: boolean; initialUrgency?: InitialUrgency; initialCity?: string; initialDescription?: string;
 }) {
   const router = useRouter();
   const account = useWorkspace(true);
@@ -312,11 +326,11 @@ function VerifiedBooking({ actor, identity, token, service, addressFirst, initia
     <Copy>Ce formulaire est réservé à l’espace client.</Copy>
     <Action label="Ouvrir mon espace" onPress={() => router.replace('/(espace)/accueil')} />
   </Screen>;
-  return <ConfirmBooking actor={actor} identity={identity} token={token} service={service} addressFirst={addressFirst} initialUrgency={initialUrgency} initialCity={initialCity} stageKey={key} profile={account.data.profile} />;
+  return <ConfirmBooking actor={actor} identity={identity} token={token} service={service} addressFirst={addressFirst} initialUrgency={initialUrgency} initialCity={initialCity} initialDescription={initialDescription} stageKey={key} profile={account.data.profile} />;
 }
 
-function ConfirmBooking({ actor, identity, token, service, addressFirst, initialUrgency, initialCity, stageKey, profile }: {
-  actor: string; identity: BookingIdentity; token: string; service?: string; addressFirst?: boolean; initialUrgency?: InitialUrgency; initialCity?: string; stageKey: string;
+function ConfirmBooking({ actor, identity, token, service, addressFirst, initialUrgency, initialCity, initialDescription, stageKey, profile }: {
+  actor: string; identity: BookingIdentity; token: string; service?: string; addressFirst?: boolean; initialUrgency?: InitialUrgency; initialCity?: string; initialDescription?: string; stageKey: string;
   profile: { first_name?: string | null; last_name?: string | null; phone?: string | null };
 }) {
   const router = useRouter();
@@ -425,7 +439,7 @@ function ConfirmBooking({ actor, identity, token, service, addressFirst, initial
     {error && <Copy kind="error">{error}</Copy>}
     <OptionalEmailAccount />
   </Screen>;
-  if (!request || editing) return <BookingFields service={service} addressFirst={addressFirst} initialUrgency={initialUrgency} initialCity={initialCity}
+  if (!request || editing) return <BookingFields service={service} addressFirst={addressFirst} initialUrgency={initialUrgency} initialCity={initialCity} initialDescription={initialDescription}
     initialRequest={editing ?? undefined} onCancelEdit={editing ? () => setEditing(null) : undefined} owner={{
       phone: phone ?? profile.phone ?? '', first: profile.first_name ?? '', last: profile.last_name ?? '', email,
       onReady: async next => {
@@ -448,7 +462,7 @@ function ConfirmBooking({ actor, identity, token, service, addressFirst, initial
       <Copy>{request.contact.first_name} {request.contact.last_name}</Copy>
       {request.input.location?.access_details && <Copy>{request.input.location.access_details}</Copy>}
       {(!intent || intent.reviewRequired) && <ReadState loading={price.loading} error={price.error} onRetry={price.reload} />}
-      {range && <Copy>Estimation indicative : {euros(range.min_cents)} à {euros(range.max_cents)}.</Copy>}
+      {range && <Copy>Estimation indicative : {euros(range.min_cents)} à {euros(range.max_cents)}{request.input.urgency === 'urgent' ? ', hors majoration d’urgence' : ''}.</Copy>}
       {request.input.urgency === 'urgent' && <Copy>{URGENCY_NOTICE}</Copy>}
     </Card>
     <Card>

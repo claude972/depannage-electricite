@@ -82,3 +82,10 @@ test("free slots are requested per dossier with a bounded range and surface SQL 
   assert.equal((await routes({ rpcError: "42501" }).slots(`intervention_id=${JOB}&from=2026-11-02T04:00:00Z&to=2026-11-09T04:00:00Z`)).status, 403);
   assert.equal((await routes({ role: "client", rpcData: null }).slots(`intervention_id=${JOB}&from=2026-11-02T04:00:00Z&to=2026-11-09T04:00:00Z`)).status, 503);
 });
+test("the mobile Bearer reaches the identity check of the planning, for reads and writes", async () => {
+  const h = harness({ rpcData: { ok: true } }), planning = h.load("app/api/planning/route.ts");
+  const read = h.request("/api/planning"), write = h.request("/api/planning", rule);
+  await (planning.GET as Handler)(read);
+  await (planning.POST as Handler)(write);
+  assert.deepEqual(h.authenticationRequests, [read, write]);
+});

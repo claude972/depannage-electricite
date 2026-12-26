@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { openBrowserAsync } from 'expo-web-browser';
 import { z } from 'zod';
-import { Action, Card, Copy, ReadState } from './ui';
+import { Alert } from 'react-native';
+import { Action, Card, Copy, Field, ReadState } from './ui';
+import { QuoteEditor } from './quote-editor';
 import { ApiFailure, api, useResource } from '@/lib/api';
 import { supabaseOrigin } from '@/lib/config';
 import { euros, link, timestamp, type Payment } from '@/lib/contracts';
 import { paymentLabel } from '@/lib/job-presentation';
+import { amendmentDraftKey } from '@/lib/draft-store';
 
 // CLI-08 : mêmes lectures que la page « Documents » du Web. Les PDF sont rendus par le serveur à partir de
 // l’instantané enregistré ; l’application ne reçoit qu’un lien signé de courte durée, jamais le fichier d’un tiers.
@@ -17,15 +20,17 @@ const overview = z.object({
   issuer: z.object({ ready: z.boolean() }).catch({ ready: true }),
   quotes: z.array(z.object({
     id: z.uuid(), reference: z.string(), status: z.string(), created_at: z.string(), accepted_at: z.string().nullish(), ...amounts, terms,
-    permissions: z.object({ can_generate: z.boolean() }).catch({ can_generate: false }),
+    permissions: z.object({ can_generate: z.boolean(), can_propose: z.boolean().catch(false) }).catch({ can_generate: false, can_propose: false }),
     documents: z.array(pdf).catch([]),
     amendments: z.array(z.object({
       id: z.uuid(), reference: z.string(), status: z.enum(['proposed', 'accepted', 'rejected', 'withdrawn']), reason: z.string().catch(''), ...amounts, created_at: z.string(),
-      permissions: z.object({ can_generate: z.boolean() }).catch({ can_generate: false }), documents: z.array(pdf).catch([]),
+      lines: z.array(z.object({ label: z.string(), quantity: z.number(), unit_price_cents: cents })).catch([]), terms, decision_note: z.string().nullish().catch(null),
+      permissions: z.object({ can_generate: z.boolean(), can_decide: z.boolean().catch(false), can_withdraw: z.boolean().catch(false) }).catch({ can_generate: false, can_decide: false, can_withdraw: false }), documents: z.array(pdf).catch([]),
     })).catch([]),
   })),
 });
 const generated = z.object({ action: z.literal('generate'), document: z.object({ id: z.uuid() }) });
+const amended = z.object({ action: z.enum(['propose', 'accept', 'reject', 'withdraw']) });
 const invoices = z.object({
   invoices: z.array(z.object({
     id: z.uuid(), kind: z.enum(['invoice', 'credit_note']), basis: z.enum(['service', 'platform_commission']), number: z.string(),
@@ -44,7 +49,7 @@ const validity = (value: z.infer<typeof terms>) => !value || value.validity === 
   : value.validity === 'expired' ? `Validité expirée depuis le ${day(value.valid_until)}` : `Valable jusqu’au ${day(value.valid_until)}`;
 const rate = (value: number) => Number.isFinite(value) ? ` ${value.toLocaleString('fr-FR')} %` : '';
 
-export function DossierDocuments({ id, token, actor, artisan, payments, version }: { version?: string; id: string; token: string; actor: string; artisan: boolean; payments?: Payment[] }) {
+export function DossierDocuments({ id, token, actor, artisan, payments, version, onAmended }: { version?: string; onAmended: () => void; id: string; token: string; actor: string; artisan: boolean; payments?: Payment[] }) {
   const quotes = useResource(`/api/quote-documents?intervention_id=${id}`, overview, token, actor);
   // Factures lisibles par leur destinataire, son organisation ou l’artisan émetteur (droits décidés par le serveur).
   const bills = useResource(`/api/invoices?intervention_id=${id}&limit=50`, invoices, token, actor);
@@ -59,6 +64,7 @@ export function DossierDocuments({ id, token, actor, artisan, payments, version 
   }, [version, rereadQuotes, rereadBills, rereadFiles]);
   const [busy, setBusy] = useState<string | null>(null), [error, setError] = useState<string | null>(null);
   const lock = useRef(false);
+  const [refusing, setRefusing] = useState<{ id: string; note: string } | null>(null), [proposing, setProposing] = useState<string | null>(null);
   async function run(key: string, work: () => Promise<void>) {
     if (lock.current) return;
     lock.current = true; setBusy(key); setError(null);
@@ -76,6 +82,16 @@ export function DossierDocuments({ id, token, actor, artisan, payments, version 
     await api('/api/quote-documents', generated, { token, method: 'POST', body: { action: 'generate', quote_id: quoteId, amendment_id: amendmentId } });
     quotes.reload();
   });
+  // CLI-07, ART-07 : mêmes commandes que le site ; le serveur décide des droits et recalcule les montants.
+  const amend = (key: string, body: object, onSaved?: () => Promise<void>) => run(key, async () => {
+    try {
+      await api('/api/quote-amendments', amended, { token, method: 'POST', body });
+      setRefusing(null); setProposing(null);
+      await onSaved?.();
+    } finally { quotes.reload(); onAmended(); }
+  });
+  const confirm = (title: string, message: string, work: () => void) =>
+    Alert.alert(title, message, [{ text: 'Revenir', style: 'cancel' }, { text: 'Confirmer', onPress: work }]);
   const versions = (reference: string, documents: z.infer<typeof pdf>[]) => [...documents].sort((a, b) => b.revision - a.revision).map((item, index) => <Copy key={item.id + 'v'} kind="muted" selectable>
     Révision {item.revision}{index === 0 && documents.length > 1 ? ' (la plus récente)' : ''} · générée le {timestamp(item.generated_at)} · empreinte {item.snapshot_sha256.slice(0, 12)}
   </Copy>);
@@ -102,10 +118,27 @@ export function DossierDocuments({ id, token, actor, artisan, payments, version 
         {quote.amendments.map(item => <Card key={item.id}>
           <Copy kind="label">Avenant {item.reference} · {amendmentStatus[item.status]}</Copy>
           {item.reason.trim() ? <Copy selectable>{item.reason.trim()}</Copy> : null}
+          {item.lines.map((line, index) => <Copy key={index}>{line.quantity} × {line.label} · {euros(line.unit_price_cents)} HT</Copy>)}
           <Copy selectable>Total HT {euros(item.subtotal_cents)} · TVA{rate(item.tax_rate)} {euros(item.tax_cents)} · Total TTC {euros(item.total_cents)}</Copy>
+          {item.status === 'proposed' && <Copy kind="muted">{validity(item.terms)}</Copy>}
+          {item.decision_note?.trim() ? <Copy kind="muted">Précision · {item.decision_note.trim()}</Copy> : null}
+          {item.permissions.can_decide && (item.terms?.validity === 'expired'
+            ? <Copy kind="muted">Cet avenant ne peut plus être accepté : sa validité est dépassée. L’artisan peut en proposer un nouveau.</Copy>
+            : <Action label="Accepter l’avenant" disabled={busy !== null} onPress={() => confirm('Accepter cet avenant ?', `${euros(item.total_cents)} TTC s’ajoutent au devis accepté ${quote.reference}.`, () => void amend(item.id, { action: 'accept', amendment_id: item.id }))} />)}
+          {item.permissions.can_decide && (refusing?.id === item.id ? <>
+            <Field label="Motif du refus (facultatif)" value={refusing.note} maxLength={2000} multiline editable={busy === null} onChangeText={note => setRefusing({ id: item.id, note })} />
+            <Action secondary label="Confirmer le refus" disabled={busy !== null} onPress={() => void amend(item.id, { action: 'reject', amendment_id: item.id, note: refusing.note.trim() })} />
+            <Action secondary label="Annuler" disabled={busy !== null} onPress={() => setRefusing(null)} />
+          </> : <Action secondary label="Refuser l’avenant" disabled={busy !== null} onPress={() => setRefusing({ id: item.id, note: '' })} />)}
+          {item.permissions.can_withdraw && <Action secondary label="Retirer cet avenant" disabled={busy !== null} onPress={() => confirm('Retirer cet avenant ?', 'Le client ne pourra plus l’accepter. Vous pourrez en proposer un autre.', () => void amend(item.id, { action: 'withdraw', amendment_id: item.id }))} />}
           {versions(item.reference, item.documents)}{openers(item.reference, item.documents)}
           {item.permissions.can_generate && quotes.data!.issuer.ready && <Action secondary disabled={busy !== null} label={busy === 'g' + item.id ? 'Génération du PDF…' : `Générer le PDF de l’avenant ${item.reference}`} onPress={() => void generate(quote.id, item.id)} />}
         </Card>)}
+        {quote.permissions.can_propose && (proposing === quote.id
+          ? <QuoteEditor key={quote.id} draftKey={amendmentDraftKey(actor, quote.id)} busy={busy !== null} amendment onCancel={() => setProposing(null)}
+            onSend={(lines, tax_rate, onSaved, { reason, validUntil }) => confirm('Envoyer l’avenant ?', 'Le client pourra l’accepter ou le refuser.',
+              () => void amend('p' + quote.id, { action: 'propose', base_quote_id: quote.id, lines, tax_rate, reason, valid_until: validUntil }, onSaved))} />
+          : <Action secondary label="Proposer un avenant" disabled={busy !== null} onPress={() => setProposing(quote.id)} />)}
       </Card>)}
       {quotes.data && quotes.data.quotes.length > 0 && <Copy kind="muted">Chaque révision reste consultable telle qu’elle a été générée ; un devis refusé ou remplacé n’est pas modifié.</Copy>}
     </Card>

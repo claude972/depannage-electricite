@@ -3,6 +3,7 @@ import { AppState, StyleSheet, Text, View } from 'react-native';
 import { useRouter } from 'expo-router';
 import { Action, Card, Copy, ReadState, Screen, usePalette } from '@/components/ui';
 import { api, ApiFailure } from '@/lib/api';
+import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
 import { useSession } from '@/lib/session';
 import { mergeNotificationPage, notificationDestination, notificationMarkSchema, notificationPageSchema, type NativeNotification, type NativeNotificationPage } from '@/lib/notification-contract';
 
@@ -14,6 +15,7 @@ export default function Notifications() {
 }
 function NotificationList({ token }: { token: string }) {
   const router = useRouter(), palette = usePalette();
+  const { openPortal, portalError } = usePublicPortal();
   const [unread, setUnread] = useState(false);
   const [rows, setRows] = useState<NativeNotification[]>([]);
   const [page, setPage] = useState<NativeNotificationPage | null>(null);
@@ -94,10 +96,14 @@ function NotificationList({ token }: { token: string }) {
         <Copy>{item.body}</Copy>
         <Copy kind="muted">{new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.created_at))}</Copy>
         {destination ? <Action secondary label={destination.pathname === '/dossier/assistance-suivi' ? 'Voir la demande d’assistance' : item.kind === 'message_received' ? 'Voir la conversation' : destination.pathname === '/offre/[id]' ? 'Voir l’offre' : 'Voir le dossier'} onPress={() => router.push(destination)} />
-          : <Copy kind="muted">Consultez votre espace Web pour les détails de cette notification.</Copy>}
+          : <>
+            <Copy kind="muted">Les détails de cette notification sont sur le site.</Copy>
+            <PublicLink label="Ouvrir mon espace sur le site" onPress={() => openPortal('/')} />
+          </>}
         <Action secondary label={item.read_at ? 'Marquer comme non lue' : 'Marquer comme lue'} disabled={pending || loading || more} onPress={() => void mark(item)} />
       </Card>;
     })}
+    {portalError && <Copy kind="error">{portalError}</Copy>}
     {page?.page.has_more && <Action secondary label={more ? 'Chargement…' : 'Afficher la suite'} disabled={more || loading || pending} onPress={() => void read(true, page.page.next_cursor)} />}
   </Screen>;
 }

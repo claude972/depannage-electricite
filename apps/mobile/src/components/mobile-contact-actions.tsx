@@ -29,11 +29,9 @@ export function MobileContactActions({ phoneHref, inline = false, phoneLabel = S
     ], { cancelable: true });
   }
 
-  function open(channel: Channel, href: string | null) {
-    if (!href) {
-      showHelp(channel, SUPPORT_CONTACT[channel].unavailable);
-      return;
-    }
+  // Aucun numéro publié : aucun bouton. Il revient seul dès que le numéro est publié.
+  if (!phoneHref) return null;
+  function open(channel: Channel, href: string) {
     void Linking.openURL(href).catch(() => {
       showHelp(channel, 'Ce moyen de contact n’a pas pu être ouvert sur cet appareil.');
     });
@@ -52,16 +50,16 @@ export function MobileContactActions({ phoneHref, inline = false, phoneLabel = S
 }
 
 export function WhatsAppContactButton() {
-  const router=useRouter(),palette=usePalette();
+  const palette=usePalette();
+  if (!whatsappHref) return null;
+  const href=whatsappHref;
   function open(){
-    if (!whatsappHref) { Alert.alert(SUPPORT_CONTACT.whatsapp.label, SUPPORT_CONTACT.whatsapp.unavailable, [{text:'Fermer',style:'cancel'},{text:'Voir l’aide',onPress:()=>router.push('/aide-mobile')}],{cancelable:true}); return; }
-    void Linking.openURL(whatsappHref).catch(()=>Alert.alert('WhatsApp','Ce moyen de contact n’a pas pu être ouvert sur cet appareil.',[{text:'Fermer',style:'cancel'}],{cancelable:true}));
+    void Linking.openURL(href).catch(()=>Alert.alert('WhatsApp','Ce moyen de contact n’a pas pu être ouvert sur cet appareil.',[{text:'Fermer',style:'cancel'}],{cancelable:true}));
   }
   return <Pressable accessibilityRole="button" accessibilityLabel="WhatsApp" onPress={open}
     style={({pressed})=>[styles.button,styles.whatsapp,{borderColor:palette.border,opacity:pressed?.8:1}]}>
     <Image source={require('../../assets/public/contact-whatsapp.png')} style={styles.icon} accessible={false}/>
   </Pressable>;
-
 }
 
 const styles = StyleSheet.create({

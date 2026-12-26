@@ -18,11 +18,12 @@ export class ApiError extends Error {
     super(message);
   }
 }
-export function fakeServerHelpers(options: { authenticated?: boolean; db: unknown }) {
+export function fakeServerHelpers(options: { authenticated?: boolean; db: unknown; authenticationRequests?: (Request | undefined)[] }) {
   return {
     ApiError,
     publicClient: () => options.db,
-    authenticatedClient: async () => {
+    authenticatedClient: async (request?: Request) => {
+      options.authenticationRequests?.push(request);
       if (options.authenticated === false) throw new ApiError(401, "Session requise");
       return { user: { id: "10000000-0000-4000-8000-000000000009" }, db: options.db };
     },

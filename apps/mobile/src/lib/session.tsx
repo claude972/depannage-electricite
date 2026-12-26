@@ -1,9 +1,10 @@
 import 'react-native-url-polyfill/auto';
 import { createClient, processLock, type Session } from '@supabase/supabase-js';
 import { AppState } from 'react-native';
-import { createContext, useContext, useEffect, useState, type PropsWithChildren } from 'react';
+import { createContext, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
 import { apiOrigin, configured, publishableKey, supabaseOrigin } from './config';
 import { secureStorage } from './secure-storage';
+import { restoreSession } from './session-restore';
 import type { AccountContact } from './email-account';
 import { verifiedPhone, verifyNativePhoneCode, type PhonePurpose } from './phone-client';
 import { clientInterventionSnapshot } from '../../../../shared/client-interventions';
@@ -19,11 +20,16 @@ type LoginDestination = 'profile' | 'interventions' | 'booking';
 type SessionContext = {
   session: Session | null;
   ready: boolean;
+  /** Démarrage sans réseau : la session enregistrée n’a pas encore pu être vérifiée. */
+  offline: boolean;
+  retrySession(): void;
   error: string | null;
   signIn(email: string, password: string, destination?: LoginDestination): Promise<void>;
   bookingContact: AccountContact | null;
   setBookingContact(value: AccountContact | null): void;
   signOut(): Promise<void>;
+  /** Ferme la session des autres appareils ; celle de ce téléphone reste ouverte. */
+  signOutOthers(): Promise<void>;
   resetPassword(email: string): Promise<void>;
   loginResume: LoginDestination | null;
   consumeLoginResume(): void;
@@ -56,6 +62,12 @@ async function signOut() {
   if (error) throw new Error('La déconnexion n’a pas pu être confirmée. Réessayez.');
 }
 
+async function signOutOthers() {
+  if (!auth) return;
+  const { error } = await auth.signOut({ scope: 'others' });
+  if (error) throw new Error('Les autres sessions n’ont pas pu être fermées. Réessayez.');
+}
+
 export async function findMyOrders(input: string, signal: AbortSignal) {
   const reference = parseOrderReference(input);
   if (!reference) throw new Error('Saisissez un numéro de commande, par exemple INT-1A2B3C.');
@@ -73,6 +85,8 @@ export async function findMyOrders(input: string, signal: AbortSignal) {
 export function SessionProvider({ children }: PropsWithChildren) {
   const [session, setSession] = useState<Session | null>(null);
   const [ready, setReady] = useState(!auth);
+  const [offline, setOffline] = useState(false);
+  const restore = useRef<() => void>(() => {});
   const [error, setError] = useState<string | null>(null);
   const [phoneResume, setPhoneResume] = useState<PhonePurpose | null>(null);
   const [loginResume, setLoginResume] = useState<LoginDestination | null>(null);
@@ -128,32 +142,46 @@ export function SessionProvider({ children }: PropsWithChildren) {
         setLoginResume(null);
       }
       setError(null);
+      setOffline(false);
       setReady(true);
     });
     const transition = AppState.addEventListener('change', state => {
       if (state === 'active') void client.startAutoRefresh();
       else void client.stopAutoRefresh();
     });
-    void client.getSession().then(({ data: initial, error: issue }) => {
-      if (!live || changed) return;
-      setSession(issue ? null : initial.session);
-      setError(issue ? 'La session n’a pas pu être restaurée. Reconnectez-vous.' : null);
-      setReady(true);
-    }).catch(() => {
-      if (!live || changed) return;
-      setError('Le stockage sécurisé est indisponible.');
-      setReady(true);
-    });
+    let cancel = () => {};
+    restore.current = () => {
+      cancel();
+      setOffline(false);
+      cancel = restoreSession(() => client.getSession(), {
+        offline: () => { if (!changed) setOffline(true); },
+        restored: (value, invalid) => {
+          if (!live || changed) return;
+          setSession(value);
+          setError(invalid ? 'La session n’a pas pu être restaurée. Reconnectez-vous.' : null);
+          setOffline(false);
+          setReady(true);
+        },
+        unreadable: () => {
+          if (!live || changed) return;
+          setError('Le stockage sécurisé est indisponible.');
+          setOffline(false);
+          setReady(true);
+        },
+      });
+    };
+    restore.current();
     if (AppState.currentState === 'active') void client.startAutoRefresh();
     return () => {
       live = false;
+      cancel();
       data.subscription.unsubscribe();
       transition.remove();
       void client.stopAutoRefresh();
     };
   }, []);
   return <Context.Provider value={{
-    session, ready, error, signIn: connect, bookingContact, setBookingContact, signOut, resetPassword, verifyPhone, addEmailAccount,
+    session, ready, offline, retrySession: () => restore.current(), error, signIn: connect, bookingContact, setBookingContact, signOut, signOutOthers, resetPassword, verifyPhone, addEmailAccount,
     loginResume, consumeLoginResume: () => setLoginResume(null),
     phoneResume, consumePhoneResume: () => setPhoneResume(null),
   }}>{children}</Context.Provider>;

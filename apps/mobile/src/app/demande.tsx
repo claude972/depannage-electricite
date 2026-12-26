@@ -39,12 +39,12 @@ function ClientRequest({ actor, token, profile }: { actor: string; token: string
   const catalogue = useResource('/api/public/indicative-prices', prices);
   const bookingOptions = useResource('/api/bookings/options', locationCapability);
   const draft = useDeviceDraft(requestDraftKey(actor), requestDraft, { intent: null, confirmedId: null });
-  const { type, commune, service, urgence } = useLocalSearchParams<{ type?: string; commune?: string; service?: string; urgence?: string }>();
+  const { type, commune, service, urgence, description: besoin } = useLocalSearchParams<{ type?: string; description?: string; commune?: string; service?: string; urgence?: string }>();
   const [phone, setPhone] = useState(profile.phone ?? '');
   const [firstName, setFirstName] = useState(profile.first_name?.trim() ?? '');
   const [lastName, setLastName] = useState(profile.last_name?.trim() ?? '');
   const [category, setCategory] = useState<Category>(() => categorySchema.safeParse(type).data ?? 'outage');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(typeof besoin === 'string' ? besoin.trim().slice(0, 4000) : '');
   const [step, setStep] = useState(0);
   const [address, setAddress] = useState(''), [postal, setPostal] = useState(''), [city, setCity] = useState(typeof commune === 'string' ? commune.trim().slice(0, 120) : '');
   const [location, setLocation] = useState<BookingLocation>();
@@ -209,7 +209,7 @@ function ClientRequest({ actor, token, profile }: { actor: string; token: string
       {locationBlocked && !bookingOptions.loading && !bookingOptions.error && <Action secondary label="Actualiser les options" onPress={bookingOptions.reload} />}
       {(!intent || intent.reviewRequired) && <ReadState loading={catalogue.loading} error={catalogue.error} onRetry={catalogue.reload} />}
       <CoverageNotice code={intent?.payload.postal_code ?? postal} />
-      {range && <Copy>{euros(range.min_cents)} à {euros(range.max_cents)}. Le devis fixe le prix final.</Copy>}
+      {range && <Copy>{euros(range.min_cents)} à {euros(range.max_cents)}{shownUrgency === 'urgent' ? ', hors majoration d’urgence' : ''}. Le devis fixe le prix final.</Copy>}
       {shownUrgency === 'urgent' && <Copy>{URGENCY_NOTICE}</Copy>}
       <Copy>Règlement après l’intervention via DomDépannage. Le paiement en ligne apparaît dans votre suivi lorsqu’il est disponible.</Copy>
       {draft.error && <ReadState loading={false} error={draft.error} onRetry={draft.retry} />}
