@@ -61,14 +61,17 @@ test("E80 — real payment status shows only the assigned artisan an independent
       assert.doesNotMatch(JSON.stringify(body), /Sujet privé|Description privée|cs_test_|refund_request_id/);
       const client = await http(path, {}, requester);
       assert.equal(client.status, 200);
-      assert.equal(Object.hasOwn(await client.json(), "artisan_dispute"), false);
+      const clientBody = await client.json();
+      assert.equal(Object.hasOwn(clientBody, "artisan_dispute"), false);
+      assert.deepEqual(clientBody.requester_dispute, { state: "under_review", by_requester: false, no_refund: false });
+      assert.doesNotMatch(JSON.stringify(clientBody), /Sujet privé|Description privée|refund_request_id/);
       assert.equal((await http(path, {}, assignee)).status, 404);
       await db.query("update public.interventions set artisan_id=$1 where id=$2", [assignee.id, job]);
       assert.equal((await http(path)).status, 404);
       const replacement = await http(path, {}, assignee);
       assert.equal(replacement.status, 200);
       assert.equal(Object.hasOwn(await replacement.json(), "artisan_dispute"), false);
-    }, {}, { users: [actor, assignee, requester], rpcAllowlist: new Set(["artisan_payment_dispute"]), handle: readGateway(db) });
+    }, {}, { users: [actor, assignee, requester], rpcAllowlist: new Set(["artisan_payment_dispute", "requester_payment_dispute"]), handle: readGateway(db) });
   } finally {
     await db.close();
   }
