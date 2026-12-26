@@ -75,7 +75,7 @@ function OfferForm({ initial, busy, onSubmit, onCancel, submitLabel }: { initial
         <input type="checkbox" checked={d.active} onChange={(e) => setD({ ...d, active: e.target.checked })} data-catalog-active="" />
         <span>Offre active</span>
       </label>
-      <p className={styles.hint}>Le montant, la devise, la périodicité et la fiscalité seront relus par le serveur depuis ce Price.</p>
+      <p className={styles.hint}>Le montant, la devise, la périodicité et la fiscalité seront relus chez Stripe à partir de ce tarif.</p>
       <div className={styles.actions}>
         <button type="submit" className={styles.primary} disabled={busy} data-catalog-submit="">{busy ? "Enregistrement…" : submitLabel}</button>
         <button type="button" className={styles.secondary} disabled={busy} onClick={onCancel}>Annuler</button>
@@ -124,7 +124,7 @@ function Live({ context, sessionWritable, api, store = tabStore, newId = uuid, i
       </div>
       <dl className={styles.kv}>
         <div><dt>Mode affiché</dt><dd data-catalog-shown="">{MODE_LABEL[state.mode]}</dd></div>
-        {cat && <div><dt>Mode configuré sur le serveur</dt><dd data-catalog-configured="">{cat.configured_mode ? MODE_LABEL[cat.configured_mode] : "Aucun"}</dd></div>}
+        {cat && <div><dt>Mode réglé</dt><dd data-catalog-configured="">{cat.configured_mode ? MODE_LABEL[cat.configured_mode] : "Aucun"}</dd></div>}
       </dl>
       {state.phase === "loading" && <p className={styles.hint} role="status">{COPY.loading}</p>}
       {state.phase === "forbidden" && <p className={styles.note} data-catalog-forbidden="">{COPY.forbidden}</p>}

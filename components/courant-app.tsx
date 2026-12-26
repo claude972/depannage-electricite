@@ -409,7 +409,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
             setActiveOrganizationId("");
             setActiveSiteId("");
             setProfessional(EMPTY_PROFESSIONAL);
-            setNotice("L’organisation active n’est plus accessible depuis votre compte. Le périmètre a été réinitialisé.");
+            setNotice("L’organisation active n’est plus accessible depuis votre compte. L’affichage a été réinitialisé.");
           } else if (kept.siteId !== activeSiteRef.current) setActiveSiteId("");
         },
         signOut: (message) => {
@@ -454,7 +454,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         setProfessional(EMPTY_PROFESSIONAL);
         setActiveOrganizationId("");
         setActiveSiteId("");
-        setError("Vos droits sur cet espace ont changé. Le périmètre a été réinitialisé ; rechargez vos données.");
+        setError("Vos droits sur cet espace ont changé. L’affichage a été réinitialisé ; rechargez vos données.");
         return;
       }
       setCapabilities((c) => ({ ...c, professional: contractStateFromError(e) }));
@@ -1871,7 +1871,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       }
       // Contract A (E41): command_id is mandatory and stable per intention; the caller owns it.
       const command_id = commandId ?? (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "");
-      if (!command_id) throw new Error("Ce navigateur ne permet pas de créer un identifiant sécurisé : envoi impossible ici.");
+      if (!command_id) throw new Error("Ce navigateur est trop ancien pour un envoi sûr : envoi impossible ici.");
       uncertainMessage.current = null;
       try {
         await api("/api/messages", { intervention_id: interventionId, body, command_id });

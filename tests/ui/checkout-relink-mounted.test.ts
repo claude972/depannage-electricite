@@ -1,6 +1,6 @@
 import { fileURLToPath as localSourcePath } from "node:url";
 // Mounted test (real React root, StrictMode, local Chromium) of the explicit operator relink of a paid
-// platform Checkout: « Relancer le rattachement (lectures Stripe)… » in Finance › Preuves
+// platform Checkout: « Relancer le rattachement… » in Finance › Preuves
 // (CheckoutRelinkSection, migration 20261119120000). Proves: nothing without write rights; nothing sent
 // before the confirmation; exactly one POST (synchronous guard, even on a double confirmation); the
 // receipt is shown only when it matches the payment AND the command; 503 / lost answer ⇒ the SAME
@@ -163,7 +163,7 @@ async function serve() {
   return { server, base: `http://127.0.0.1:${(server.address() as { port: number }).port}/` };
 }
 type View = { result: string | null; text: string; alert: string | null; busy: string | null; openDisabled: boolean | null };
-const NOT_CONFIRMED = /Le rattachement n’est pas confirmé\. Réessayez : la même commande sera renvoyée\./;
+const NOT_CONFIRMED = /Le rattachement n’est pas confirmé\. Réessayez : la même action sera renvoyée, rien ne sera fait deux fois\./;
 
 test("bouton de rattachement monté (Chromium, StrictMode) : confirmation, 1 seul POST, reçu exact, même commande après 503/perte, nouvelle après refus, réponses tardives jamais affichées", { skip }, async () => {
   const { server, base } = await serve();
@@ -203,7 +203,7 @@ test("bouton de rattachement monté (Chromium, StrictMode) : confirmation, 1 seu
     assert.equal(r.final.result, "linked");
 
     const f = await run("refusals");
-    assert.equal(f.forbidden.alert, "Accès refusé par le serveur : droits finance en lecture et en écriture requis.");
+    assert.equal(f.forbidden.alert, "Accès refusé : droits finance en lecture et en écriture requis.");
     assert.equal(f.forbidden.result, null);
     assert.match(f.conflict.alert ?? "", /Le rapprochement n’est pas complet\. Réessayez ; si le problème persiste, examinez les références Stripe\./);
     assert.equal(f.wrongPayment.result, null, "receipt for another payment never shown");
@@ -252,7 +252,7 @@ test("bouton de rattachement monté : 360 px clair/sombre, cibles ≥ 44 px, auc
       await page.evaluate((t: string) => document.documentElement.setAttribute("data-ui-theme", t), theme);
       // Real clicks through Playwright on the real « Preuves » tab.
       await page.evaluate(`window.scenarios.inTab()`);
-      await page.getByRole("button", { name: "Relancer le rattachement (lectures Stripe)…" }).click();
+      await page.getByRole("button", { name: "Relancer le rattachement…" }).click();
       const group = page.getByRole("group", { name: "Confirmer le rattachement" });
       assert.match(await group.innerText(), /Une reprise ou un remboursement constaté laisse la situation « à examiner »/);
       const layout = (await page.evaluate(`(() => ({ sw: document.documentElement.scrollWidth, small: [...document.querySelectorAll("[data-checkout-relink] button")].filter((e) => { const r = e.getBoundingClientRect(); return r.height > 0 && (r.height < 43.5 || r.width < 43.5); }).map((e) => e.textContent.trim()) }))()`)) as { sw: number; small: string[] };

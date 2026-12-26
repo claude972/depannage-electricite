@@ -52,7 +52,7 @@ export function ErasureExecutionPanel({ id, requestState, fetcher, onExecuted }:
     if (!view || sending.current) return;
     if (word.trim() !== view.confirmation_word) return setError(`Saisissez ${view.confirmation_word} en majuscules pour confirmer : l’effacement est irréversible.`);
     if (!command.current) command.current = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null;
-    if (!command.current) return setError("Ce navigateur ne permet pas de créer un identifiant sécurisé : exécution impossible ici.");
+    if (!command.current) return setError("Ce navigateur est trop ancien pour un envoi sûr : exécution impossible ici.");
     sending.current = true;
     setBusy(true);
     setError("");
@@ -60,7 +60,7 @@ export function ErasureExecutionPanel({ id, requestState, fetcher, onExecuted }:
       const response = await fetcher()(url, { method: "POST", credentials: "same-origin", cache: "no-store", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ command_id: command.current, confirmation: word.trim() }) });
       const body = (await response.json().catch(() => null)) as { execution?: Execution; error?: string; blockers?: string[] } | null;
       if (!response.ok || !body?.execution) {
-        setError(body?.error || "L’effacement n’a pas été confirmé par le serveur. Relisez la demande avant de réessayer.");
+        setError(body?.error || "L’effacement n’a pas été confirmé. Relisez la demande avant de réessayer.");
         if (response.status === 409 || response.status >= 500) void load();
         return;
       }
@@ -70,7 +70,7 @@ export function ErasureExecutionPanel({ id, requestState, fetcher, onExecuted }:
       setView({ ...view, execution: { ...body.execution, executed_by_name: body.execution.executed_by_name ?? "vous" }, can_execute: false, plan: null });
       onExecuted?.();
     } catch {
-      setError("La réponse du serveur n’est pas parvenue. Relisez la demande : si l’effacement a eu lieu, il apparaît ci-dessous.");
+      setError("La réponse n’est pas parvenue. Relisez la demande : si l’effacement a eu lieu, il apparaît ci-dessous.");
     } finally {
       sending.current = false;
       setBusy(false);
@@ -118,7 +118,7 @@ export function ErasureExecutionPanel({ id, requestState, fetcher, onExecuted }:
           <p className={styles.hint}>{KEPT_SCOPE}</p>
           {view.account && (
             <p data-erasure-account="">
-              <strong>Compte visé : {view.account.full_name || "nom non renseigné"}</strong> · inscrit le {when(view.account.created_at)} · identifiant {view.account.id.slice(0, 8).toUpperCase()}
+              <strong>Compte visé : {view.account.full_name || "nom non renseigné"}</strong> · inscrit le {when(view.account.created_at)} · code {view.account.id.slice(0, 8).toUpperCase()}
             </p>
           )}
           {view.plan && (

@@ -161,15 +161,15 @@ test("rendu : modes visibles, écart de mode, lecture seule, service désactivé
   const view = (over: Record<string, unknown> = {}, session = true) => renderToString(createElement(ui.SubscriptionsCatalogPanel, { demo: false, canRead: true, sessionWritable: session, context: ctx, initial: { ...m.CATALOG_INITIAL, mode: (over.mode as Model.Mode) ?? "test", phase: "ready", catalog: m.parseCatalog(catalog(over), (over.mode as Model.Mode) ?? "test") } }));
   const ok = view();
   assert.match(text(ok), /Mode affiché Test/);
-  assert.match(text(ok), /Mode configuré sur le serveur Test/);
+  assert.match(text(ok), /Mode réglé Test/);
   assert.match(text(ok), /Mensuel artisan .*Artisan .*Active .*price_QA1 .*19,90 € tous les mois · taxes incluses/);
   assert.match(ok, /data-catalog-edit=/);
   assert.match(ok, /data-catalog-create=/);
   assert.doesNotMatch(ok, /<input[^>]*amount/i, "no amount input");
   const mismatch = view({ mode: "live", configured_mode: "test" });
-  assert.match(text(mismatch), /Le mode affiché \(Live\) n’est pas le mode configuré sur le serveur \(Test\) : lecture seule\./);
+  assert.match(text(mismatch), /Le mode affiché \(Live\) n’est pas le mode réglé \(Test\) : lecture seule\./);
   assert.doesNotMatch(mismatch, /data-catalog-edit|data-catalog-create|data-catalog-form/);
-  assert.match(text(view({ configured_mode: null })), /Aucun mode n’est configuré sur le serveur : lecture seule\./);
+  assert.match(text(view({ configured_mode: null })), /Aucun mode n’est réglé : lecture seule\./);
   assert.doesNotMatch(view({ configured_mode: null }), /data-catalog-edit|data-catalog-create/);
   const ro = view({ can_write: false });
   assert.match(text(ro), /Lecture seule : votre habilitation ne permet pas de modifier le catalogue\./);
@@ -265,7 +265,7 @@ test("panneau monté (Chromium, StrictMode) : validation sans POST, réponse per
     same([r.retryShown, r.modeLocked], [true, true]);
     assert.match(r.notice, /Offre enregistrée/);
     assert.ok(r.calls.filter((c) => c === "GET:test").length >= 3, "re-read after lost reply and after success");
-    assert.match(r.mismatch, /Le mode affiché \(Live\) n’est pas le mode configuré sur le serveur \(Test\)/);
+    assert.match(r.mismatch, /Le mode affiché \(Live\) n’est pas le mode réglé \(Test\)/);
     same(r.liveButtons, 0);
     same(r.stored, [], "command cleared after success");
     assert.ok(r.heights.every((x) => x >= 44), `targets ${r.heights.join(",")}`);

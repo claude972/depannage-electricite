@@ -53,7 +53,7 @@ export async function POST(request: Request, ctx: Context) {
   try {
     assertOrigin(request);
     const { user, request: row, isAdmin } = await context(request, ctx);
-    const input = await validated(request, command, "Commande d’effacement invalide.");
+    const input = await validated(request, command, "Demande d’effacement invalide.");
     if (!isAdmin) throw new ApiError(403, "L’exécution d’un effacement est réservée aux administrateurs de la plateforme.");
     if (input.confirmation !== CONFIRMATION_WORD) throw new ApiError(422, `Saisissez ${CONFIRMATION_WORD} pour confirmer : l’effacement est irréversible.`);
     if (row.state !== "approved") throw new ApiError(409, "Seule une demande approuvée peut être exécutée.");

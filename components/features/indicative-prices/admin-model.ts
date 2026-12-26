@@ -76,14 +76,14 @@ export const ADMIN_COPY = {
   stageNote: "Une version préparée n’est ni active ni visible du public : la version active ne change pas. Motif obligatoire (10 à 1000 caractères).",
   reasonRequired: "Indiquez un motif de 10 à 1000 caractères.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être renvoyée à l’identique.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : rien n’a été envoyé.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : rien n’a été envoyé.",
   staged: (v: number) => `Version ${v} préparée. Elle n’est pas active.`,
-  replayed: "Cette version avait déjà été préparée (même commande) : état relu.",
+  replayed: "Cette version avait déjà été préparée : état relu.",
   conflict: "Le barème a changé entre-temps : rien n’est renvoyé automatiquement. L’état a été relu.",
-  invalid: "Le serveur refuse ces fourchettes ou ce motif : vérifiez la saisie.",
-  retry: "La préparation n’est pas confirmée. L’état a été relu ; vous pouvez renvoyer la même commande.",
-  restored: "Une préparation envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la (même commande) ou abandonnez-la.",
-  forbidden: "Réservé au Super Admin : vos droits, vérifiés par le serveur, ne couvrent pas le barème.",
+  invalid: "Ces fourchettes ou ce motif sont refusés : vérifiez la saisie.",
+  retry: "La préparation n’est pas confirmée. L’état a été relu ; vous pouvez réessayer, rien ne sera fait deux fois.",
+  restored: "Une préparation envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la ou abandonnez-la.",
+  forbidden: "Réservé au Super Admin : vos droits ne couvrent pas le barème.",
   loadFailed: "Le barème n’a pas pu être lu. Réessayez.",
 } as const;
 
@@ -240,11 +240,11 @@ export const PUBLISH_COPY = {
   note: (active: number, latest: number) => `Version active : ${active}. Version préparée : ${latest}. La publication rend la version préparée active pour les nouvelles demandes ; les réservations et dossiers existants gardent leur estimation.`,
   confirm: (latest: number) => `Confirmer la publication de la version ${latest}`,
   published: (v: number) => `Version ${v} publiée : elle est maintenant active.`,
-  replayed: "Publication déjà enregistrée (même commande) : état relu.",
+  replayed: "Publication déjà enregistrée : état relu.",
   conflict: "Les versions ont changé entre-temps : rien n’est renvoyé automatiquement. L’état a été relu.",
-  closed: "La publication est désactivée côté serveur : rien n’a été publié. L’état a été relu.",
-  retry: "La publication n’est pas confirmée. L’état a été relu ; vous pouvez renvoyer la même commande.",
-  restored: "Une publication envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la (même commande) ou abandonnez-la.",
+  closed: "La publication est désactivée : rien n’a été publié. L’état a été relu.",
+  retry: "La publication n’est pas confirmée. L’état a été relu ; vous pouvez réessayer, rien ne sera fait deux fois.",
+  restored: "Une publication envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la ou abandonnez-la.",
 } as const;
 
 export type PublishView = { busy: boolean; error: string; notice: string; pending: PublishCommand | null };

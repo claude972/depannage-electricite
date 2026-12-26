@@ -72,7 +72,7 @@ export async function POST(request: Request) {
     )
       throw new ApiError(
         503,
-        "La modification doit être vérifiée avant une nouvelle commande.",
+        "La modification doit être vérifiée avant un nouvel essai.",
       );
     return Response.json(data.data, { headers });
   } catch (e) {

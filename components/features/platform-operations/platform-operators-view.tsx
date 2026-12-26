@@ -93,7 +93,7 @@ function GrantTable({ list, canWrite, busy, onRevoke, onNavigate }: { onNavigate
   if (!list.data?.grants.length) return <EmptyState title="Aucun droit pour ce filtre">Accordez un droit ci-dessous pour habiliter un opérateur sans lui donner le rôle super administrateur.</EmptyState>;
   return (
     <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.srOnly}>Droits des opérateurs</caption>
-      <thead><tr><th>Compte</th><th>Scope</th><th>Statut</th><th>Accordé</th><th>Révoqué</th>{canWrite && <th>Action</th>}</tr></thead>
+      <thead><tr><th>Compte</th><th>Droit</th><th>Statut</th><th>Accordé</th><th>Révoqué</th>{canWrite && <th>Action</th>}</tr></thead>
       <tbody>{list.data.grants.map((g) => (
         <tr key={g.id}>
           <td><GrantAccount grant={g} onNavigate={onNavigate} /> <span className={styles.mono}>{shortId(g.user_id)}</span>{g.note && <div className={styles.hint}>{g.note}</div>}</td>
@@ -113,8 +113,8 @@ function GrantForm({ busy, grants, onSubmit }: { busy: boolean; grants: Operator
   const writeWithoutRead = UUID_RE.test(userId.trim()) && writeScopeWithoutRead(grants, userId, scopeKey_);
   return (
     <Panel title="Accorder un droit" intro="Le compte reste dans son rôle actuel ; seul le droit choisi est ajouté. Un super administrateur a déjà tous les droits.">
-      <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); const next: Record<string, string> = {}; if (!UUID_RE.test(userId.trim())) next.userId = "Identifiant de compte invalide."; if (note.length > 500) next.note = "500 caractères au plus."; setErrors(next); if (!Object.keys(next).length) onSubmit({ user_id: userId.trim().toLowerCase(), scope: scopeKey_, note: note.trim() }); }}>
-        <Field label="Identifiant du compte" hint="UUID du profil, tel qu’affiché dans l’annuaire." error={errors.userId}><input value={userId} onChange={(e) => setUserId(e.target.value)} autoComplete="off" aria-invalid={Boolean(errors.userId)} /></Field>
+      <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); const next: Record<string, string> = {}; if (!UUID_RE.test(userId.trim())) next.userId = "Code du compte invalide."; if (note.length > 500) next.note = "500 caractères au plus."; setErrors(next); if (!Object.keys(next).length) onSubmit({ user_id: userId.trim().toLowerCase(), scope: scopeKey_, note: note.trim() }); }}>
+        <Field label="Code du compte" hint="Code affiché dans la fiche du compte, dans l’annuaire." error={errors.userId}><input value={userId} onChange={(e) => setUserId(e.target.value)} autoComplete="off" aria-invalid={Boolean(errors.userId)} /></Field>
         <Field label="Droit" hint={SCOPE_DESCRIPTIONS[scopeKey_]}><select value={scopeKey_} onChange={(e) => setScope(e.target.value as PlatformScopeKey)}>{PLATFORM_SCOPES.map((s) => <option key={s} value={s}>{SCOPE_LABELS[s]}</option>)}</select></Field>
         {writeWithoutRead && <p className={`${styles.alert} ${styles.full}`} role="note">{WRITE_WITHOUT_READ_WARNING}</p>}
         <Field label="Note (facultative)" error={errors.note} full><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
@@ -127,9 +127,9 @@ function SuperAdminForm({ busy, selfId, onSubmit }: { busy: boolean; selfId: str
   const [userId, setUserId] = useState(""); const [enabled, setEnabled] = useState(true); const [restore, setRestore] = useState<"client" | "manager">("client"); const [note, setNote] = useState(""); const [error, setError] = useState(""); const [confirm, setConfirm] = useState(false);
   const valid = useMemo(() => UUID_RE.test(userId.trim()) && userId.trim().toLowerCase() !== selfId.toLowerCase(), [userId, selfId]);
   return (
-    <Panel title="Super administrateurs" intro="Action explicite et auditée. Le dernier super administrateur ne peut être ni retiré ni rétrogradé ; vous ne pouvez pas modifier votre propre statut.">
-      <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); if (!valid) { setError(userId.trim().toLowerCase() === selfId.toLowerCase() ? "Votre propre statut ne se modifie pas ici." : "Identifiant de compte invalide."); return; } setError(""); if (!confirm) { setConfirm(true); return; } setConfirm(false); onSubmit({ user_id: userId.trim().toLowerCase(), enabled, restore_role: enabled ? undefined : restore, note: note.trim() }); }}>
-        <Field label="Identifiant du compte" error={error}><input value={userId} onChange={(e) => { setUserId(e.target.value); setConfirm(false); }} autoComplete="off" aria-invalid={Boolean(error)} /></Field>
+    <Panel title="Super administrateurs" intro="Chaque action est inscrite au journal. Le dernier super administrateur ne peut être ni retiré ni rétrogradé ; vous ne pouvez pas modifier votre propre statut.">
+      <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); if (!valid) { setError(userId.trim().toLowerCase() === selfId.toLowerCase() ? "Votre propre statut ne se modifie pas ici." : "Code du compte invalide."); return; } setError(""); if (!confirm) { setConfirm(true); return; } setConfirm(false); onSubmit({ user_id: userId.trim().toLowerCase(), enabled, restore_role: enabled ? undefined : restore, note: note.trim() }); }}>
+        <Field label="Code du compte" error={error}><input value={userId} onChange={(e) => { setUserId(e.target.value); setConfirm(false); }} autoComplete="off" aria-invalid={Boolean(error)} /></Field>
         <Field label="Décision"><select value={enabled ? "grant" : "revoke"} onChange={(e) => { setEnabled(e.target.value === "grant"); setConfirm(false); }}><option value="grant">Promouvoir super administrateur</option><option value="revoke">Retirer le statut</option></select></Field>
         {!enabled && <Field label="Rôle restitué"><select value={restore} onChange={(e) => setRestore(e.target.value as "client" | "manager")}><option value="client">Particulier</option><option value="manager">Gestionnaire</option></select></Field>}
         <Field label="Note (facultative)" full><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>

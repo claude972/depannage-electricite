@@ -533,8 +533,8 @@ export function AdminSpace({ session }: { session: Session }) {
   const waiting = demo ? null : shownSnapshot(dash.view, dashIdent)?.counts ?? null;
   const caps = overview?.capabilities;
   const limitNote = caps
-    ? `Liste limitée aux ${caps.list_limit} derniers enregistrements ; les compteurs sont globaux.`
-    : "Liste limitée aux 100 derniers enregistrements ; les compteurs sont globaux.";
+    ? `Liste limitée aux ${caps.list_limit} derniers enregistrements ; les totaux portent sur toute la plateforme.`
+    : "Liste limitée aux 100 derniers enregistrements ; les totaux portent sur toute la plateforme.";
   const artisanName = (id: string | null | undefined) =>
     overview?.artisans.find((a) => a.id === id)?.full_name;
 
@@ -717,7 +717,7 @@ export function AdminSpace({ session }: { session: Session }) {
                   }
                 />
                 <Basis>
-                  Dossiers au statut « soumis » {loadedNote(o.capabilities.list_limit).replace("chargés", "artisans chargés")}, dans l’ordre transmis ; le compteur est global. La date de soumission n’est pas transmise dans cette vue : elle figure dans le dossier.
+                  Dossiers au statut « soumis » {loadedNote(o.capabilities.list_limit).replace("chargés", "artisans chargés")}; le total porte sur toute la plateforme. La date de soumission figure dans le dossier.
                 </Basis>
               </>
             ) : !snap ? (
@@ -753,7 +753,7 @@ export function AdminSpace({ session }: { session: Session }) {
                   />
                 )}
                 {snap.counts.pending_applications > snap.pending.length && <p className={dashStyles.more} data-admin-dashboard-more-pending="">{DASH_COPY.morePending(snap.counts.pending_applications, snap.pending.length)}</p>}
-                <Basis>Six candidatures soumises les plus récentes par date de création du compte (pas une date de soumission) ; compteur serveur global.</Basis>
+                <Basis>Six candidatures soumises les plus récentes par date de création du compte (ce n’est pas la date de soumission) ; le total porte sur toute la plateforme.</Basis>
               </>
             )}
           </Panel>
@@ -795,7 +795,7 @@ export function AdminSpace({ session }: { session: Session }) {
                   ))}
                 </div>
                 {snap.counts.active_interventions > snap.active.length && <p className={dashStyles.more}>{DASH_COPY.moreActive(snap.counts.active_interventions, snap.active.length)}</p>}
-                <Basis>Six dossiers non clos les plus récents sur toute la plateforme (instantané serveur). Les noms des clients ne sont pas transmis dans cette vue.</Basis>
+                <Basis>Six dossiers non clos les plus récents sur toute la plateforme. Les noms des clients se lisent dans chaque dossier.</Basis>
               </>
             )}
           </Panel>
@@ -2087,7 +2087,7 @@ function ArtisanDetailView({
             </button>
           }
         >
-          Aucune fiche artisan ne correspond à cet identifiant, ou l’annuaire n’a pas répondu. Revenez à la liste pour choisir un artisan.
+          Cette fiche artisan est introuvable, ou l’annuaire n’a pas répondu. Revenez à la liste pour choisir un artisan.
         </Empty>
         {state !== "available" && <Unavailable title="Annuaire des artisans" state={state} />}
       </>
@@ -2125,7 +2125,7 @@ function ArtisanDetailView({
               <dd>{applicationTag(artisan.application_status, artisan.refused)}</dd>
               <dt>Inscription</dt>
               <dd>{artisan.created_at ? date(artisan.created_at) : "Date non transmise"}</dd>
-              <dt>Identifiant</dt>
+              <dt>Code du compte</dt>
               <dd className={styles.mono}>{shortUser(artisan.id)}</dd>
             </dl>
             {!fromOverview && <Basis>Fiche lue dans l’annuaire : cet artisan ne figure pas parmi les derniers enregistrements de la vue d’ensemble.</Basis>}
@@ -3138,7 +3138,7 @@ export function ClientRecord({
           <dd>{clientKind(item.role)}</dd>
           <dt>Inscription</dt>
           <dd>{date(item.created_at)}</dd>
-          <dt>Identifiant</dt>
+          <dt>Code du compte</dt>
           <dd className={styles.mono}>{item.id}</dd>
         </dl>
         <Basis>Seuls le nom, le téléphone, le type et la date d’inscription sont transmis à l’administration ; l’adresse, l’e-mail et les sites du client ne le sont pas.</Basis>
@@ -3198,7 +3198,7 @@ export function ClientRecord({
           directory={{ page, rows, position, hasPrevious: previous.length > 0, goNext: onNext, goPrevious: onPrevious }}
           noun={{ one: "dossier", many: "dossiers" }}
         />
-        {page && <Basis>Total compté par le serveur sur tous les dossiers de ce client, du plus récent au plus ancien.</Basis>}
+        {page && <Basis>Tous les dossiers de ce client, du plus récent au plus ancien.</Basis>}
       </Panel>
     </div>
   );
@@ -4220,7 +4220,7 @@ function QuoteList({ quotes }: { quotes: Quote[] }) {
                   )}
                 </dl>
                 <p className={styles.quoteId}>
-                  Identifiant complet : <span className={styles.mono}>{q.id}</span>
+                  Code du devis : <span className={styles.mono}>{q.id}</span>
                 </p>
               </div>
             </details>

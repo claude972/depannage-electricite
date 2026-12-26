@@ -31,7 +31,7 @@ const inputSchema = z.object({
 /** Refuses an inconsistent snapshot instead of silently correcting its stored financial amounts. */
 export function parseInvoicePdfInput(value: unknown): InvoicePdfInput {
   const parsed = inputSchema.safeParse(value);
-  if (!parsed.success) throw new InvoicePdfError("Instantané de facture incomplet ou invalide.");
+  if (!parsed.success) throw new InvoicePdfError("Les données de cette facture sont incomplètes ou invalides.");
   const input = parsed.data;
   const subtotal = input.lines.reduce((sum, line) => sum + line.quantity * line.unit_price_cents, 0);
   if (!Number.isSafeInteger(subtotal) || subtotal !== input.subtotal_cents || subtotal + input.tax_cents !== input.total_cents)

@@ -170,7 +170,7 @@ export const COPY = {
   retry: "L’action n’est pas confirmée. Réessayez : la même demande sera renvoyée.",
   resumeNote: "Une action de cet onglet attend sa confirmation : reprenez-la avant toute autre action.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être rejouée à l’identique.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : aucune action n’est possible ici.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : aucune action n’est possible ici.",
   teamChecking: "Action refusée : vérification de votre accès à l’équipe. Rien n’est affiché d’ici là.",
   targetGone: "Cet élément n’est plus accessible ; l’action n’a pas été appliquée. Les données de l’équipe ont été relues.",
   teamLost: "Accès à l’équipe retiré ou inaccessible : aucune donnée ni action de cette équipe n’est affichée.",

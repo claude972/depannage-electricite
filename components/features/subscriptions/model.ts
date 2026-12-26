@@ -276,7 +276,7 @@ export const COPY = {
   badUrl: "La réponse reçue n’est pas une page sécurisée Stripe : rien n’est ouvert.",
   retry: "La demande n’est pas confirmée. Réessayez : la même demande sera renvoyée.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être rejouée à l’identique.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : aucune action n’est possible ici.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : aucune action n’est possible ici.",
 } as const;
 
 /** Whether the server state lets this panel offer a new subscription at all: gate open, no Checkout

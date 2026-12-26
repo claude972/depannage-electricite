@@ -174,7 +174,7 @@ export const COPY = {
   erasureConflict: "La demande n’a pas pu être enregistrée en l’état : rien n’est renvoyé automatiquement. Consultez l’assistance avant de recommencer.",
   erasureInvalid: "Cette demande n’a pas été acceptée : rien n’a été enregistré.",
   pendingRestored: "Une demande d’effacement envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la (même demande, sans doublon).",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : la demande ne peut pas être envoyée d’ici.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : la demande ne peut pas être envoyée d’ici.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être renvoyée à l’identique.",
   demo: "En démonstration, aucune donnée n’est lue ni téléchargée et aucune demande d’effacement n’est envoyée. Connecté, vous pourrez télécharger vos données et demander leur effacement (par une demande d’assistance ; rien n’est effacé immédiatement).",
 } as const;

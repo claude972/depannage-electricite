@@ -28,7 +28,7 @@ export function adminKpis(o: AdminOverview): AdminKpi[] {
       label: "Interventions",
       value: String(o.counts.interventions),
       note: "Total plateforme",
-      basis: "Interventions : total plateforme, tous statuts confondus (compteur serveur global).",
+      basis: "Interventions : total plateforme, tous statuts confondus.",
     },
     {
       id: "active",
@@ -37,7 +37,7 @@ export function adminKpis(o: AdminOverview): AdminKpi[] {
       label: "Interventions en cours",
       value: String(o.counts.active_interventions),
       note: "Dossiers non clos",
-      basis: "Interventions en cours : dossiers non clos, décompte serveur global.",
+      basis: "Interventions en cours : dossiers non clos, sur toute la plateforme.",
     },
     {
       id: "paid",
@@ -55,7 +55,7 @@ export function adminKpis(o: AdminOverview): AdminKpi[] {
       label: "Candidatures à examiner",
       value: String(o.counts.pending_applications),
       note: "En attente de décision",
-      basis: "Candidatures à examiner : dossiers artisans soumis, en attente d’une décision de l’opérateur (compteur serveur global).",
+      basis: "Candidatures à examiner : dossiers artisans soumis, en attente d’une décision de l’opérateur.",
     },
   ];
 }

@@ -51,9 +51,9 @@ function InterventionLink({ value, onChange, binding, organizationId, siteId }: 
   const rows = state.items.filter((r) => r.site_id === siteId.toLowerCase());
   return (
     <fieldset className={styles.fieldset} data-sla-intervention={value ?? ""}>
-      <legend>Ticket d’intervention lié (facultatif)</legend>
+      <legend>Intervention liée (facultatif)</legend>
       <p className={styles.hint} data-sla-current-link="">
-        {value ? <>Ticket lié : <strong>{ticketRef(value)}</strong></> : "Aucun ticket lié."}
+        {value ? <>Intervention liée : <strong>{ticketRef(value)}</strong></> : "Aucune intervention liée."}
       </p>
       <div className={styles.actions}>
         {value && (
@@ -63,10 +63,10 @@ function InterventionLink({ value, onChange, binding, organizationId, siteId }: 
         )}
         {binding ? (
           <button type="button" className="button outline" aria-expanded={open} onClick={() => setOpen((v) => !v)}>
-            {open ? "Masquer les interventions du site" : value ? "Choisir un autre ticket" : "Choisir un ticket du site"}
+            {open ? "Masquer les interventions du site" : value ? "Choisir une autre intervention" : "Choisir une intervention du site"}
           </button>
         ) : (
-          <span className={styles.hint}>Le choix d’un ticket n’est pas disponible ici.</span>
+          <span className={styles.hint}>Le choix d’une intervention n’est pas disponible ici.</span>
         )}
       </div>
       {binding && open && (
@@ -75,7 +75,7 @@ function InterventionLink({ value, onChange, binding, organizationId, siteId }: 
           {state.phase === "loading" && <p className={styles.hint} role="status">{ENTERPRISE_SEARCH_COPY.loading}</p>}
           {(state.phase === "error" || state.phase === "forbidden") && (
             <div role="alert" data-sla-picker-error="">
-              <p className={styles.hint}>{state.error || ENTERPRISE_SEARCH_COPY.failed} Le ticket lié actuel est conservé.</p>
+              <p className={styles.hint}>{state.error || ENTERPRISE_SEARCH_COPY.failed} L’intervention liée actuelle est conservée.</p>
               {state.phase === "error" && <button type="button" className="button outline" onClick={() => retry()}>Réessayer</button>}
             </div>
           )}
@@ -208,7 +208,7 @@ export function SlaPanel({ context }: { context: PanelContext }) {
           {form.message && <Notice tone={form.message.tone}>{form.message.text}</Notice>}
           <div className={styles.grid2}>
             <Field label="Nom" error={form.errors.name}>{(a) => <input {...a} value={calendarDraft.name} maxLength={160} onChange={(e) => setCalendarDraft((d) => ({ ...d, name: e.target.value }))} />}</Field>
-            <Field label="Fuseau horaire" hint="Identifiant IANA, par exemple America/Martinique ou Europe/Paris." error={form.errors.timezone}>{(a) => <input {...a} value={calendarDraft.timezone} maxLength={64} onChange={(e) => setCalendarDraft((d) => ({ ...d, timezone: e.target.value }))} />}</Field>
+            <Field label="Fuseau horaire" hint="Nom du fuseau, par exemple America/Martinique ou Europe/Paris." error={form.errors.timezone}>{(a) => <input {...a} value={calendarDraft.timezone} maxLength={64} onChange={(e) => setCalendarDraft((d) => ({ ...d, timezone: e.target.value }))} />}</Field>
           </div>
           <fieldset className={styles.fieldset}>
             <legend>Plages ouvrées {form.errors.windows && <span className="field-error" role="alert">{form.errors.windows}</span>}</legend>
@@ -316,7 +316,7 @@ export function SlaPanel({ context }: { context: PanelContext }) {
                   <div><dt>Résolution</dt><dd>{dateTime(c.resolved_at)}</dd></div>
                   <div><dt>Pauses</dt><dd>{c.pauses_total}{c.pauses_total !== c.pauses.length ? ` (${c.pauses.length} reçues)` : ""}</dd></div>
                   <div>
-                    <dt>Ticket lié</dt>
+                    <dt>Intervention liée</dt>
                     <dd data-sla-case-link={c.intervention_id ?? ""}>
                       {c.intervention_id ? (
                         context.onNavigate ? (

@@ -53,7 +53,7 @@ function attempt(id) { st.memory[id] = "pending"; render(); refresh().then((ok) 
 function render() {
   if (!st.data) return;
   const [view, id] = location.hash.slice(1).split("/");
-  document.getElementById("badge").innerHTML = role() === "client" ? '<button type="button" id="b">Connexion temps réel : ' + (st.connected ? "Connecté" : "non connectée") + " · Actualiser</button>" : "";
+  document.getElementById("badge").innerHTML = role() === "client" ? '<button type="button" id="b">Mise à jour automatique : ' + (st.connected ? "active" : "arrêtée") + " · Actualiser</button>" : "";
   const b = document.getElementById("b"); if (b) b.onclick = () => refresh().then(render);
   const m = document.getElementById("m");
   if ((view === "detail" || view === "mission") && id) {

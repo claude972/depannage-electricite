@@ -543,7 +543,7 @@ export function ClientSpace({ session }: { session: Session }) {
                 title="Actualiser les données"
               >
                 <span />
-                Connexion temps réel : {session.connection === "SUBSCRIBED" ? "Connecté" : "non connectée"} · Actualiser
+                Mise à jour automatique : {session.connection === "SUBSCRIBED" ? "active" : "arrêtée"} · Actualiser
               </button>
             )}
             <button
@@ -750,7 +750,7 @@ export function RequestsView({ session, rows }: { session: Session; rows: Interv
     <>
       <PageTitle
         title="Mes demandes"
-        subtitle="Retrouvez vos interventions et leur avancement, par exemple avec le numéro de commande INT-…"
+        subtitle="Retrouvez vos interventions et leur avancement, par exemple avec le numéro de dossier INT-…"
         action={
           <button type="button" className="button primary" onClick={() => session.go("new")}>
             <Icon name="plus" />
@@ -1085,7 +1085,7 @@ function DetailView({
           <div>
             <small>Statut</small>
             <strong id="status-title">{STATUS[i.status]}</strong>
-            <span>Numéro de commande · {shortId(i.id)}</span>
+            <span>Numéro de dossier · {shortId(i.id)}</span>
           </div>
         </div>
         {i.status === "cancelled" ? (
@@ -2556,8 +2556,8 @@ function HelpView({ session }: { session: Session }) {
             <Icon name="shield" size={26} />
             <h3>Une question que l’aide ne couvre pas ?</h3>
             <p>
-              Écrivez à l’équipe de la plateforme : les réponses apparaissent dans votre espace, sans
-              appel ni email, et aucun délai n’est garanti.
+              Écrivez à l’équipe de la plateforme : les réponses apparaissent dans votre espace
+              et aucun délai n’est garanti.
             </p>
             <button
               type="button"

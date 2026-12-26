@@ -163,8 +163,8 @@ test("activation : uniquement par action explicite, sur la version publiée cour
   assert.equal(await empty.c.publish(), false, "an empty draft is never published");
   for (const bad of [editorBody({ enabled: true }), editorBody({ operator_enabled: true, published: null }), { ...editorBody(), extra: 1 }]) assert.equal(m.parseEditor(bad), null, JSON.stringify(bad).slice(0, 80));
   const env = text(renderToString(createElement(ed.WarrantyPolicyEditor, { context: { generation: () => 0, userId: () => USER }, initial: { ...m.EDITOR_INITIAL, phase: "ready", data: m.parseEditor(editorBody({ operator_enabled: true, environment_enabled: false, enabled: false })) } })));
-  assert.match(env, /Activation par l’opérateur Activée pour la version publiée Garde d’environnement du service Fermée Dépôt des demandes Fermé/);
-  assert.match(env, /même activé par l’opérateur, le dépôt reste fermé/);
+  assert.match(env, /Activation par l’opérateur Activée pour la version publiée Ouverture générale du service Fermée Dépôt des demandes Fermé/);
+  assert.match(env, /même activé ici, le dépôt reste fermé/);
 });
 
 test("rendu éditeur, démo sans appel, câblage public, aucune formulation de garantie inventée", () => {

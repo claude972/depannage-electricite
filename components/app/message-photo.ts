@@ -36,7 +36,7 @@ export const PHOTO_COPY = {
   unavailable: "L’envoi de photo n’est pas disponible pour le moment.",
   signedOut: "Votre session a expiré. Reconnectez-vous pour envoyer la photo.",
   stale: "Le dossier ou le compte a changé : cet envoi n’est plus affiché ici.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant d’envoi sécurisé : aucun envoi n’est possible ici.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : aucun envoi n’est possible ici.",
   open: "Voir la photo",
   close: "Masquer la photo",
   opening: "Ouverture…",

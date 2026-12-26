@@ -1,6 +1,6 @@
 import { fileURLToPath as localSourcePath } from "node:url";
 // FIN-06 observer mounted for real (React root, StrictMode, local Chromium) + real-app wiring.
-// List with the contract's cursor paging (next/previous), labels « Observation du fournisseur
+// List with the contract's cursor paging (next/previous), labels « Observation du prestataire
 // (lecture) », detail + review behind an explicit confirmation ⇒ one POST with the command already
 // stored under courant-private-reconciliation:, result shown as returned; read-only without write;
 // 320 px light/dark, 44 px targets. Real app: platform finance (demo) shows the tab with an honest
@@ -85,7 +85,7 @@ test("Chromium : liste paginée par curseur, libellé d’observation, revue con
       await page.locator("[data-reconciliation-event]").first().waitFor();
       assert.equal(await page.locator("[data-reconciliation-event]").count(), 50);
       const first = await page.locator("[data-reconciliation-event]").first().innerText();
-      assert.match(first, /Observation du fournisseur \(lecture\)/i);
+      assert.match(first, /Observation du prestataire \(lecture\)/i);
       assert.match(first, /correspond exactement au transfert déjà enregistré[\s\S]*n’est pas la preuve d’un versement bancaire/);
       assert.match(first, /123,45 €/);
       // Matched observation: the proven dossier link opens the dossier.
@@ -147,7 +147,7 @@ test("Chromium : lecture seule sans droit d’écriture (aucun formulaire de rev
   }
 });
 
-test("app réelle : finance plateforme (démo) — onglet « Observations fournisseur », note honnête, aucun /api", { skip: appSkip }, async () => {
+test("app réelle : finance plateforme (démo) — onglet « Observations du prestataire », note honnête, aucun /api", { skip: appSkip }, async () => {
   await withApp(async (open) => {
     for (const theme of ["light", "dark"])
       for (const width of [320, 360, 390, 768, 1280]) {
@@ -158,7 +158,7 @@ test("app réelle : finance plateforme (démo) — onglet « Observations fourni
         await page.goto("about:blank");
         api.length = 0;
         await page.goto(`${origin}/#demo/admin-platform-finance`);
-        await page.getByRole("tab", { name: "Observations fournisseur" }).click();
+        await page.getByRole("tab", { name: "Observations du prestataire" }).click();
         const panel = page.locator('[data-reconciliation="demo"]');
         await panel.waitFor();
         assert.match(await panel.innerText(), /aucun appel n’est fait/, where);

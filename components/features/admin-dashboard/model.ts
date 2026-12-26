@@ -84,12 +84,12 @@ export async function fetchSnapshot(fetcher: typeof fetch, timeoutMs = 15_000): 
 export type SnapshotView = { ident: string; phase: "loading" | "ready" | "error" | "forbidden"; data: DashboardSnapshot | null; error: string };
 export const COPY = {
   unverified: "Non vérifié",
-  loading: "Lecture de l’instantané…",
-  failed: "L’instantané du tableau de bord n’a pas pu être vérifié. Réessayez.",
-  forbidden: "Réservé au Super Admin : vos droits, vérifiés par le serveur, ne couvrent pas cet instantané.",
+  loading: "Lecture du tableau de bord…",
+  failed: "Le tableau de bord n’a pas pu être vérifié. Réessayez.",
+  forbidden: "Réservé au Super Admin : vos droits ne couvrent pas ce tableau de bord.",
   session: "Session expirée : reconnectez-vous.",
   refresh: "Actualiser",
-  readAt: (iso: string) => `Instantané lu le ${new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Martinique" })}.`,
+  readAt: (iso: string) => `Chiffres lus le ${new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Martinique" })}.`,
   morePending: (n: number, shown: number) => `${shown} ${shown > 1 ? "candidatures affichées" : "candidature affichée"} ici sur ${n} : la liste complète est dans « Artisans ».`,
   moreActive: (n: number, shown: number) => `${n} dossiers en cours : les ${shown} plus récents sont affichés ici.`,
   accountDate: "Compte créé le",

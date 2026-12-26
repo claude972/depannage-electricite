@@ -100,7 +100,7 @@ export const COPY = {
   invalid: "Ce rappel n’est pas accepté : vérifiez la date choisie.",
   retry: "L’action n’est pas confirmée. Réessayez : la même demande sera renvoyée, sans doublon.",
   restored: "Une action envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la ou abandonnez-la.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : aucune action n’est possible ici.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : aucune action n’est possible ici.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être renvoyée à l’identique.",
   scheduled: "Rappel enregistré.",
   cancelled: "Rappel annulé. Une notification déjà émise n’est pas effacée.",

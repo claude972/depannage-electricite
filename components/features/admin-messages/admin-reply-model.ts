@@ -27,7 +27,7 @@ export const REPLY_COPY = {
   denied: "Vous n’avez pas accès à cette action.",
   signedOut: "Votre session a expiré. Reconnectez-vous pour répondre.",
   notFound: "Ce dossier est introuvable.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : l’envoi est impossible ici. Mettez à jour le navigateur ou utilisez-en un autre.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : l’envoi est impossible ici. Mettez à jour le navigateur ou utilisez-en un autre.",
   unavailable: "Pas de conversation active sur ce dossier : aucun artisan n’est affecté ou le dossier est annulé. La réponse sera possible dès qu’un artisan sera affecté.",
   demo: "En démonstration, aucun message n’est envoyé.",
   sent: "Message envoyé dans le fil du dossier. Le client et l’artisan le voient signé « Exploitant ».",

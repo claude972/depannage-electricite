@@ -301,7 +301,7 @@ export const SCENARIO_RUNNERS = {
     const h = await ctx.freshSession("dl-d4", user);
     await proveRealtimeBlocked(ctx, h, "D4");
     const badge = h.page.getByRole("button", { name: UI.badge });
-    if (!(await badge.count())) throw new AppDefect("D4: « Connexion temps réel : … · Actualiser » not visible as text");
+    if (!(await badge.count())) throw new AppDefect("D4: « Mise à jour automatique : … · Actualiser » not visible as text");
     const late = await seed(ctx, { client: user, status: "requested", description: "D4 dossier créé après la connexion" });
     await measure(ctx, h, "D4 (a) absent id", 1, async () => {
       await goHash(h.page, VIEWS.client(late.id));

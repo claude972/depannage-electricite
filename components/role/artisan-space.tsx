@@ -2544,7 +2544,7 @@ function ReportForm({
     if (!intentRef.current || intentRef.current.input !== input) {
       const id = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "";
       if (!id) {
-        setErrors({ summary: "Ce navigateur ne permet pas de créer un identifiant sécurisé : enregistrement impossible ici." });
+        setErrors({ summary: "Ce navigateur est trop ancien pour un envoi sûr : enregistrement impossible ici." });
         return;
       }
       intentRef.current = { input, id };
@@ -4292,7 +4292,7 @@ function PerformanceView({ session }: { session: Session }) {
         {livePerf.phase !== "demo" && (
           <p className={styles.sectionNote}>
             Détail des règlements de ce mois-ci présents dans vos dossiers chargés ; les totaux
-            ci-dessus sont calculés par le serveur sur l’ensemble de vos dossiers.
+            ci-dessus portent sur l’ensemble de vos dossiers.
           </p>
         )}
         {paidThisMonth.length ? (
@@ -4413,8 +4413,7 @@ function HelpView({ session }: { session: Session }) {
         <h3 style={{ fontSize: 15, margin: "18px 0 6px" }}>Contacter l’équipe de la plateforme</h3>
         <p>
           Pour une question sur votre dossier de candidature, un règlement ou le fonctionnement de
-          l’espace, ouvrez une demande d’assistance : les réponses apparaissent ici, sans appel ni
-          email, et aucun délai n’est garanti.
+          l’espace, ouvrez une demande d’assistance : les réponses apparaissent ici et aucun délai n’est garanti.
         </p>
         <div className={styles.formActions}>
           <button type="button" className="button outline" onClick={() => session.go("support")}>

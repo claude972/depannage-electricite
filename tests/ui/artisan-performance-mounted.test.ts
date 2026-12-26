@@ -220,7 +220,7 @@ test("ArtisanSpace réel en live (390/1280) : totaux serveur + liste distincte �
       const list = page.locator("[data-perf-loaded-payments]");
       assert.equal(await list.count(), 1, "detailed list restored in live");
       assert.equal(text(await list.locator("h2").innerText()), "Règlements sur les dossiers chargés");
-      assert.match(text(await list.innerText()), /totaux ci-dessus sont calculés par le serveur/);
+      assert.match(text(await list.innerText()), /totaux ci-dessus portent sur l’ensemble de vos dossiers/);
       assert.equal(await list.locator("strong").count(), 120, "one row per loaded payment");
       assert.ok(!/Règlements confirmés ce mois-ci/.test(await page.locator("main, body").first().innerText()), "demo title only in demo");
       assert.equal(await page.evaluate("document.documentElement.scrollWidth"), width);

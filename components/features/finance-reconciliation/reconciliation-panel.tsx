@@ -2,7 +2,7 @@
 // FIN-06 — private finance OBSERVER of provider transfer observations (platform finance screen).
 // List (≤ 50 per page, cursor `after`, optional state filter), detail with the review history, and the
 // operator review (note + automatic re-association by OUR server, per contract). Every observation is
-// labelled « Observation du fournisseur (lecture) »; status and result are shown exactly as returned.
+// labelled « Observation du prestataire (lecture) »; status and result are shown exactly as returned.
 // No provider call from the browser. Review command fenced under courant-private-reconciliation:.
 // Demo: honest note, zero calls. Logic in ./model.
 import { useEffect, useRef, useState } from "react";
@@ -74,11 +74,11 @@ function Live({ canWrite, context, onOpenDossier, fetcher, store = tabStore, new
       {!canWrite && <p className={styles.hint}>{COPY.readOnly}</p>}
       <div className={styles.row}>
         <label className={styles.field}>
-          Résultat du rapprochement
+          Résultat du rattachement
           <select value={filter} onChange={(e) => { setFilter(e.target.value as StateFilter); setCursors([null]); setSelected(null); }}>
             <option value="">Tous</option>
             <option value="needs_review">À examiner</option>
-            <option value="matched">Associées (règlement invité ou paiement Checkout)</option>
+            <option value="matched">Associées (règlement invité ou paiement par carte)</option>
           </select>
         </label>
         <button type="button" className={styles.secondary} onClick={() => setReload((n) => n + 1)} disabled={list.phase === "loading"}>{COPY.reread}</button>
@@ -91,7 +91,7 @@ function Live({ canWrite, context, onOpenDossier, fetcher, store = tabStore, new
         </div>
       )}
       {list.phase === "ready" && (list.records.length === 0 ? <p className={styles.hint} data-reconciliation-empty="">{COPY.empty}</p> : (
-        <ul className={styles.list} aria-label="Observations du fournisseur">
+        <ul className={styles.list} aria-label="Observations du prestataire">
           {list.records.map((r) => (
             <li key={r.event.id} className={styles.item} data-reconciliation-event={r.event.id} data-state={r.result.state}>
               <Summary record={r} />
@@ -128,10 +128,10 @@ function Summary({ record }: { record: Observation }) {
         <div><dt>Événement</dt><dd className={styles.mono}>{e.id} · {e.type}{e.livemode ? " · réel" : " · test"}</dd></div>
         <div><dt>Objet observé</dt><dd className={styles.mono}>{o.id}</dd></div>
         <div><dt>Montant observé</dt><dd>{amountText(o.amount, o.currency)}{o.amount_reversed !== null ? ` · repris : ${amountText(o.amount_reversed, o.currency)}` : ""}</dd></div>
-        <div><dt>État indiqué par le fournisseur</dt><dd>{o.status ?? "non indiqué"}{o.reversed !== null ? ` · repris : ${o.reversed ? "oui" : "non"}` : ""}</dd></div>
+        <div><dt>État indiqué par le prestataire</dt><dd>{o.status ?? "non indiqué"}{o.reversed !== null ? ` · repris : ${o.reversed ? "oui" : "non"}` : ""}</dd></div>
         <div><dt>Émis / reçu</dt><dd>{when(e.created)} · reçu {when(record.received_at)}</dd></div>
         <div>
-          <dt>Rapprochement</dt>
+          <dt>Rattachement</dt>
           <dd data-reconciliation-result={res.state}>
             <strong>{STATE_LABEL[res.state]}</strong> <span className={styles.mono}>({res.state} / {res.reason})</span>
             <br />
@@ -205,7 +205,7 @@ function DetailPanel({ id, canWrite, context, fetcher, store, newId, onOpenDossi
                 {res.intervention_id ? (
                   <>
                     {onOpenDossier ? <button type="button" className="text-button" onClick={() => onOpenDossier(res.intervention_id!)} data-reconciliation-dossier={res.intervention_id}>Ouvrir le dossier</button> : <span className={styles.mono}>{res.intervention_id}</span>}
-                    <span className={styles.mono}>{res.payment_id ? ` · paiement Checkout ${res.payment_id}` : ` · règlement ${res.settlement_id}`} · devis {res.quote_id}</span>
+                    <span className={styles.mono}>{res.payment_id ? ` · paiement par carte ${res.payment_id}` : ` · règlement ${res.settlement_id}`} · devis {res.quote_id}</span>
                   </>
                 ) : (
                   "Aucun (preuve insuffisante)"
@@ -213,7 +213,7 @@ function DetailPanel({ id, canWrite, context, fetcher, store, newId, onOpenDossi
               </dd>
             </div>
             <div><dt>Compte source</dt><dd className={styles.mono}>{d.record.event.source_account ?? "compte plateforme"}</dd></div>
-            <div><dt>Charge source / destinataire</dt><dd className={styles.mono}>{d.record.event.object.source_charge ?? "—"} → {d.record.event.object.destination ?? "—"}</dd></div>
+            <div><dt>Paiement d’origine / destinataire</dt><dd className={styles.mono}>{d.record.event.object.source_charge ?? "—"} → {d.record.event.object.destination ?? "—"}</dd></div>
           </dl>
           {d.record.event.family === "payout" && <PayoutProofSection eventId={id} canWrite={canWrite} context={context} store={store} newId={newId} api={createProofApi(fetcher())} />}
           <button type="button" className={styles.secondary} onClick={() => void c.load()} disabled={view.busy}>{COPY.reread}</button>
@@ -233,12 +233,12 @@ function DetailPanel({ id, canWrite, context, fetcher, store, newId, onOpenDossi
           )}
           {d.automatic_history && (
             <>
-              <h4>Rapprochements automatiques ({d.automatic_history.length}{d.automatic_history_limited ? ", limités aux 50 derniers" : ""})</h4>
-              <p className={styles.hint}>Changements calculés par le serveur après relecture Stripe du paiement Checkout (sans note ni opérateur).</p>
+              <h4>Rattachements automatiques ({d.automatic_history.length}{d.automatic_history_limited ? ", limités aux 50 derniers" : ""})</h4>
+              <p className={styles.hint}>Changements automatiques après relecture du paiement par carte chez Stripe (sans note ni opérateur).</p>
               <ol className={styles.history} data-reconciliation-automatic="">
                 {d.automatic_history.map((h) => (
                   <li key={h.version}>
-                    <span className={styles.mono}>v{h.version} · {when(h.created_at)} · serveur</span>
+                    <span className={styles.mono}>v{h.version} · {when(h.created_at)} · automatique</span>
                     <span>{STATE_LABEL[h.previous.state]} ({h.previous.reason}) → {STATE_LABEL[h.outcome.state]} ({h.outcome.reason})</span>
                   </li>
                 ))}

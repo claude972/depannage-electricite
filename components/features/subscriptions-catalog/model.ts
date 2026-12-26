@@ -82,7 +82,7 @@ export function validateDraft(d: Draft): Partial<Record<keyof Draft, string>> {
   const label = d.label.trim();
   if (label.length < 1 || label.length > 160) e.label = "Libellé requis (1 à 160 caractères).";
   if (d.role !== "client" && d.role !== "artisan") e.role = "Choisissez le profil concerné.";
-  if (!PRICE_ID.test(d.price_id.trim())) e.price_id = "Identifiant de Price Stripe attendu (price_…).";
+  if (!PRICE_ID.test(d.price_id.trim())) e.price_id = "Code du tarif Stripe attendu (price_…).";
   return e;
 }
 
@@ -132,24 +132,24 @@ export function tabStore(): Store | null {
 
 export const COPY = {
   title: "Catalogue des abonnements",
-  intro: "Offres d’abonnement optionnel. Le montant, la devise, la périodicité et la fiscalité sont lus par le serveur depuis le Price Stripe : ils ne se saisissent pas ici.",
+  intro: "Offres d’abonnement optionnel. Le montant, la devise, la périodicité et la fiscalité sont lus chez Stripe à partir du tarif choisi : ils ne se saisissent pas ici.",
   demo: "En démonstration, aucun catalogue n’est lu ni modifié.",
   loading: "Lecture du catalogue…",
   loadFailed: "Le catalogue n’a pas pu être lu. Réessayez.",
   unavailable: "Le catalogue est momentanément indisponible. Réessayez dans un instant.",
-  forbidden: "Votre habilitation, vérifiée par le serveur, ne permet pas de consulter le catalogue des abonnements.",
+  forbidden: "Votre habilitation ne permet pas de consulter le catalogue des abonnements.",
   empty: "Aucune offre dans ce mode.",
   disabled: "Offres non publiées tant que le service est désactivé.",
   readOnly: "Lecture seule : votre habilitation ne permet pas de modifier le catalogue.",
-  noConfigured: "Aucun mode n’est configuré sur le serveur : lecture seule.",
-  mismatch: (shown: Mode, configured: Mode) => `Le mode affiché (${MODE_LABEL[shown]}) n’est pas le mode configuré sur le serveur (${MODE_LABEL[configured]}) : lecture seule.`,
+  noConfigured: "Aucun mode n’est réglé : lecture seule.",
+  mismatch: (shown: Mode, configured: Mode) => `Le mode affiché (${MODE_LABEL[shown]}) n’est pas le mode réglé (${MODE_LABEL[configured]}) : lecture seule.`,
   saved: "Offre enregistrée. Le catalogue a été relu.",
   conflict: "L’offre a changé entre-temps : rien n’est renvoyé automatiquement. Le catalogue a été relu.",
-  invalid: "Le serveur refuse cette offre (Price, devise, périodicité ou fiscalité non acceptés, ou valeurs invalides).",
+  invalid: "Cette offre est refusée (tarif, devise, périodicité ou fiscalité non acceptés, ou valeurs invalides).",
   limited: "Trop de demandes en peu de temps : réessayez dans un instant.",
-  retry: "L’enregistrement n’est pas confirmé. Réessayez : la même commande sera renvoyée.",
+  retry: "L’enregistrement n’est pas confirmé. Réessayez : la même action sera renvoyée, rien ne sera fait deux fois.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être rejouée à l’identique.",
-  noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : aucune action n’est possible ici.",
+  noUuid: "Ce navigateur est trop ancien pour un envoi sûr : aucune action n’est possible ici.",
 } as const;
 
 export type CatalogState = {

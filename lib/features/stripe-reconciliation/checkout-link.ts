@@ -21,7 +21,7 @@ const resultSchema = z.object({
   rematched: z.array(sid("evt")),
 }).strict();
 export class CheckoutLinkError extends Error {
-  constructor() { super("Le rapprochement Checkout doit être revérifié."); }
+  constructor() { super("Le rattachement de ce paiement par carte doit être revérifié."); }
 }
 function requireProof(ok: unknown): asserts ok { if (!ok) throw new CheckoutLinkError(); }
 function idOf(value: unknown): string | null {

@@ -2775,7 +2775,7 @@ export function ArtisanAdministration({ demo, artisanId, approvalBlockedReason, 
         let command_id = intents.current.get(intent);
         if (!command_id) {
           command_id = typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "";
-          if (!command_id) throw new Error("Ce navigateur ne permet pas de créer un identifiant sécurisé : décision impossible ici.");
+          if (!command_id) throw new Error("Ce navigateur est trop ancien pour un envoi sûr : décision impossible ici.");
           intents.current.set(intent, command_id);
         }
         const saved = await api<{ reason_recorded?: boolean }>("/api/admin/artisans", { user_id: p.id, command_id, action, expected_version, ...(reason ? { reason } : {}), ...(definitive ? { definitive: true } : {}) });

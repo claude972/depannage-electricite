@@ -136,7 +136,7 @@ function Inner({ request, capability, api, context = DEFAULT_RX_CONTEXT, demo = 
           <p className={styles.error}>{state.writeError}</p>
           {state.pending && capability ? (
             <button type="button" className={styles.button} disabled={state.writing} onClick={c.retry} data-rx-retry="">
-              {state.writing ? "Envoi…" : "Réessayer (même commande)"}
+              {state.writing ? "Envoi…" : "Réessayer"}
             </button>
           ) : (
             <button type="button" className={styles.button} onClick={c.load} data-rx-reload="">Actualiser</button>

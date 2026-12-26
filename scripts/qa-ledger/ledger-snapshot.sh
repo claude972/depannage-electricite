@@ -6,7 +6,7 @@
 #   (pay with a Stripe published test card on the recette, wait for the webhook)
 #   scripts/qa-ledger/ledger-snapshot.sh > after.json
 # Expected after: paid +1, settled_entries +1, missing_settlement 0, every other counter 0,
-# WITHOUT anyone clicking « Rapprocher les règlements ».
+# WITHOUT anyone clicking « Inscrire les règlements manquants ».
 #
 # Only SELECT statements. Never point it at the production project.
 set -euo pipefail
