@@ -200,5 +200,5 @@ test("paiement.o1 : clé de test posée à la main avant le script ⇒ le passag
   // Sans clé auparavant : rien à reconnaître, rien n’est effacé.
   const fresh = run([LIVE_KEY, "REEL", "", "", ""], { state: "aucun 2 0" });
   assert.equal(fresh.status, 0, fresh.out); assert.match(fresh.log, /SQL set_stripe_mode\(true,false\)/); assert.doesNotMatch(fresh.log, /\(false,false\)/);
-  assert.match(run([], { args: ["etat"], state: "false 2 0", secrets: before }).out, /Commission de la plateforme \(%\)\s+: 12,50/);
+  assert.match(run([], { env: "PLATFORM_FEE_BPS=1250\n", args: ["etat"], state: "false 2 0", secrets: before }).out, /Commission de la plateforme \(%\)\s+: 12,50/);
 });
