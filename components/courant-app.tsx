@@ -2567,7 +2567,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         },
         permissions: {
           can_manage: me?.role === "owner",
-          site_scoped_roles: false,
+          site_scoped_roles: true,
           automated_invitation_email: false,
         },
       };

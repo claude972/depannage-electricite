@@ -979,6 +979,7 @@
 }
 .rowLink {
   display: inline-flex;
+  vertical-align: middle;
   align-items: center;
   gap: 4px;
   min-height: 44px;
@@ -1283,6 +1284,10 @@
 }
 .detailGrid > div {
   min-width: 0;
+}
+/* Some feature panels carry no margin of their own. */
+.detailGrid > div > section {
+  margin-bottom: 23px;
 }
 .facts {
   display: grid;
