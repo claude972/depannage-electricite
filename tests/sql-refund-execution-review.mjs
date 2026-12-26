@@ -23,7 +23,7 @@ alter table storage.objects enable row level security;
 const dir=new URL('../supabase/migrations/',import.meta.url),files=(await readdir(dir)).filter(n=>n.endsWith('.sql')).sort();
 async function apply(file){await db.exec((await isolatedMigrationSql(db,file,await readFile(new URL(file,dir),'utf8'))).replace('create extension if not exists pgcrypto;','-- extension simulated'));}
 // Seed the historical refund before installing the execution tables and their MFA guard.
-const executionMigrations = files.filter(name => /_(refund_execution|refund_preparation_handoff|platform_mfa)\.sql$/.test(name));
+const executionMigrations = files.filter(name => /_(refund_execution|refund_preparation_handoff|platform_mfa|refund_card_hold_reason)\.sql$/.test(name));
 for (const file of files.filter(name => !executionMigrations.includes(name))) await apply(file);
 const ids={admin:'10000000-0000-4000-8000-000000000001',operator:'10000000-0000-4000-8000-000000000002',client:'10000000-0000-4000-8000-000000000003',artisan:'10000000-0000-4000-8000-000000000004'};let checks=0;
 function ok(v,m){assert.ok(v,m);checks++;}async function denied(fn,code){await assert.rejects(fn,e=>e.code===code);checks++;}
