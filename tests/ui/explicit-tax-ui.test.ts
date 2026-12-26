@@ -56,11 +56,14 @@ test("avenant : aucun taux initial, soumission refusée sans taux explicite, dé
   const html = renderToString(createElement(amend.AmendmentForm, { quoteReference: "D-1", busy: false, onCancel: () => {}, onSubmit: async () => assert.fail("never") }));
   assert.match(html, OPTIONS);
   const now = new Date("2026-11-07T10:00:00Z");
-  const input = { ...amend.initialAmendmentInput(), lines: [{ label: "Prise", quantity: "2", price: "40" }], reason: "Ajout demandé" };
+  assert.match(amend.initialAmendmentInput().validUntil, /^\d{4}-\d{2}-\d{2}$/, "a validity is proposed");
+  const input = { ...amend.initialAmendmentInput(), validUntil: "2026-12-07", lines: [{ label: "Prise", quantity: "2", price: "40" }], reason: "Ajout demandé" };
   const refused = amend.checkAmendment(input, now);
   assert.ok(!refused.ok && refused.errors.taxRate === tax.TAX_RATE_REQUIRED);
   assert.ok(!amend.checkAmendment({ ...input, taxRate: "7" }, now).ok);
-  same(amend.checkAmendment({ ...input, taxRate: "20" }, now), { ok: true, value: { lines: [{ label: "Prise", quantity: 2, unit_price_cents: 4000 }], tax_rate: 20, reason: "Ajout demandé", valid_until: null } });
+  same(amend.checkAmendment({ ...input, taxRate: "20" }, now), { ok: true, value: { lines: [{ label: "Prise", quantity: 2, unit_price_cents: 4000 }], tax_rate: 20, reason: "Ajout demandé", valid_until: "2026-12-07" } });
+  const undated = amend.checkAmendment({ ...input, taxRate: "20", validUntil: "" }, now);
+  assert.ok(!undated.ok && undated.errors.validUntil === amend.VALIDITY_REQUIRED, "never sent without a validity");
   // 2,1 / 8,5 : la garde UI les accepte ; le résultat est exactement celui du validateur partagé
   // (lib/features/quote-documents/panel-model, propriété backend) — aucun taux réécrit ici.
   const shared = loadModule("lib/features/quote-documents/panel-model.ts") as { validateAmendmentForm: (i: unknown, n: Date) => unknown };

@@ -43,7 +43,7 @@ test("success messages describe the exact outcome, including an unchanged docume
   assert.match(successMessage({ action: "generate", document: doc, created: true }), /révision 2/);
   assert.match(successMessage({ action: "generate", document: doc, created: false }), /déjà à jour/);
   assert.match(successMessage({ action: "set_terms", terms: { quote_id: "q", valid_until: null, validity: "unspecified" } }), /non renseignée/);
-  assert.match(successMessage({ action: "accept", amendment: quoteDocumentsDemo("client").quotes[0].amendments[0] }), /règlement en ligne reste/i);
+  assert.match(successMessage({ action: "accept", amendment: quoteDocumentsDemo("client").quotes[0].amendments[0] }), /s’ajoute au devis/);
   const done = panelReducer(panelReducer(initialPanelState("k"), { type: "command", action: "generate" }), { type: "command_done", result: { action: "generate", document: doc, created: true } });
   assert.equal(done.pending, null);
   assert.ok(done.notice);
