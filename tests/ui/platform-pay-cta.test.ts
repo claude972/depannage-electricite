@@ -51,3 +51,11 @@ test("no CTA anywhere in components shows a quote total as the payable amount", 
     assert.doesNotMatch(src, /Régler avec Stripe \(|`(Régler|Payer|Simuler le règlement)[^`]*\$\{money\((accepted|acceptedQuote|quote)\.total_cents\)\}/, f);
   }
 });
+
+test("dossier client sur ordinateur : chaque explication de paiement occupe toute la grille", () => {
+  const css = readFileSync("components/role/client.module.css", "utf8");
+  for (const attr of ["data-pay-explain", "data-pay-unavailable"]) {
+    const rule = css.split(".actionBar > [" + attr + "]")[1]?.split("}")[0];
+    assert.match(rule ?? "", /grid-column:\s*1\s*\/\s*-1/);
+  }
+});

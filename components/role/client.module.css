@@ -1333,6 +1333,10 @@
     align-items: center;
     justify-content: space-between;
   }
+  .actionBar > [data-pay-explain],
+  .actionBar > [data-pay-unavailable] {
+    grid-column: 1 / -1;
+  }
   .actionBar > :last-child {
     justify-self: end;
   }
