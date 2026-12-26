@@ -52,6 +52,8 @@ const LABELS: Record<string, string> = {
   account_erasure_executed: "Effacement des données d’un compte exécuté",
   // --- platform_audit: conversations
   message_reported: "Message signalé",
+  message_removed: "Message signalé retiré",
+  message_restored: "Message signalé rétabli",
   user_blocked: "Personne bloquée dans les messages",
   user_unblocked: "Personne débloquée dans les messages",
   // --- audit_log: dossier
@@ -170,7 +172,7 @@ const SENSITIVE = new Set([
   "refund_requested", "refund_approved", "refund_rejected", "refund_cancelled", "refund_settled", "refund_execution_prepared", "refund_execution_qualified", "refund_execution_reassigned",
   "external_refund_observed", "checkout_recheck_requested", "finance_hold_capture_requested", "stripe_mode_changed",
   "dispute_opened", "dispute_under_review", "dispute_resolved", "dispute_closed",
-  "review_hidden", "review_restored", "contestation_decided", "support_triage_changed", "account_erasure_executed",
+  "review_hidden", "review_restored", "contestation_decided", "message_removed", "message_restored", "support_triage_changed", "account_erasure_executed",
   "admin_reassigned", "admin_closed", "admin_message", "artisan_approval", "artisan_application_reopened", "artisan_credential_review",
   "warranty_reviewing", "warranty_accepted", "warranty_rejected", "warranty_resolved", "warranty_closed", "warranty_corrective_linked",
   "public_operator_profile", "warranty_policy", "platform_postal_coverage",

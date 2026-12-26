@@ -25,6 +25,7 @@ const state = z.object({
 }).strict();
 const REFUSALS = { messages: {
   "Message cannot be reported": "Ce message ne peut pas être signalé.",
+  "Message already removed": "Ce message a déjà été retiré par l’équipe DomDépannage.",
   "Person cannot be blocked": "Cette personne ne peut pas être bloquée.",
 } };
 

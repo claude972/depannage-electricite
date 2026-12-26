@@ -71,6 +71,8 @@ const SUBJECT_LABELS: Record<string, { kind: NotificationKind; label: string }> 
   warranty_requested: { kind: "warranty_updated", label: "Nouvelle demande de garantie" },
   warranty_answered: { kind: "warranty_updated", label: "Réponse à une demande de garantie" },
   invoice_issued: { kind: "payment_confirmed", label: "Facture disponible" },
+  message_reported: { kind: "support_status_changed", label: "Message signalé" },
+  user_blocked: { kind: "support_status_changed", label: "Personne bloquée dans les messages" },
   payment_dispute: { kind: "payment_confirmed", label: "Réclamation sur un règlement" },
 };
 const PAYMENT_NOTICE_LABELS: Record<string, string> = {

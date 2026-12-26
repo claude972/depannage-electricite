@@ -222,6 +222,8 @@ export async function executeErasure(admin: Db, input: { requestId: string; tick
   });
   await run("messages", "Messages écrits dans les dossiers", async () => {
     const updated = must(await admin.from("messages").update({ body: ERASED_TEXT }).eq("author_id", input.accountId).select("id"));
+    // Originals of the messages removed by the administration.
+    must(await admin.from("message_removals").update({ body: ERASED_TEXT }).eq("author_id", input.accountId).select("message_id"));
     return { count: updated.data?.length ?? 0 };
   });
   await run("support_messages", "Messages adressés à l’assistance", async () => {
