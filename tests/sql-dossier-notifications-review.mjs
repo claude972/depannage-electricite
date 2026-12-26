@@ -6,6 +6,11 @@ import { randomUUID } from "node:crypto";
 import { asUser, freshDatabase } from "./phase2-lot-a-http-harness.mjs";
 
 const db = await freshDatabase();
+// PGlite's clock counts milliseconds: a short wait gives each command its own instant, as in production.
+for (const name of ["query", "transaction"]) {
+  const run = db[name].bind(db);
+  db[name] = async (...args) => { await new Promise(done => setTimeout(done, 2)); return run(...args); };
+}
 const names = ["owner", "creator", "manager", "restricted", "viewer", "client", "artisan", "second", "admin"];
 const u = Object.fromEntries(names.map(n => [n, { id: randomUUID() }]));
 const one = async (query, args = []) => (await db.query(query, args)).rows[0];
@@ -87,7 +92,14 @@ try {
   const removed = (await db.query("select recipient_id,body from public.notifications where kind='mission_reassigned' and payload->>'reference'=public.intervention_reference($1) order by created_at,id", [job])).rows;
   assert.deepEqual(who(removed), ["artisan", "second"]);
   assert.match(removed[0].body, /ne vous est plus attribuée\. Motif communiqué par l’exploitant : Artisan injoignable depuis deux jours$/);
+  await assert.rejects(reassign(u.artisan.id, "Même artisan"), { code: "P0001", message: "Artisan already assigned" });
   await reassign(null, "Dossier remis en attente");
+  await assert.rejects(reassign(null, "Encore en attente"), { code: "P0001", message: "Dossier already waiting" });
+  // The client is told that the electrician was removed; no attribution doubles as « Nouveau message ».
+  const clientTold = (await db.query("select title,body from public.notifications where recipient_id=$1 and intervention_id=$2 order by created_at,id", [u.client.id, job])).rows;
+  assert.deepEqual(clientTold.map(r => r.title), ["Électricien attribué", "Nouvel électricien attribué", "Nouvel électricien attribué", "Électricien retiré de votre demande"]);
+  assert.match(clientTold.at(-1).body, /Le motif est indiqué dans les messages du dossier\.$/);
+  assert.equal((await told(job, "message_received")).length, 0);
   assert.deepEqual((await db.query("select detail from public.audit_log where intervention_id=$1 and action='admin_reassigned' order by id", [job])).rows.map(r => r.detail.change), ["assigned", "reassigned", "reassigned", "unassigned"]);
   const last = (await one("select detail from public.audit_log where intervention_id=$1 and action='admin_reassigned' order by id desc limit 1", [job])).detail;
   assert.deepEqual(last, { change: "unassigned", from_artisan_id: u.artisan.id, to_artisan_id: null });
@@ -109,4 +121,35 @@ try {
   const released = (await db.query("select recipient_id from public.notifications where intervention_id=$1 and title='Électricien indisponible'", [job])).rows;
   assert.deepEqual(who(released), ["manager", "owner"]);
   console.log("PASS: a mission given back is announced to the managers of the site");
+
+  // 7. One event, one notification per person, whatever else the command writes (20261226110101).
+  const inbox = async (person, id) => (await db.query("select kind,title,body from public.notifications where recipient_id=$1 and intervention_id=$2 order by created_at,id", [person.id, id])).rows;
+  job = await create(u.manager, site);
+  await asUser(db, u.admin, "select to_jsonb(public.admin_close_intervention($1,'Demande en double')) v", [job]);
+  assert.deepEqual((await inbox(u.manager, job)).map(r => r.title), ["Demande clôturée"], "a request closed before any attribution is announced once");
+  job = await create(u.manager, site);
+  await reassign(u.artisan.id, "Artisan disponible");
+  await quote();
+  await db.query("update public.interventions set status='quoted',updated_at=now() where id=$1", [job]);
+  const sent = (await one("select id from public.quotes where intervention_id=$1 and status='sent'", [job])).id;
+  await asUser(db, u.manager, "select to_jsonb(public.reject_intervention_quote($1,$2,'Trop cher')) v", [job, sent]);
+  assert.deepEqual((await inbox(u.artisan, job)).map(r => r.kind), ["mission_received", "quote_rejected"], "a refused quote is one notification for the artisan");
+  assert.match((await inbox(u.artisan, job)).at(-1).body, /Le motif est indiqué dans les messages du dossier\.$/);
+  // The other managers, who are not told of the refusal itself, still learn of the message.
+  assert.equal((await inbox(u.owner, job)).at(-1).kind, "message_received");
+  const before = { owner: (await inbox(u.owner, job)).length, artisan: (await inbox(u.artisan, job)).length };
+  await asUser(db, u.admin, "select to_jsonb(public.admin_close_intervention($1,'Dossier en double')) v", [job]);
+  assert.equal((await one("select body from public.messages where intervention_id=$1 order by created_at desc limit 1", [job])).body, "Clôture par l’administration : Dossier en double");
+  const closed = { owner: (await inbox(u.owner, job)).slice(before.owner), artisan: (await inbox(u.artisan, job)).slice(before.artisan) };
+  assert.deepEqual([closed.owner.map(r => r.title), closed.artisan.map(r => r.title)], [["Demande clôturée"], ["Mission annulée"]]);
+  assert.match(closed.artisan[0].body, /annulée par l’administration\. Le motif est indiqué/);
+
+  // The owner who must approve a quote is told once, by the approval request.
+  await asUser(db, u.owner, "select to_jsonb(public.set_approval_rule($1,500,'owner',true)) v", [site]);
+  job = await create(u.manager, site);
+  await db.query("update public.interventions set artisan_id=$2,status='assigned',updated_at=now() where id=$1", [job, u.artisan.id]);
+  await quote();
+  assert.deepEqual((await inbox(u.owner, job)).map(r => r.kind), ["mission_assigned", "approval_requested"]);
+  assert.deepEqual((await inbox(u.manager, job)).map(r => r.kind), ["mission_assigned", "quote_received"]);
+  console.log("PASS: a refusal, an attribution, a closure and a quote to approve give one notification per person, and the reason stays readable in the thread");
 } finally { await db.close(); }

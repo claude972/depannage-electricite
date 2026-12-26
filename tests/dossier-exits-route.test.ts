@@ -58,6 +58,8 @@ test("reassign: a dossier already started is refused with its reason", async () 
   const response = await fixture({ reassign_intervention: { error: { code: "22023" } } }).operations({ action: "reassign", artisan_id: null, reason: "Motif" });
   assert.equal(response.status, 409);
   assert.match((await response.json()).error, /ne peut plus être réaffecté/);
+  const same = await fixture({ reassign_intervention: { error: { code: "P0001", message: "Artisan already assigned" } } }).operations({ action: "reassign", artisan_id: "22222222-2222-4222-8222-222222222222", reason: "Motif" });
+  assert.deepEqual([same.status, (await same.json()).error], [409, "Cet artisan est déjà attribué au dossier."]);
 });
 test("accept_mission: the refusal names the artisan's own limit, or an offer already taken — never both", async () => {
   const full = fixture({ intervention_action: { error: { code: "42501" } }, artisan_capacity_reached: { data: 3 } });

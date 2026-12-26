@@ -3,7 +3,8 @@ import { NOTIFICATION_KINDS, type NotificationKind } from "./types";
 export const KIND_LABELS: Record<NotificationKind, string> = {
   mission_assigned: "Électricien attribué à ma demande",
   mission_received: "Mission qui m’est attribuée",
-  mission_reassigned: "Mission retirée",
+  // Reaches the artisan who is removed and the requesters whose electrician is.
+  mission_reassigned: "Changement d’attribution",
   quote_received: "Devis reçu",
   quote_rejected: "Devis refusé",
   quote_accepted: "Devis accepté",
@@ -127,7 +128,7 @@ export function notificationIcon(n: { kind: NotificationKind; payload?: Record<s
 // Kinds a role can actually receive (recipients of public.notify in the migrations). Display filter of
 // the preferences list only: stored muted kinds are never rewritten by it. An unknown role (or an
 // admin, who may hold any history) sees every kind.
-const REQUESTER: NotificationKind[] = ["mission_assigned", "quote_received", "work_started", "work_completed", "payment_confirmed", "payment_reminder", "appointment_saved", "appointment_reminder", "message_received", "support_replied", "support_status_changed", "warranty_updated", "team_updated"];
+const REQUESTER: NotificationKind[] = ["mission_assigned", "mission_reassigned", "mission_cancelled", "quote_received", "work_started", "work_completed", "payment_confirmed", "payment_reminder", "appointment_saved", "appointment_reminder", "message_received", "support_replied", "support_status_changed", "warranty_updated", "team_updated"];
 const ROLE_KINDS: Record<string, NotificationKind[]> = {
   client: REQUESTER,
   manager: [...REQUESTER, "compliance_reminder", "approval_requested", "approval_decided", "member_joined", "membership_removed"],

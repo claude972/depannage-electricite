@@ -89,6 +89,29 @@ try {
   assert.deepEqual([counts.open_warranties, counts.open_contestations], [1, 0]);
   console.log("PASS: the artisan is told of the review, of the decision and of the restoration, reads the decision while the review is hidden, and the dashboard counts what waits");
 
+  // A contestation dismissed while the review is hidden by an earlier moderation: no false « reste publié ».
+  const again = await asUser(db, u.artisan, "select public.platform_contest_review($1,$2,'Je maintiens que cet avis est faux.') v", [randomUUID(), review.id]);
+  const visible = await one("select version from public.platform_review_moderation where review_id=$1", [review.id]);
+  await asUser(db, u.moderator, "select public.platform_moderate_review($1,'hide','Masqué le temps de vérifier.',$2) v", [review.id, visible.version]);
+  await asUser(db, u.moderator, "select public.platform_decide_contestation($1,'dismissed','Aucun élément nouveau fourni.',1) v", [again.contestation.id]);
+  rows = await notes("review_updated", "contestation_decided");
+  assert.equal(rows.length, 2);
+  assert.match(rows[1].body, / est rejetée\. Décision de la plateforme/);
+  assert.doesNotMatch(rows[1].body, /reste publié/);
+
+  // The corrective dossier of a site is matched on the site: here it was created by the owner, while
+  // the warranty was requested by a manager. A personal dossier still requires the same client.
+  const later = async (client, siteId) => { await db.exec("set session_replication_role = replica"); const id = (await one("insert into public.interventions(client_id,site_id,category,description,address,postal_code,city,urgency,estimate_min_cents,estimate_max_cents,status,created_at,report_evidence_required) values($1,$2,'panel','Reprise du tableau.','1 rue Victor Hugo','97215','Rivière-Salée','scheduled',1000,2000,'requested',now()+interval '1 hour',false) returning id", [client.id, siteId])).id; await db.exec("set session_replication_role = origin"); return id; };
+  const corrective = await later(u.owner, site), foreign = await later(u.stranger, null);
+  const offered = await asUser(db, u.admin, "select public.read_warranty_corrective_intervention($1) v", [siteCase.id]);
+  assert.deepEqual(offered.candidates.map(c => c.id), [corrective]);
+  const linked = await asUser(db, u.admin, "select public.link_warranty_corrective_intervention($1,$2) v", [siteCase.id, corrective]);
+  assert.equal(linked.link.id, corrective);
+  await asUser(db, u.admin, "select to_jsonb(public.resolve_warranty($1,'reviewing','À vérifier sur place.',$2::timestamptz)) v", [ownCase.id, ownCase.updated_at]);
+  assert.deepEqual((await asUser(db, u.admin, "select public.read_warranty_corrective_intervention($1) v", [ownCase.id])).candidates, []);
+  await refused(asUser(db, u.admin, "select public.link_warranty_corrective_intervention($1,$2) v", [ownCase.id, foreign]), /22023/);
+  console.log("PASS: a dismissed contestation never says that a hidden review is published, and a corrective dossier is matched on the site");
+
   // 4. The two kinds can be muted like the others.
   await asUser(db, u.artisan, "select public.save_notification_preferences(array['review_updated','team_updated'],false,false,false,0) v");
   await refused(asUser(db, u.artisan, "select public.save_notification_preferences(array['unknown_kind'],false,false,false,1) v"), /22023/);

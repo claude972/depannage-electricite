@@ -670,7 +670,7 @@ try {
   });
   await db.query("update public.profiles set phone='+596696000003' where id=(select client_id from public.interventions where id=$1)", [mission51]);
   const finished = await detail(technician, mission51);
-  ok(finished.assignment.state === "done" && finished.client_phone === null, "real technician completion readback; the client phone is no longer given once the task is done");
+  ok(finished.assignment.state === "done" && finished.client_phone === null && finished.intervention.access_details === null, "real technician completion readback; client phone and access details are no longer given once the task is done");
   ok((await db.query("select status from public.interventions where id=$1", [mission51])).rows[0].status === "in_progress",
     "internal completion does not complete or pay the commercial dossier");
   await write("owner", team, "remove_member", {

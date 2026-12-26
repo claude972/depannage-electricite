@@ -18,6 +18,8 @@ const schema = z.discriminatedUnion("action", [
 // Refusals of the exits of a dossier (release, reassignment, closure), in plain words.
 const EXIT_REFUSALS: Record<string, string> = {
   "Mission can no longer be released": "Cette mission ne peut plus être rendue : le devis est accepté ou l’intervention a commencé. Contactez l’assistance.",
+  "Artisan already assigned": "Cet artisan est déjà attribué au dossier.",
+  "Dossier already waiting": "Le dossier est déjà en attente d’attribution.",
   "Dossier already closed": "Ce dossier est déjà réglé ou annulé : il ne peut plus être clôturé.",
   "Payment exists for dossier": "Un paiement existe pour ce dossier : il ne peut pas être clôturé d’ici. Traitez d’abord le paiement dans Finance.",
   ...FINANCIAL_FREEZE_REFUSALS,

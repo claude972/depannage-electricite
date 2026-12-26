@@ -56,8 +56,8 @@ export function ApplicationDecisionsNotice({ refreshKey, demo = false, onRefused
   if (!state.decisions.length) return null;
   const [latest, ...older] = state.decisions;
   // A negative decision is still in force only while the dossier is in the state it produced: once
-  // resubmitted or approved, « Corrigez votre dossier » would be a stale instruction (p3.6).
-  const inForce = latest.kind === "request_changes" ? state.current === "changes_requested" && !state.refused
+  // resubmitted or approved (an edit not yet submitted is a draft), « Corrigez votre dossier » would be a stale instruction (p3.6).
+  const inForce = latest.kind === "request_changes" ? (state.current === "changes_requested" || state.current === "draft") && !state.refused
     : latest.kind === "reject" ? state.refused === true
     : latest.kind === "suspend" ? state.current === "suspended" : false;
   const negative = NEGATIVE.includes(latest.kind) && inForce;

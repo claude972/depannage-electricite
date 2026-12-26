@@ -168,7 +168,7 @@ await as('artisan',"select public.intervention_action($1,'send_quote',$2,20)",[f
 assert.deepEqual(await kinds('client',flow),['mission_assigned','quote_received']);
 let quote=(await db.query("select id from public.quotes where intervention_id=$1 and status='sent'",[flow])).rows[0].id;
 await as('client',"select public.reject_intervention_quote($1,$2,'Trop cher')",[flow,quote]);
-assert.deepEqual([...await kinds('artisan',flow)].sort(),['message_received','quote_rejected']);
+assert.deepEqual([...await kinds('artisan',flow)].sort(),['quote_rejected']);
 await as('artisan',"select public.intervention_action($1,'send_quote',$2,20)",[flow,lines]);
 assert.equal((await kinds('client',flow)).filter(k=>k==='quote_received').length,2);
 quote=(await db.query("select id from public.quotes where intervention_id=$1 and status='sent'",[flow])).rows[0].id;
@@ -180,7 +180,7 @@ await as('artisan',appointment,[flow,at(31),at(32),'Décalé',1]);
 assert.equal((await kinds('client',flow)).filter(k=>k==='appointment_saved').length,1);
 const appointmentNote=(await mine('client','where kind=$1 and intervention_id=$2',['appointment_saved',flow]))[0];assert.ok(appointmentNote.body.includes('heure de Martinique'));assert.equal(appointmentNote.body.includes('Décalé'),false);
 await as('client',"select public.send_message($1,'Bonjour, merci de confirmer.',gen_random_uuid())",[flow]);
-assert.equal((await kinds('artisan',flow)).filter(k=>k==='message_received').length,2);assert.equal((await kinds('client',flow)).filter(k=>k==='message_received').length,0);
+assert.equal((await kinds('artisan',flow)).filter(k=>k==='message_received').length,1);assert.equal((await kinds('client',flow)).filter(k=>k==='message_received').length,0);
 // This fixture represents a dossier already open before the photo rule.
 await db.query("update public.interventions set report_evidence_required=false where id=$1", [flow]);
 await as('artisan',"select public.intervention_action($1,'start')",[flow]);await as('artisan',"select public.intervention_action($1,'complete')",[flow]);
@@ -203,7 +203,7 @@ await as('artisan',"select public.intervention_action($1,'send_quote',$2,20)",[r
 await as('client',"select public.send_message($1,'Bonjour, pouvez-vous confirmer la date ?',gen_random_uuid())",[re]);
 assert.deepEqual(await kinds('artisan',re),['message_received']);
 await as('admin',"select public.reassign_intervention($1,$2,'Réaffectation QA')",[re,ids.otherArtisan]);
-assert.deepEqual([...await kinds('otherArtisan',re)].sort(),['message_received','mission_received']);
+assert.deepEqual([...await kinds('otherArtisan',re)].sort(),['mission_received']); // the reason written in the thread is not a second notice (20261226110101)
 assert.equal((await kinds('client',re)).filter(k=>k==='mission_assigned').length,2);
 const removed=await mine('artisan','where kind=$1',['mission_reassigned']);assert.equal(removed.length,1);assert.equal(removed[0].intervention_id,null);assert.ok(removed[0].payload.reference.startsWith('INT-'));
 assert.equal(await scalar('artisan','select count(*)::int v from public.notifications where intervention_id=$1',[re]),0);

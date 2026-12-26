@@ -80,8 +80,8 @@ test("preferences expose defaults, honest channel availability and strict saves"
   // The list is filtered by the caller's role, server-side: a client never sees artisan / organisation events.
   const kindsOf = async (role: string) => (await (await routes({ role, tables: { notifications: rows, notification_preferences: [] } }).preferences()).json()).kinds.map((k: Row) => k.kind) as string[];
   const clientKinds = body.kinds.map((k: Row) => k.kind) as string[];
-  for (const foreign of ["mission_received", "mission_reassigned", "account_approved", "account_suspended", "approval_requested", "member_joined", "credential_reminder"]) assert.equal(clientKinds.includes(foreign), false, foreign);
-  for (const own of ["quote_received", "mission_assigned", "message_received", "payment_confirmed", "appointment_saved", "support_replied"]) assert.ok(clientKinds.includes(own), own);
+  for (const foreign of ["mission_received", "account_approved", "account_suspended", "approval_requested", "member_joined", "credential_reminder"]) assert.equal(clientKinds.includes(foreign), false, foreign);
+  for (const own of ["mission_reassigned", "mission_cancelled", "quote_received", "mission_assigned", "message_received", "payment_confirmed", "appointment_saved", "support_replied"]) assert.ok(clientKinds.includes(own), own);
   const artisanKinds = await kindsOf("artisan");
   assert.ok(artisanKinds.includes("mission_received") && artisanKinds.includes("account_suspended") && !artisanKinds.includes("quote_received") && !artisanKinds.includes("member_joined"));
   const managerKinds = await kindsOf("manager");

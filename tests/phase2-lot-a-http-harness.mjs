@@ -12,7 +12,17 @@ const root = fileURLToPath(new URL("../", import.meta.url));
 const migrations = new URL("../supabase/migrations/", import.meta.url);
 const migrationNames = (await readdir(migrations)).filter(name => name.endsWith(".sql")).sort();
 
-export async function freshDatabase() {
+async function applyMigrations(db, names) {
+  for (const name of names) {
+    const sql = await isolatedMigrationSql(db, name, await readFile(new URL(name, migrations), "utf8"));
+    await db.exec(sql.replace("create extension if not exists pgcrypto;", "-- PGlite provides gen_random_uuid"));
+  }
+}
+/** The rest of the migrations, on a database opened with freshDatabase({ before }) and filled since. */
+export const upgradeDatabase = (db, from) => applyMigrations(db, migrationNames.filter(name => name >= from));
+
+/** `before`: stop ahead of this migration, to fill the database as production was before it. */
+export async function freshDatabase({ before } = {}) {
   const { PGlite } = await import(process.env.PGLITE_MODULE || "@electric-sql/pglite");
   const db = new PGlite();
   try {
@@ -35,10 +45,7 @@ export async function freshDatabase() {
       create table storage.objects (id uuid primary key default gen_random_uuid(), bucket_id text, name text);
       alter table storage.objects enable row level security;
     `);
-    for (const name of migrationNames) {
-      const sql = await isolatedMigrationSql(db, name, await readFile(new URL(name, migrations), "utf8"));
-      await db.exec(sql.replace("create extension if not exists pgcrypto;", "-- PGlite provides gen_random_uuid"));
-    }
+    await applyMigrations(db, before ? migrationNames.filter(name => name < before) : migrationNames);
     return db;
   } catch (error) {
     await db.close();
