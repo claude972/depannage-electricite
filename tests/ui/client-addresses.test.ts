@@ -120,6 +120,12 @@ test("préférée explicite et archivage : commandes versionnées exactes", asyn
   await ctrl.setPreferred(r, true, CMD);
   assert.deepEqual(json(sent[0]), { action: "save", id: A2, command_id: CMD, expected_version: 4, values: { ...m.recordValues(r), is_preferred: true } });
   assert.equal(state.records[0].is_preferred, true);
+  // The previous preferred address loses its preference in the same server transaction (version + 1).
+  state = { ...state, records: [rec(A1, {}, 7), r] as Model.ClientAddress[] };
+  await ctrl.setPreferred(r, true, CMD);
+  sent.pop();
+  assert.deepEqual(json(state.records.map((x) => [x.id, x.is_preferred, x.version])), [[A2, true, 5], [A1, false, 8]]);
+  state = { ...state, records: [r] as Model.ClientAddress[] };
   await ctrl.archive(r, CMD2);
   assert.deepEqual(json(sent[1]), { action: "archive", id: A2, command_id: CMD2, expected_version: 4 });
   assert.equal(state.records.length, 0);
@@ -166,7 +172,8 @@ test("rendu : prénom/nom, préférée marquée, position déclarée jamais « v
   assert.match(out, /Adresse préférée/);
   assert.match(out, /<dt>Position déclarée<\/dt><dd>position transmise par l’appareil, non vérifiée<\/dd>/);
   assert.doesNotMatch(out, /vérifiée par|position exacte|GPS/i);
-  assert.match(out, /<button(?=[^>]*data-address-prefer="")(?=[^>]*disabled="")[^>]*>Définir comme préférée/, "another preferred exists ⇒ choose explicitly after removing it");
+  assert.match(out, /<button(?=[^>]*data-address-prefer="")(?![^>]*disabled="")[^>]*>Définir comme préférée/, "one click changes the preference");
+  assert.doesNotMatch(out, /retirez d’abord/);
   let called = 0;
   const demo = html(createElement(p.ClientAddressesPanel as never, { demo: true, api: { list: async () => (called++, ok(list([]))), command: async () => (called++, ok(null)) } } as never));
   assert.match(demo, /data-client-addresses="demo"/);
@@ -211,10 +218,10 @@ test("formulaire de demande : présélection de l’adresse préférée sur un b
   assert.match(note, /data-preferred-address=""/);
   assert.match(note, /Adresse préférée « Domicile » présélectionnée : vous pouvez la modifier ci-dessous\./);
   assert.match(note, /Ne pas l’utiliser/);
-  // Wiring: client space passes the preferred address; restored drafts stay the form's initialValues.
+  // Wiring: client space passes every saved address; restored drafts stay the form's initialValues.
   const space = readFileSync("components/role/client-space.tsx", "utf8");
-  assert.match(space, /usePreferredAddress\(\{ enabled: !demo && view === "new", context: session\.mutationContext \}\)/);
-  assert.match(space, /initialValues=\{session\.pendingDraft\}\s*preferredAddress=\{preferredAddress\}/);
+  assert.match(space, /useSavedAddresses\(\{ enabled: !demo && view === "new", context: session\.mutationContext \}\)/);
+  assert.match(space, /initialValues=\{restored\}[\s\S]{0,120}savedAddresses=\{savedAddresses\}/);
   assert.match(space, /<ClientAddressesPanel key=/);
   assert.doesNotMatch(space, /title="Adresses enregistrées et moyens de paiement"/);
   assert.match(space, /<SavedPaymentMethodsPanel key=/); // FIN-08 replaced the unavailable block

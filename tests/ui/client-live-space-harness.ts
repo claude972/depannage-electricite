@@ -29,7 +29,7 @@ function Host() {
   const base = {
     mode: "live", role: "client", profileId: window.uid || "u1", displayName: "Client Test", firstName: "Client",
     profile: { id: window.uid || "u1", role: "client", full_name: "Client Test", phone: "", created_at: "2024-01-15T10:00:00Z", artisan_approved: false },
-    pendingDraft: null, booking: null, cardReturn: null, pendingLookupFailed: false,
+    pendingDraft: null, keptRequest: null, feedbackAction: null, booking: null, cardReturn: null, pendingLookupFailed: false,
     mutationContext: { userId: () => window.uid || "u1", generation: () => window.gen || 1 },
     data: listData, professional: new Proxy({}, { get: () => [] }),
     capabilities: new Proxy({}, { get: () => "available" }),

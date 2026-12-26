@@ -45,7 +45,7 @@ import {
   type DemoOperations,
 } from "./app/demo";
 import { resolveDisplayName } from "./app/display-name";
-import { draftNotice, getDraftStorage, readBootDraft } from "./app/request-draft-boot";
+import { clearAccountDraft, clearHandoff, draftNotice, getDraftStorage, getSharedStorage, readAccountDraft, readBootDraft, saveAccountDraft, saveHandoff, takeHandoff } from "./app/request-draft-boot";
 import { BOOKING_DRAFT_KEY, PAYMENT_LABEL, clearBooking, readBooking, saveBooking, type BookingDraft } from "./app/booking-draft";
 import { DEFINITIVE_REFUSAL, REQUEST_KEY_STORAGE, markRequestEstimateReview, prepareRequestKey, readRequestKey, settleRequestKey, updateFrozenVersion } from "./app/request-key";
 import { ESTIMATE_REVIEW_CODE, REVIEW_COPY, REVIEW_SCOPES, getPricesState, loadPrices, reviewDecision, shownVersion } from "./features/indicative-prices/model";
@@ -82,7 +82,7 @@ import {
   type DeepLink,
   type PaymentServerStatus,
 } from "./app/session";
-import type { PublicSession, Session } from "./app/session-types";
+import type { FeedbackAction, PublicSession, Session } from "./app/session-types";
 import {
   EMPTY_PROFESSIONAL,
   EMPTY_WORKSPACE,
@@ -156,6 +156,9 @@ const EnterpriseSpace = dynamic(() => import("./role/enterprise-space").then(mod
 const AdminSpace = dynamic(() => import("./role/admin-space").then(module => module.AdminSpace), { ssr: false, loading: SpaceLoader });
 
 const DRAFT_KEY = "courant-request-draft";
+const CONFIRMED_WITHOUT_DRAFT =
+  "Votre espace est ouvert. Si vous aviez commencé une demande, elle n’est pas encore envoyée : revenez dans l’onglet où vous l’avez saisie et connectez-vous pour l’envoyer, ou refaites-la ici.";
+const RECOVERY_EXPIRED = "Ce lien de réinitialisation est expiré ou déjà utilisé. Demandez-en un nouveau.";
 const INVITE_KEY = "courant-invitation-code";
 type AuthMode = "login" | "signup" | "reset" | "confirm";
 
@@ -216,6 +219,8 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
   const [booting, setBooting] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  /** Button of ONE error/notice text; it disappears with that text. */
+  const [feedbackAction, setFeedbackAction] = useState<FeedbackAction | null>(null);
   const [connection, setConnection] = useState("");
   const [authMode, setAuthMode] = useState<AuthMode>("login");
   // Sign-in address of the live account (auth session, never the profile): shown read-only on the
@@ -309,6 +314,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     setUploads([]);
     clearBooking(getDraftStorage());
     writePhotoCount(getDraftStorage(), 0);
+    clearHandoff(getSharedStorage());
     try {
       sessionStorage.removeItem(DRAFT_KEY);
       // Pending private content of the outgoing user (unsent assistance request, identity-fenced
@@ -488,6 +494,19 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         const initialUserId = auth.user?.id ?? null;
         const initialGeneration = guard.generation();
         if (initialUserId) userId.current = initialUserId;
+        // Confirmation link opened in another tab: the request typed before the account creation is
+        // taken from this browser (same e-mail address only), shown for confirmation, never sent.
+        if (initialUserId && !bootDraft && back?.kind === "auth" && back.state === "confirmed") {
+          const waiting = takeHandoff(getSharedStorage(), auth.user?.email);
+          if (waiting) {
+            setPendingDraft(waiting.draft);
+            savePublicDraft(getDraftStorage(), waiting.draft);
+            if (waiting.booking) {
+              setBooking(waiting.booking);
+              saveBooking(getDraftStorage(), waiting.booking);
+            }
+          }
+        }
         const sub = client.auth.onAuthStateChange((event, session) => {
           if (!active) return;
           const nextId = session?.user?.id ?? null;
@@ -628,16 +647,26 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
           resume
             ? "Votre session est ouverte. Vérifiez votre demande puis confirmez son envoi."
             : mode === "live"
-              ? "Votre espace est chargé."
+              ? role === "client" ? CONFIRMED_WITHOUT_DRAFT : "Votre espace est ouvert."
               : "Connectez-vous pour vérifier votre compte et ouvrir votre espace.",
         );
+        if (!resume && mode === "live" && role === "client")
+          setFeedbackAction({ message: CONFIRMED_WITHOUT_DRAFT, label: "Refaire ma demande ici", run: () => navigate("new") });
+      } else if (returnContext.state === "recovery_expired") {
+        if (mode === "public") {
+          setAuthMode("reset");
+          navigate("auth");
+        } else setFeedbackAction({ message: RECOVERY_EXPIRED, label: "Recevoir un nouveau lien", run: () => void sendOwnPasswordLink() });
+        setError(RECOVERY_EXPIRED);
       } else {
         if (mode === "public") {
           setAuthMode("confirm");
           navigate("auth");
         }
         setError(
-          "Ce lien de confirmation est expiré ou déjà utilisé. Si votre compte est confirmé, connectez-vous ; sinon, demandez un nouveau lien ci-dessous.",
+          mode === "public"
+            ? "Ce lien de confirmation est expiré ou déjà utilisé. Si votre compte est confirmé, connectez-vous ; sinon, demandez un nouveau lien ci-dessous."
+            : "Ce lien de confirmation est expiré ou déjà utilisé. Vous êtes déjà connecté : votre espace reste accessible.",
         );
       }
       setReturnContext(null);
@@ -875,7 +904,8 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
   async function logout() {
     if (modeRef.current === "live") {
       try {
-        const result = await createClient().auth.signOut();
+        // This device only; « Fermer les autres sessions » in the settings is a separate action.
+        const result = await createClient().auth.signOut({ scope: "local" });
         if (result.error) throw result.error;
       } catch (e) {
         setError((e as Error).message);
@@ -1477,6 +1507,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     }
     bookingPhotos.current = photos;
     writePhotoCount(storage, photos.length);
+    clearAccountDraft(storage, userId.current); // the prepared booking now holds the request
     setPendingDraft(values);
     setBooking(next);
     setError("");
@@ -1682,6 +1713,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       ctx.when(setBooking)(null);
       ctx.when(() => {
         clearBooking(getDraftStorage());
+        clearAccountDraft(getDraftStorage(), userId.current);
         try {
           sessionStorage.removeItem(DRAFT_KEY);
         } catch {}
@@ -1798,14 +1830,16 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     address: string;
     budget_cents: number;
     organization_id?: string;
+    organization_name?: string;
   }) {
     return run(async (ctx) => {
       if (modeRef.current === "demo") {
+        const { organization_name: _organizationName, ...site } = values;
         ctx.when(setData)({
           ...data,
           sites: [
             ...data.sites,
-            { ...values, id: uid(), organization_id: values.organization_id || "org-demo" },
+            { ...site, id: uid(), organization_id: values.organization_id || "org-demo" },
           ],
         });
         ctx.notice("Site enregistré dans la démonstration.");
@@ -2817,6 +2851,20 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     }
   }
 
+  /** New password link for the account signed in here (its own address, read from the session). */
+  async function sendOwnPasswordLink() {
+    return run(async (ctx) => {
+      const client = createClient();
+      const { data: current } = await client.auth.getUser();
+      if (!current.user?.email) throw new Error("L’adresse e-mail de votre compte n’a pas pu être vérifiée. Réessayez.");
+      const result = await client.auth.resetPasswordForEmail(current.user.email, {
+        redirectTo: window.location.origin + "/auth/reset-password",
+      });
+      if (result.error) throw result.error;
+      ctx.notice("Un nouveau lien de réinitialisation vous est envoyé à l’adresse e-mail de votre compte.");
+    });
+  }
+
   // Dependencies of the identity adoption sequence (login / signup with session).
   const identityDeps = {
     async currentUserId() {
@@ -2950,6 +2998,8 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         if (result.status !== "confirmation_required")
           throw new Error("La création de compte n’a pas pu être confirmée. Réessayez.");
         ctx.when(setAuthMode)("login");
+        // The confirmation link opens in a new tab: that tab must find the request too.
+        if (pendingDraft) saveHandoff(getSharedStorage(), values.email, pendingDraft, booking);
         ctx.notice(
           pendingDraft
             ? "Ouvrez le lien de confirmation reçu par e-mail, puis revenez dans CET onglet : votre demande y est gardée 30 minutes. Rien n’a encore été envoyé. Aucun e-mail ? Vous avez peut-être déjà un compte avec cette adresse : connectez-vous ou utilisez « Mot de passe oublié »."
@@ -3073,6 +3123,23 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         saveBooking(storage, updated);
       }
     },
+    // Request being typed by the signed-in account (this tab, 30 min, never another account).
+    keptRequest: mode === "live" && view === "new" ? readAccountDraft(getDraftStorage(), userId.current) : null,
+    keepRequest(values: RequestValues) {
+      if (modeRef.current === "live") saveAccountDraft(getDraftStorage(), userId.current, values);
+    },
+    dropKeptRequest() {
+      clearAccountDraft(getDraftStorage(), userId.current);
+    },
+    updateBookingPhotos(photos: File[]) {
+      publicBookingPhoto(booking?.request_id, true);
+      bookingPhotos.current = photos.slice(0, 6);
+      if (modeRef.current !== "live" || !booking) return;
+      writePhotoCount(getDraftStorage(), bookingPhotos.current.length);
+      const { photo_selected: _photoSelected, ...next } = booking;
+      setBooking(next);
+      saveBooking(getDraftStorage(), next);
+    },
     updateBookingPayment(payment: NonNullable<BookingDraft["payment"]>) {
       if (modeRef.current === "demo") {
         setDemoBooking((d) => (d ? { ...d, booking: { ...d.booking, payment } } : d));
@@ -3111,6 +3178,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     connection,
     error,
     notice,
+    feedbackAction,
     activeOrganizationId,
     activeSiteId,
     refreshedAt,
@@ -3165,6 +3233,10 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     loadPaymentStatus,
     createIntervention,
     startBooking,
+    lostBookingPhotos: () => {
+      if (modeRef.current !== "live" || bookingPhotos.current.length || publicBookingPhoto(booking?.request_id)) return 0;
+      return readPhotoCount(getDraftStorage()) || (booking?.photo_selected ? 1 : 0);
+    },
     bookingPhotos: () => {
       const stagedPhoto = publicBookingPhoto(booking?.request_id);
       return bookingPhotos.current.length ? bookingPhotos.current : stagedPhoto ? [stagedPhoto] : [];

@@ -1,6 +1,6 @@
 import { fileURLToPath as localSourcePath } from "node:url";
 // ROOT review of 18e44ff: new request (preferred A) → profile (preferred becomes B) → new request,
-// same uid/generation. The real usePreferredAddress must render null until B's fresh reply, never
+// same uid/generation. The real useSavedAddresses must render null until B's fresh reply, never
 // A again; a stale A reply arriving after leaving is dropped. Real hook in a real React root in local
 // Chromium; skipped — never passed — without Playwright/Chromium.
 import test from "node:test";
@@ -23,7 +23,7 @@ const ENTRY = `
 import { createElement as h } from "react";
 import { createRoot } from "react-dom/client";
 import { flushSync } from "react-dom";
-import { usePreferredAddress } from "./components/features/client-addresses/client-addresses-panel";
+import { useSavedAddresses } from "./components/features/client-addresses/client-addresses-panel";
 const USER = "10000000-0000-4000-8000-000000000001";
 const rec = (id, label, address) => ({ label, first_name: "Camille", last_name: "Durand", address, postal_code: "97200", city: "Fort-de-France", country_code: "FR", latitude: null, longitude: null, geo_source: null, is_preferred: true, id, user_id: USER, version: 1, created_at: "2026-11-01T10:00:00+00:00", updated_at: "2026-11-01T10:00:00+00:00", archived_at: null });
 const body = (r) => ({ records: [r], page: { limit: 50, count: 1, complete: true }, permissions: { can_write: true } });
@@ -34,7 +34,7 @@ const api = { list: () => new Promise((resolve) => pending.push(resolve)), comma
 const context = { generation: () => 1, userId: () => USER };
 const seen = [];
 function Probe({ enabled }) {
-  const v = usePreferredAddress({ enabled, context, api });
+  const v = useSavedAddresses({ enabled, context, api }).find((a) => a.is_preferred);
   seen.push(v ? v.label : null);
   return h("output", null, v ? v.label : "none");
 }
@@ -72,7 +72,7 @@ window.run = async () => {
 };
 `;
 
-test("usePreferredAddress: re-entering the new request never shows the previous preferred address before the fresh reply", { skip: available ? false : "local Playwright/Chromium not found (SKIPPED, never PASS)" }, async () => {
+test("useSavedAddresses: re-entering the new request never shows the previous preferred address before the fresh reply", { skip: available ? false : "local Playwright/Chromium not found (SKIPPED, never PASS)" }, async () => {
   const out = await build({ absWorkingDir: ROOT, stdin: { contents: ENTRY, resolveDir: ROOT, loader: "tsx" }, bundle: true, write: false, outdir: "out", platform: "browser", format: "iife", jsx: "automatic", loader: { ".css": "local-css" }, define: { "process.env.NODE_ENV": '"development"' }, logLevel: "error" });
   const js = out.outputFiles.find((f) => f.path.endsWith(".js"))!.text;
   const server: Server = createServer((_rq, rs) => {

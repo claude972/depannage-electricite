@@ -1351,7 +1351,7 @@ export function AdminSpace({ session }: { session: Session }) {
           </div>
         </header>
         <main id="main" className={`${styles.content} ${floatingNav.reserve}`}>
-          <Alerts error={session.error} notice={session.notice} onClearError={() => session.setError("")} onClearNotice={() => session.setNotice("")} />
+          <Alerts error={session.error} notice={session.notice} onClearError={() => session.setError("")} onClearNotice={() => session.setNotice("")} action={session.feedbackAction} />
           {staleNote && overview && (
             <p className={styles.stale} role="status">
               {staleNote}

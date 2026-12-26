@@ -636,6 +636,7 @@ export function ArtisanSpace({ session }: { session: Session }) {
               notice={session.notice}
               onClearError={() => session.setError("")}
               onClearNotice={() => session.setNotice("")}
+              action={session.feedbackAction}
             />
             {content}
           </main>

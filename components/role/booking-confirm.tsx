@@ -16,6 +16,9 @@ import { Field } from "../app/ui";
 import { CoverageNotice } from "../features/coverage/coverage-notice";
 import { ReservedEstimate, ReviewEstimate } from "../features/indicative-prices/indicative-range";
 import { REVIEW_COPY, REVIEW_SCOPES } from "../features/indicative-prices/model";
+import { PHOTO_TYPES, validateUpload } from "../app/api";
+import { PhotoPicker, PhotoThumb } from "../app/photo-picker";
+import { signedSlug } from "../app/signed-booking";
 
 const CONTACT_KEYS = ["first_name", "last_name", "email", "phone"] as const;
 const CONTACT_FIELD: Record<(typeof CONTACT_KEYS)[number], { label: string; type: "text" | "email" | "tel"; max: number; autoComplete: string; inputMode?: "email" | "tel" }> = {
@@ -24,6 +27,9 @@ const CONTACT_FIELD: Record<(typeof CONTACT_KEYS)[number], { label: string; type
   email: { label: "Adresse e-mail", type: "email", max: 254, autoComplete: "email", inputMode: "email" },
   phone: { label: "Téléphone", type: "tel", max: 30, autoComplete: "tel", inputMode: "tel" },
 };
+
+/** Keeps the focused title clear of the sticky header when scrolled into view. */
+const TITLE_STYLE = { scrollMarginTop: 88 } as const;
 
 export function BookingConfirm({
   draft,
@@ -37,6 +43,9 @@ export function BookingConfirm({
   cardAvailable = false,
   verifyCardHold,
   cancelCardHold,
+  photos = [],
+  lostPhotos = 0,
+  onPhotosChange,
   demo = false,
 }: {
   draft: RequestValues;
@@ -57,6 +66,11 @@ export function BookingConfirm({
   verifyCardHold?(requestId: string): Promise<boolean>;
   /** Cancels the card-hold attempt on the server; the mode/key only change after « cancelled ». */
   cancelCardHold?(): Promise<boolean>;
+  /** Photos still in memory for this request, sent after the confirmation. */
+  photos?: File[];
+  /** Photos chosen earlier but lost by a reload: said BEFORE the send, never only after it. */
+  lostPhotos?: number;
+  onPhotosChange?(photos: File[]): void;
   /** Demo: local estimate only, zero price reads. */
   demo?: boolean;
 }) {
@@ -69,6 +83,30 @@ export function BookingConfirm({
   // The demonstration has no account and sends nothing: its contact needs no e-mail address.
   const contactRule = { emailRequired: !demo };
   const contactProblems = contactErrors(contactDraft, contactRule);
+  const [chosenPhotos, setChosenPhotos] = useState(photos);
+  const [photoProblem, setPhotoProblem] = useState("");
+  const changePhotos = (next: File[]) => {
+    setChosenPhotos(next);
+    onPhotosChange?.(next);
+  };
+  const addPhotos = (files: File[]) => {
+    const next = [...chosenPhotos];
+    let refused = "";
+    for (const file of files) {
+      const invalid = validateUpload(file, PHOTO_TYPES);
+      if (invalid) refused = `${file.name} : ${invalid}`;
+      else if (next.length >= 6) refused = "Six photos au maximum.";
+      else next.push(file);
+    }
+    setPhotoProblem(refused);
+    if (next.length > chosenPhotos.length) changePhotos(next);
+  };
+  // This screen replaces the request form: keyboard and screen readers must land on its title.
+  const title = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    title.current?.focus({ preventScroll: true });
+    title.current?.scrollIntoView?.({ block: "start" });
+  }, []);
   const inFlight = useRef(false);
   const alive = useRef(true);
   const identity = useRef(profileId);
@@ -116,7 +154,7 @@ export function BookingConfirm({
   if (booking.contact.company) {
     return (
       <section className="panel" aria-labelledby="booking-confirm-title">
-        <h1 id="booking-confirm-title">Votre demande pour une entreprise</h1>
+        <h1 id="booking-confirm-title" ref={title} tabIndex={-1} style={TITLE_STYLE}>Votre demande pour une entreprise</h1>
         <p>Ce brouillon a été préparé depuis le parcours particulier. Créez le dossier depuis votre espace entreprise pour le rattacher au bon site.</p>
         <EnterpriseBookingLink />
       </section>
@@ -125,9 +163,9 @@ export function BookingConfirm({
 
   return (
     <section className="panel" aria-labelledby="booking-confirm-title" data-booking-confirm="">
-      {/* The public form may start with the address; drafts do not persist that ordering. */}
-      <RequestProgress step={3} labels={["Étape 1", "Étape 2", "Règlement et confirmation"]} />
-      <h1 id="booking-confirm-title">Confirmez l’envoi de votre demande</h1>
+      {/* Same names as the form just completed; a service page has its own steps, then the account. */}
+      <RequestProgress step={3} labels={[...(booking.slug === signedSlug(draft.category) ? ["Le problème", "Le lieu et le besoin"] : ["Votre demande", "Votre compte"]), "Règlement et confirmation"]} />
+      <h1 id="booking-confirm-title" ref={title} tabIndex={-1} style={TITLE_STYLE}>Confirmez l’envoi de votre demande</h1>
       <p>Rien n’a encore été envoyé. Vérifiez votre demande : elle sera transmise aux artisans disponibles après votre confirmation.</p>
       {!demo && booking.estimate_review_required && (
         <p className="alert" role="alert" data-estimate-review-required="">{REVIEW_COPY.conflict}</p>
@@ -234,12 +272,50 @@ export function BookingConfirm({
           <dt>Adresse d’intervention</dt>
           <dd>
             {draft.address}, {draft.postal_code} {draft.city}
-            {!demo && <CoverageNotice postalCode={draft.postal_code} />}
+            {!demo && <CoverageNotice beforeSend postalCode={draft.postal_code} />}
           </dd>
         </div>
         <div>
           <dt>Description transmise aux artisans</dt>
           <dd style={{ whiteSpace: "pre-line" }}>{draft.description.trim() || "Aucune description ajoutée."}</dd>
+        </div>
+        <div>
+          <dt>Photo</dt>
+          <dd data-booking-photo={chosenPhotos.length ? "kept" : lostPhotos > 0 ? "lost" : "none"}>
+            {chosenPhotos.length > 0 ? (
+              <ul className="photo-list" aria-label="Photos jointes">
+                {chosenPhotos.map((file, index) => (
+                  <li key={`${index}-${file.name}-${file.size}`}>
+                    <PhotoThumb file={file} />
+                    <span>{file.name}</span>
+                    {onPhotosChange && (
+                      <button type="button" className="text-button" disabled={sending || busy} aria-label={`Retirer ${file.name}`} onClick={() => { setPhotoProblem(""); changePhotos(chosenPhotos.filter((_, i) => i !== index)); }}>
+                        Retirer
+                      </button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            ) : lostPhotos > 0 ? (
+              <p className="alert warning" role="status">
+                {lostPhotos > 1
+                  ? "Vos photos n’ont pas été conservées après le rechargement de la page. Ajoutez-les à nouveau avant d’envoyer, ou envoyez votre demande sans photo."
+                  : "Votre photo n’a pas été conservée après le rechargement de la page. Ajoutez-la à nouveau avant d’envoyer, ou envoyez votre demande sans photo."}
+              </p>
+            ) : (
+              <p>Aucune photo jointe.</p>
+            )}
+            {onPhotosChange && chosenPhotos.length < 6 && (
+              <PhotoPicker
+                label={chosenPhotos.length ? "Ajouter une autre photo" : "Ajouter une photo"}
+                hint={demo ? "La démonstration n’envoie aucun fichier." : "JPEG, PNG ou WebP, 4 Mo maximum par photo. Envoyée dans votre dossier privé après la confirmation."}
+                error={photoProblem || undefined}
+                multiple
+                disabled={sending || busy}
+                onFiles={addPhotos}
+              />
+            )}
+          </dd>
         </div>
         <div>
           <dt>Vos coordonnées (privées)</dt>

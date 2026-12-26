@@ -100,13 +100,13 @@ export const ADDRESS_COPY = {
   readOnly: "Lecture seule : vos adresses sont affichées, sans modification possible pour le moment.",
   loadFailed: "Vos adresses n’ont pas pu être vérifiées. Réessayez.",
   empty: "Aucune adresse enregistrée. Ajoutez celle de votre logement ou d’un autre lieu d’intervention.",
-  conflict: "Cette adresse a changé entre-temps, ou une autre est déjà votre adresse préférée : actualisez la liste. Votre saisie est conservée.",
+  conflict: "Cette adresse a changé entre-temps : actualisez la liste. Votre saisie est conservée.",
   invalid: "Vérifiez les informations saisies.",
   session: "Votre session a expiré. Reconnectez-vous.",
   retry: "L’enregistrement n’est pas confirmé. Réessayez : la même demande sera renvoyée.",
   timeout: "Délai dépassé : l’enregistrement n’est pas confirmé. Réessayez : la même demande sera renvoyée.",
   noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : l’enregistrement d’adresse est impossible ici. Mettez à jour le navigateur ou utilisez-en un autre.",
-  otherPreferred: (label: string) => `« ${label} » est votre adresse préférée : retirez d’abord sa préférence pour en choisir une autre.`,
+  replacesPreferred: (label: string) => `Cette adresse remplacera « ${label} » comme adresse préférée.`,
 } as const;
 
 // ---- Declared position (explicit user action only) --------------------------------------------------
@@ -209,7 +209,7 @@ export type AddressState = {
   saved: string;
 };
 export const ADDRESS_INITIAL: AddressState = { phase: "loading", records: [], canWrite: false, error: "", busy: false, writeError: "", pending: null, saved: "" };
-const order = (records: ClientAddress[]) => [...records].sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred) || a.label.localeCompare(b.label, "fr"));
+export const order = (records: ClientAddress[]) => [...records].sort((a, b) => Number(b.is_preferred) - Number(a.is_preferred) || a.label.localeCompare(b.label, "fr"));
 
 export function applyList(s: AddressState, r: AddressResult, userId: string | null): AddressState {
   if (r.status === 200) {
@@ -226,7 +226,11 @@ export function applyCommand(s: AddressState, r: AddressResult, command: Address
     // Unverifiable success: the same command can be replayed (the server answers the replay
     // exactly, or 409 if the address changed meanwhile — never a stale success).
     if (!record) return { ...base, writeError: ADDRESS_COPY.retry, pending: command };
-    const others = s.records.filter((x) => x.id !== record.id);
+    // A new preferred address replaces the previous one in the same server transaction, which also
+    // moves its version by one (write_client_address).
+    const others = s.records
+      .filter((x) => x.id !== record.id)
+      .map((x) => (record.is_preferred && x.is_preferred ? { ...x, is_preferred: false, version: x.version + 1 } : x));
     const records = command.action === "archive" ? others : order([record, ...others]);
     const saved = command.action === "archive" ? "Adresse archivée." : command.expected_version === null ? "Adresse enregistrée." : "Adresse mise à jour.";
     return { ...base, records, pending: null, saved };

@@ -312,12 +312,14 @@ export function attributionText(attribution: string): string {
 }
 
 // ---- View --------------------------------------------------------------------------------------
+export type AddressErrors = Partial<Record<keyof AddressValue, string>>;
 export function AddressField({
   value,
   onChange,
   disabled = false,
   cityLabel = "Ville",
   error,
+  errors,
   search,
   reverse,
   geolocation,
@@ -327,11 +329,14 @@ export function AddressField({
   disabled?: boolean;
   cityLabel?: string;
   error?: string;
+  /** One message per field; `error` alone is shown under the street. */
+  errors?: AddressErrors;
   search?: AddressSearch;
   reverse?: AddressReverse;
   geolocation?: GeoLike | null;
 }) {
   const uid = useId();
+  const streetError = errors?.address ?? error;
   const ids = { street: `${uid}-street`, list: `${uid}-list`, status: `${uid}-status`, error: `${uid}-error`, postal: `${uid}-postal`, city: `${uid}-city`, geo: `${uid}-geo` };
   const [state, setState] = useState<AddressState>(INITIAL_ADDRESS_STATE);
   const latest = useRef({ value, onChange });
@@ -398,8 +403,8 @@ export function AddressField({
             aria-expanded={listShown}
             aria-controls={ids.list}
             aria-activedescendant={activeId}
-            aria-describedby={[statusText ? ids.status : "", error ? ids.error : ""].filter(Boolean).join(" ") || undefined}
-            aria-invalid={error ? true : undefined}
+            aria-describedby={[statusText ? ids.status : "", streetError ? ids.error : ""].filter(Boolean).join(" ") || undefined}
+            aria-invalid={streetError ? true : undefined}
             required
             minLength={5}
             maxLength={250}
@@ -440,9 +445,9 @@ export function AddressField({
         <p id={ids.status} className={styles.status} role="status" aria-live="polite">
           {statusText}
         </p>
-        {error && (
+        {streetError && (
           <p id={ids.error} className={styles.error} role="alert">
-            {error}
+            {streetError}
           </p>
         )}
       </div>
@@ -487,10 +492,13 @@ export function AddressField({
             pattern="[0-9]{5}"
             maxLength={5}
             autoComplete="postal-code"
+            aria-describedby={errors?.postal_code ? `${ids.postal}-error` : undefined}
+            aria-invalid={errors?.postal_code ? true : undefined}
             value={value.postal_code}
             disabled={disabled}
             onChange={(e) => emit({ ...latest.current.value, postal_code: e.target.value })}
           />
+          {errors?.postal_code && <p id={`${ids.postal}-error`} className={styles.error} role="alert">{errors.postal_code}</p>}
         </div>
         <div className={styles.field}>
           <label htmlFor={ids.city}>{cityLabel}</label>
@@ -500,10 +508,13 @@ export function AddressField({
             minLength={2}
             maxLength={100}
             autoComplete="address-level2"
+            aria-describedby={errors?.city ? `${ids.city}-error` : undefined}
+            aria-invalid={errors?.city ? true : undefined}
             value={value.city}
             disabled={disabled}
             onChange={(e) => emit({ ...latest.current.value, city: e.target.value })}
           />
+          {errors?.city && <p id={`${ids.city}-error`} className={styles.error} role="alert">{errors.city}</p>}
         </div>
       </div>
     </div>

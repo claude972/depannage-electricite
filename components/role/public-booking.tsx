@@ -17,6 +17,8 @@ import { getDraftStorage } from "../app/request-draft-boot";
 import { PUBLIC_DRAFT_KEY, parsePublicDraftValues, readPublicDraft, savePublicDraft } from "../../lib/shared/request-draft";
 import { Field } from "../app/ui";
 import { PHOTO_TYPES, validateUpload } from "../app/api";
+import { PhotoPicker, PhotoThumb } from "../app/photo-picker";
+import { CoverageNotice } from "../features/coverage/coverage-notice";
 import { stagePublicBookingPhoto } from "../app/public-booking-photo";
 import { REQUEST_DESCRIPTION_LABEL, REQUEST_PHOTO_LABEL } from "../../shared/request-details";
 import type { ServiceEntry } from "./public-service-catalog";
@@ -79,6 +81,12 @@ export const ROLLBACK_FAILED_MESSAGE =
   "Votre demande n’a pas pu être conservée dans ce navigateur et l’état précédent n’a pas pu être vérifié. Rien n’a été envoyé ; votre saisie reste sur cette page.";
 
 type Errors = Partial<Record<string, string>>;
+/** A corrected field loses its message at once; the others keep theirs until the next « Continuer ». */
+export function errorsAfterEdit<T extends object>(errors: Errors, before: T, after: T): Errors {
+  const next = { ...errors };
+  for (const key of Object.keys(after) as (keyof T & string)[]) if (before[key] !== after[key]) delete next[key];
+  return next;
+}
 export function urgencyErrors(s: Pick<BookingState, "urgent" | "slot">): Errors {
   if (s.urgent === null) return { urgent: "Indiquez si l’intervention est urgente." };
   if (s.urgent === false && !s.slot) return { slot: "Choisissez un créneau souhaité." };
@@ -343,7 +351,10 @@ export function BookingWizard({
   }, [state.step]);
 
   const set = (patch: Partial<BookingState>) => setState((s) => ({ ...s, ...patch }));
-  const setContact = (patch: Partial<BookingContact>) => setState((s) => ({ ...s, contact: { ...s.contact, ...patch } }));
+  const setContact = (patch: Partial<BookingContact>) => {
+    setErrors((e) => errorsAfterEdit(e, state.contact, { ...state.contact, ...patch }));
+    setState((s) => ({ ...s, contact: { ...s.contact, ...patch } }));
+  };
   const formId = `booking-step-${state.step}`;
   const submit = (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -432,18 +443,18 @@ export function BookingWizard({
                 <Field label={REQUEST_DESCRIPTION_LABEL} hint="Ce que vous constatez. N’indiquez ici ni nom, ni téléphone, ni email.">
                   <textarea value={state.notes} maxLength={1500} rows={4} onChange={(e) => set({ notes: e.target.value })} />
                 </Field>
-                <Field label={REQUEST_PHOTO_LABEL} hint="JPEG, PNG ou WebP, 4 Mo maximum. La photo est envoyée dans le dossier privé après confirmation." error={photoError || undefined}>
-                  <input type="file" accept={PHOTO_TYPES.join(",")} onChange={event => {
-                    const file = event.currentTarget.files?.[0];
-                    if (file) {
-                      const error = validateUpload(file, PHOTO_TYPES);
-                      setPhotoError(error ?? "");
-                      if (!error) setPhoto(file);
-                    }
-                    event.currentTarget.value = "";
-                  }} />
-                </Field>
-                {photo && <ul className="photo-list" aria-label="Photo sélectionnée"><li>
+                <PhotoPicker
+                  label={photo ? "Remplacer la photo" : REQUEST_PHOTO_LABEL}
+                  hint="JPEG, PNG ou WebP, 4 Mo maximum. La photo est envoyée dans le dossier privé après confirmation."
+                  error={photoError || undefined}
+                  onFiles={([file]) => {
+                    const error = validateUpload(file, PHOTO_TYPES);
+                    setPhotoError(error ?? "");
+                    if (!error) setPhoto(file);
+                  }}
+                />
+                {photo && <ul className="photo-list" aria-label="Photo sélectionnée" style={{ margin: 0 }}><li>
+                  <PhotoThumb file={photo} />
                   <span>{photo.name}</span>
                   <button className="button secondary" type="button" onClick={() => { setPhoto(null); setPhotoError(""); }}>Retirer la photo</button>
                 </li></ul>}
@@ -484,10 +495,11 @@ export function BookingWizard({
                 <BookingLocationField
                   value={state.address}
                   location={state.location}
-                  onChange={(next, location) => set({ address: next, location })}
-                  error={errors.address ?? errors.postal_code ?? errors.city}
+                  onChange={(next, location) => { setErrors((e) => errorsAfterEdit(e, state.address, next)); set({ address: next, location }); }}
+                  errors={{ address: errors.address, postal_code: errors.postal_code, city: errors.city }}
                   geolocation={geolocation}
                 />
+                <CoverageNotice beforeSend postalCode={state.address.postal_code} />
               </>
             )}
 
@@ -526,7 +538,7 @@ export function BookingWizard({
                   <div><dt>Prestation</dt><dd>{service.title}</dd></div>
                   <div><dt>Estimation indicative</dt><dd data-indicative-range={service.category}>{liveRange}</dd></div>
                   <div><dt>Urgence</dt><dd>{urgencyLabel(state)}{state.urgent === true && <><br /><small data-urgency-surcharge="">{URGENCY_NOTICE}</small></>}</dd></div>
-                  <div><dt>Adresse d’intervention</dt><dd>{state.address.address}<br />{state.address.postal_code} {state.address.city}{state.location?.access_details && <><br />{state.location.access_details}</>}</dd></div>
+                  <div><dt>Adresse d’intervention</dt><dd>{state.address.address}<br />{state.address.postal_code} {state.address.city}{state.location?.access_details && <><br />{state.location.access_details}</>}<CoverageNotice beforeSend postalCode={state.address.postal_code} /></dd></div>
                   <div><dt>Vos coordonnées (privées)</dt><dd>{[CIVILITY_LABEL[state.contact.civility] === "Non précisé" ? "" : CIVILITY_LABEL[state.contact.civility], state.contact.first_name, state.contact.last_name].filter(Boolean).join(" ")}<br />{state.contact.email} · {state.contact.phone}</dd></div>
                   <div><dt>Règlement</dt><dd>{state.payment ? PAYMENT_LABEL[state.payment] : "À préciser"}</dd></div>
                   {state.notes.trim() && <div><dt>Précisions</dt><dd>{state.notes}</dd></div>}

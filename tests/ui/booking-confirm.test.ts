@@ -54,7 +54,8 @@ test("send logic: one confirmBooking call, double click refused, invalid contact
 test("wiring: client « new » shows the confirmation only with a draft + booking of this identity; no POST on login", () => {
   const client = readFileSync("components/role/client-space.tsx", "utf8");
   assert.match(client, /if \(session\.booking && session\.pendingDraft && !editBooking\)/);
-  assert.match(client, /initialValues=\{session\.pendingDraft\}/);
+  assert.match(client, /const restored = \(editing \? null : session\.keptRequest\) \?\? session\.pendingDraft;/, "an edited booking never mixes with a typed request");
+  assert.match(client, /initialValues=\{restored\}\s*onRecapDraft=\{editing \? undefined : session\.keepRequest\}/);
   const app = readFileSync("components/courant-app.tsx", "utf8");
   assert.match(app, /booking: mode === "live" \? \(pendingDraft \? liveBooking : null\) : demoBooking\?\.booking \?\? null/);
   // liveBooking = the kept booking, with the account address as contact e-mail only when it has none.
@@ -107,12 +108,27 @@ test("card hold with a key: « Vérifier mon empreinte » (server finalize) and 
 test("récapitulatif : étape 3 explicite, description vide honnête et besoin choisi conservé", () => {
   const html = renderToStaticMarkup(createElement(BookingConfirm, { draft: { ...draft, description: "", urgency: "scheduled" }, booking: { ...booking, slot: null }, busy: false, profileId: "u1", confirmBooking: async () => true, onEdit() {}, onContactChange() {}, onPaymentChange() {} }));
   assert.match(html, /aria-label="Étapes de la demande"/);
-  assert.match(html, /<strong>Étape 1<\/strong>/);
-  assert.match(html, /<strong>Étape 2<\/strong>/);
-  assert.doesNotMatch(html, /Le problème|Le lieu et le besoin/, "confirmation does not invent the order of the public address-first journey");
+  assert.doesNotMatch(html, /Étape [12]/);
+  assert.match(html, /<strong>Votre demande<\/strong>[\s\S]*<strong>Votre compte<\/strong>/, "service page: its own steps, then the account");
+  const signed = renderToStaticMarkup(createElement(BookingConfirm, { draft, booking: { ...booking, slug: "demande-socket", slot: null }, busy: false, profileId: "u1", confirmBooking: async () => true, onEdit() {}, onContactChange() {} }));
+  assert.match(signed, /<strong>Le problème<\/strong>[\s\S]*<strong>Le lieu et le besoin<\/strong>/, "signed-in form: the names of its two steps");
+  assert.match(signed, /<h1 id="booking-confirm-title" tabindex="-1"/, "the title can take the focus");
   assert.match(html, /aria-current="step"[\s\S]*Règlement et confirmation/);
   assert.match(html, /Aucune description ajoutée/);
   assert.match(html, /Intervention à planifier/);
   assert.doesNotMatch(html, /Sans préférence|Dernière étape/);
   assert.match(html, /class="button outline booking-payment-option" aria-pressed="false"/);
+});
+
+test("photo : jointe, perdue ou absente, c’est dit avant l’envoi, avec un bouton pour l’ajouter", () => {
+  const view = (over: object) => renderToStaticMarkup(createElement(BookingConfirm, { draft, booking, busy: false, profileId: "u1", confirmBooking: async () => true, onEdit() {}, onContactChange() {}, onPhotosChange() {}, ...over }));
+  const kept = view({ photos: [new File(["x"], "tableau.jpg", { type: "image/jpeg" })] });
+  assert.match(kept, /data-booking-photo="kept"/);
+  assert.match(kept, /tableau\.jpg/);
+  const lost = view({ lostPhotos: 1 });
+  assert.match(lost, /data-booking-photo="lost"/);
+  assert.match(lost, /Votre photo n’a pas été conservée après le rechargement de la page/);
+  assert.match(lost, />Ajouter une photo<\/button>/);
+  assert.ok(lost.indexOf("data-booking-photo") < lost.indexOf("data-booking-send"));
+  assert.match(view({}), /Aucune photo jointe/);
 });

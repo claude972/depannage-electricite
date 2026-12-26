@@ -94,6 +94,9 @@ const STEP_TITLE_STYLE = { scrollMarginTop: 88 } as const;
 
 /** CLI-09: the client's saved preferred address, offered as an explicit, visible preselection. */
 export type PreferredAddress = { label: string; address: string; postal_code: string; city: string };
+/** Active saved addresses of the signed-in client, preferred first. */
+export type SavedAddress = PreferredAddress & { id: string; is_preferred: boolean };
+const NO_ADDRESSES: SavedAddress[] = [];
 /**
  * Preselection rule: only a FRESH draft (no restored/typed draft) whose three address fields are
  * still empty is prefilled; anything the user typed or restored is never overwritten. Pure.
@@ -142,7 +145,7 @@ export function RequestForm({
   onBack,
   onSubmit,
   onDemo,
-  preferredAddress = null,
+  savedAddresses = NO_ADDRESSES,
   finalStep,
   initialPhotos,
   addressFirst = false,
@@ -168,8 +171,9 @@ export function RequestForm({
   onBack: () => void;
   onSubmit: (values: RequestValues, photos: File[]) => Promise<void>;
   onDemo: () => void;
-  /** Saved preferred address (client space only); never applied over a restored or typed draft. */
-  preferredAddress?: PreferredAddress | null;
+  /** Saved addresses (client space only): a list to choose from; the preferred one is preselected,
+   *  never over a restored or typed draft. */
+  savedAddresses?: SavedAddress[];
   /** Booking path (signed-in client): after the validated ADDRESS step the form hands over to the
    *  payment choice and the single final recap/confirmation (BookingConfirm). The form's own recap
    *  step is skipped and nothing is sent here, so it never reads like « Enregistrer ». */
@@ -183,6 +187,7 @@ export function RequestForm({
   /** Defined for client forms, with an optional value to prefill from the profile or booking. */
   contactPhone?: string;
 }) {
+  const preferredAddress = savedAddresses.find((a) => a.is_preferred) ?? null;
   const [step, setStep] = useState(1);
   const [categoryChosen, setCategoryChosen] = useState(Boolean(initialValues) || categoryPreselected);
   const [categoryError, setCategoryError] = useState("");
@@ -263,9 +268,12 @@ export function RequestForm({
   // the page is left (reload, tab closed) once something was typed: a reload on step 1 or 2 no
   // longer loses the input. Never on mount, never for a category the visitor did not choose.
   const keepDraftNow = useRef<(typedOnly: boolean) => void>(() => undefined);
+  const opened = useRef(values);
   keepDraftNow.current = (typedOnly) => {
     if (!recapDraft.current || !categoryChosen) return;
-    if (typedOnly && !(values.description || values.address || values.postal_code || values.city)) return;
+    // An address the form filled in by itself (site, preferred address) is not typed input.
+    const placeTyped = (["address", "postal_code", "city"] as const).some((k) => values[k] !== opened.current[k]) && !isPreferredSelection(values, preselected);
+    if (typedOnly && !(values.description || placeTyped)) return;
     const normalizedPhone = contactPhone === undefined ? null : normalizePhone(phone);
     recapDraft.current(normalizedPhone ? { ...values, contact_phone: normalizedPhone } : values);
   };
@@ -277,8 +285,14 @@ export function RequestForm({
   }, [step]);
   useEffect(() => {
     const leaving = () => keepDraftNow.current(true);
+    // Phones may discard a hidden page without « pagehide ».
+    const hidden = () => { if (document.visibilityState === "hidden") leaving(); };
     window.addEventListener("pagehide", leaving);
-    return () => window.removeEventListener("pagehide", leaving);
+    document.addEventListener("visibilitychange", hidden);
+    return () => {
+      window.removeEventListener("pagehide", leaving);
+      document.removeEventListener("visibilitychange", hidden);
+    };
   }, []);
   function next(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -433,6 +447,25 @@ export function RequestForm({
                 </select>
               </Field>
             )}
+            {savedAddresses.length > 0 && (
+              <Field label="Mes adresses enregistrées" hint="Choisir une adresse remplit les champs ci-dessous ; vous pouvez les modifier.">
+                <select
+                  key="request-saved-address"
+                  disabled={busy}
+                  value={savedAddresses.find((a) => isPreferredSelection(values, a))?.id ?? ""}
+                  onChange={(e) => {
+                    const chosen = savedAddresses.find((a) => a.id === e.target.value);
+                    // The confirmed map point belongs to the previous place: never carried over.
+                    setValues((current) => { const { location: _location, ...rest } = current; return { ...rest, address: chosen?.address ?? "", postal_code: chosen?.postal_code ?? "", city: chosen?.city ?? "" }; });
+                  }}
+                >
+                  <option value="">Une autre adresse</option>
+                  {savedAddresses.map((a) => (
+                    <option key={a.id} value={a.id}>{`${a.label} — ${a.address}, ${a.postal_code} ${a.city}`}</option>
+                  ))}
+                </select>
+              </Field>
+            )}
             {preselected && isPreferredSelection(values, preselected) && (
               <PreferredAddressNote
                 preferred={preselected}
@@ -544,7 +577,7 @@ export function RequestForm({
                 {values.postal_code} {values.city}
               </span>
             </div>
-            {mode !== "demo" && <CoverageNotice postalCode={values.postal_code} />}
+            {mode !== "demo" && <CoverageNotice beforeSend postalCode={values.postal_code} />}
             {contactPhone !== undefined && <p>Téléphone de contact · {phone}</p>}
             <div className="estimate-box">
               <span>Estimation indicative</span>
@@ -1454,17 +1487,22 @@ function PhotoView({ messageId, context, fetchImpl }: { messageId: string; conte
 }
 export function SiteForm({
   busy,
+  firstSite = false,
   onSubmit,
 }: {
   busy: boolean;
+  /** No organisation yet: this site creates it, so its name is asked here. */
+  firstSite?: boolean;
   onSubmit: (values: {
     name: string;
     type: string;
     address: string;
     budget_cents: number;
+    organization_name?: string;
   }) => Promise<void>;
 }) {
   const [open, setOpen] = useState(false);
+  const [organizationName, setOrganizationName] = useState("");
   const [name, setName] = useState("");
   const [address, setAddress] = useState("");
   const [type, setType] = useState("syndic");
@@ -1490,9 +1528,22 @@ export function SiteForm({
               address,
               type,
               budget_cents: Math.round(Number(budget || 0) * 100),
+              ...(firstSite ? { organization_name: organizationName.trim() } : {}),
             });
           }}
         >
+          {firstSite && (
+            <Field label="Nom de votre entreprise ou syndic" hint="Il apparaît dans votre espace et dans les invitations de vos collaborateurs. Vous pourrez le modifier.">
+              <input
+                required
+                pattern=".*\S.*"
+                maxLength={160}
+                autoComplete="organization"
+                value={organizationName}
+                onChange={(e) => setOrganizationName(e.target.value)}
+              />
+            </Field>
+          )}
           <div className="form-columns">
             <Field label="Nom du site">
               <input

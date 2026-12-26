@@ -107,3 +107,9 @@ Lecture intégrale et comparaison SHA-256 de la cinquième archive : 17 membres,
 - Joué sur la copie locale avec la boîte de test : invitation d'entreprise, invitation d'équipe (une relance n'envoie rien de plus), mot de passe oublié.
 - Version `5551f02` en ligne sur le VPS le 25 décembre, après sauvegarde. Aucun vrai e-mail n’est encore parti : il manque l'adresse d'envoi et son mot de passe, à saisir par le propriétaire avec `serveur/courriels.sh`.
 - Les notifications de dossier par e-mail (Resend) restent inactives : elles demandent un nom de domaine.
+
+## Demande et compte (26 décembre 2026, branche `finition/compte`)
+
+- Une demande en cours de saisie par un client ou une entreprise connectés survit au rechargement : brouillon propre au compte, 30 minutes, effacé à l'envoi, au retour et à la déconnexion. Le lien de confirmation ouvert dans un nouvel onglet du même navigateur reprend la demande (même adresse e-mail seulement).
+- Lien de mot de passe périmé, photo perdue, zone sans artisan et champs d'adresse manquants sont annoncés au bon endroit, avant l'envoi. « Se déconnecter » ne ferme que l'appareil utilisé.
+- Migrations `20261226113700` (changer d'adresse préférée en une commande) et `20261226113800` (nom de l'organisation demandé avec le premier site), à appliquer avant le code web. Essais navigateur et téléphone réel à rejouer ; la photo reste perdue au rechargement, mais c'est dit avant l'envoi.
