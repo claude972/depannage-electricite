@@ -214,6 +214,8 @@ export type ArtisanCredential = {
 export type ArtisanDossier = {
   artisan_profile: ArtisanProfile | null;
   credentials: ArtisanCredential[];
+  /** What still prevents the submission or the approval (codes of shared/artisan-application.ts); null when unreadable. */
+  application_blockers?: { submission: string[]; approval: string[] } | null;
 };
 export type Participant = {
   id: string;
@@ -695,6 +697,8 @@ export type AdminListFilters = {
   site_id?: string;
   artisan_id?: string;
   client_id?: string;
+  /** Dossiers of the organisation's sites. */
+  organization_id?: string;
   created_from?: string;
   created_to?: string;
   q?: string;

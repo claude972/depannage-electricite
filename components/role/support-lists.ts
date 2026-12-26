@@ -23,6 +23,19 @@ export function authorLabel(message: SupportMessage | null, ctx: { viewerId: str
   }
 }
 
+const CREATOR_ROLE: Record<string, string> = { client: "client", manager: "entreprise cliente", artisan: "artisan", admin: "administrateur" };
+/** Who asks, for the operators: name and role sent by the server, else the start of the account id
+ *  (never the « INT- » form reserved to dossiers). */
+export function creatorLabel(ticket: Pick<SupportTicket, "creator_id" | "creator_name" | "creator_role">): string {
+  const role = ticket.creator_role ? CREATOR_ROLE[ticket.creator_role] : undefined;
+  const name = ticket.creator_name?.trim() || `compte ${ticket.creator_id.slice(0, 6).toUpperCase()}`;
+  return role ? `${name} (${role})` : name;
+}
+/** Administration record of the requester (null: this kind of account has none). */
+export function creatorView(ticket: Pick<SupportTicket, "creator_role">): "admin-clients" | "admin-artisan" | null {
+  return ticket.creator_role === "artisan" ? "admin-artisan" : ticket.creator_role === "client" || ticket.creator_role === "manager" ? "admin-clients" : null;
+}
+
 /** View that lists the tickets of a queue (the operator queue has its own hash view). */
 export function supportListView(queue: SupportQueue): "support" | "support-queue" {
   return queue === "all" ? "support-queue" : "support";

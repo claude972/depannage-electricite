@@ -16,7 +16,8 @@
 .tab[aria-selected="true"], .pageButton[aria-current="page"] { border-color: var(--ui-primary); font-weight: 700; }
 .list { display: grid; gap: 8px; margin: 0; padding: 0; list-style: none; }
 .item { display: grid; gap: 4px; padding: 10px 12px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-sm); }
-.phone { font-variant-numeric: tabular-nums; }
+.phone { display: inline-flex; align-items: center; justify-self: start; min-height: 44px; font-weight: 700; color: var(--ui-primary); font-variant-numeric: tabular-nums; }
+.phone:focus-visible { outline: 3px solid var(--ui-focus); outline-offset: 2px; }
 .meta { font-size: 13px; color: var(--ui-text-muted); }
 .primary, .secondary { min-height: 44px; padding: 0 16px; border: 1px solid var(--ui-border); border-radius: var(--ui-radius-sm); font: inherit; font-weight: 600; cursor: pointer; justify-self: start; }
 .primary { border-color: var(--ui-primary); background: var(--ui-primary); color: var(--ui-on-primary); }

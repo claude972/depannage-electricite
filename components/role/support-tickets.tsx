@@ -19,7 +19,8 @@ import type {
 import { Icon } from "../app/icons";
 import { ConfirmAction, Empty, Field, Loader, PageTitle, Tag, Unavailable } from "../app/ui";
 import { category, date, dateTime, shortId, uid } from "../app/format";
-import { authorLabel, QUEUE_READ_ONLY, runStatusCommand, statusTargets, supportListView, ticketAuthorityKey, type SupportQueue } from "./support-lists";
+import { supportReference } from "../../shared/order-reference";
+import { authorLabel, creatorLabel, creatorView, QUEUE_READ_ONLY, runStatusCommand, statusTargets, supportListView, ticketAuthorityKey, type SupportQueue } from "./support-lists";
 import styles from "./support-tickets.module.css";
 import { RECOVERY_COPY, clearSnapshot, freeze, readDraft, readSnapshot, sameSnapshot, readLegacy, dropLegacy, dropLegacyIfSame, tabStore, validate, writeDraft, writeSnapshot, type Draft, type Snapshot, type Store } from "./support-snapshot";
 import { UNVERIFIED_RECEIPT, validSupportReceipt } from "../app/support-receipt";
@@ -376,10 +377,9 @@ function TicketRow({ ticket: t, queue, onOpen }: { ticket: SupportTicket; queue:
       </span>
       <span className={styles.rowMeta}>
         <Tag tone={meta.tone}>{meta.label}</Tag>
-        {/* An account reference, never the « INT- » form reserved to dossiers. */}
-        {queue === "all" && <span>Demandeur : compte {t.creator_id.slice(0, 6).toUpperCase()}</span>}
+        {queue === "all" && <span>Demandeur : {creatorLabel(t)}</span>}
         {t.intervention_id && <span>Dossier {shortId(t.intervention_id)}</span>}
-        <span>Dernière activité : {dateTime(t.last_message_at)}</span>
+        <span>Dernière activité : {dateTime(t.updated_at)}</span>
       </span>
     </button>
   );
@@ -856,6 +856,8 @@ function TicketDetail({
   }
 
   const { ticket, permissions, page } = detail;
+  // An administrator opens any dossier or account; an operator only reads their reference and name.
+  const isAdmin = session.role === "admin";
   const meta = statusMeta(ticket.status, queue);
   const linked = ticket.intervention_id
     ? interventions.find((i) => i.id === ticket.intervention_id) || null
@@ -871,7 +873,7 @@ function TicketDetail({
         level={level}
         back={{ label: "Assistance", onClick: () => session.go(listView) }}
         title={ticket.subject}
-        subtitle={`Créée le ${dateTime(ticket.created_at)} · dernière activité le ${dateTime(ticket.last_message_at)}`}
+        subtitle={`Créée le ${dateTime(ticket.created_at)} · dernière activité le ${dateTime(ticket.updated_at)}`}
         action={
           <div className={styles.actions}>
             <Tag tone={meta.tone}>{meta.label}</Tag>
@@ -883,6 +885,16 @@ function TicketDetail({
         }
       />
       <div className={styles.headerMeta}>
+        <span>Référence de la demande : {supportReference(ticket.id)}</span>
+        {queue === "all" &&
+          (isAdmin && creatorView(ticket) ? (
+            <button type="button" className="text-button" onClick={() => session.go(creatorView(ticket)!, ticket.creator_id)} data-ticket-open-creator={ticket.creator_id}>
+              <Icon name="person" size={15} />
+              Demandeur : {creatorLabel(ticket)}
+            </button>
+          ) : (
+            <span>Demandeur : {creatorLabel(ticket)}</span>
+          ))}
         {ticket.intervention_id ? (
           linked ? (
             <button
@@ -893,8 +905,13 @@ function TicketDetail({
               <Icon name="document" size={15} />
               Dossier lié : {dossierLabel(linked)}
             </button>
+          ) : queue === "all" && isAdmin ? (
+            <button type="button" className="text-button" onClick={() => session.openIntervention(ticket.intervention_id as string)} data-ticket-open-dossier={ticket.intervention_id}>
+              <Icon name="document" size={15} />
+              Ouvrir le dossier lié : {shortId(ticket.intervention_id)}
+            </button>
           ) : (
-            <span>Dossier lié : {shortId(ticket.intervention_id)} (hors de vos dossiers chargés)</span>
+            <span>Dossier lié : {shortId(ticket.intervention_id)}{queue === "all" ? "" : " (hors de vos dossiers chargés)"}</span>
           )
         ) : (
           <span>Aucun dossier lié</span>

@@ -65,7 +65,7 @@ export function OperationsStatusPanel({ demo = false }: { demo?: boolean }) {
         <>
           <p className={styles.hint} role="status">
             Vérifié le {when(status.checked_at)} · environnement : {ENVIRONMENTS[status.environment] ?? status.environment}.{" "}
-            {status.failing.length ? `${status.failing.length} service(s) en erreur : suivez la procédure de reprise.` : "Aucun service vérifié n’est en erreur."}
+            {status.failing.length ? `${status.failing.length === 1 ? "1 service en erreur" : `${status.failing.length} services en erreur`} : suivez la procédure de reprise.` : "Aucun service vérifié n’est en erreur."}
           </p>
           <div className={styles.tableWrap}>
             <table className={styles.table}>

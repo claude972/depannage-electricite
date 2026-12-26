@@ -1358,6 +1358,14 @@ button.row:hover {
 .inlineLink {
   min-height: 44px;
   padding: 0;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+.siret {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0 16px;
 }
 .ticketHead {
   display: flex;

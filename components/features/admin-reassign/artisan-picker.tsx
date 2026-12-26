@@ -53,7 +53,7 @@ export function ArtisanPicker({ context, dossierId, load, value, onChange, curre
     const my = ++seq.current;
     set(pickerInitial(key));
     void Promise.resolve()
-      .then(() => latest.current.load("artisans", { approved: true, limit: PAGE, ...(q ? { q } : {}) }))
+      .then(() => latest.current.load("artisans", { approved: true, limit: PAGE, for_intervention: dossierId, ...(q ? { q } : {}) }))
       .catch(() => null)
       .then((page) => {
         if (my !== seq.current || keyOf() !== identity) return; // stale: dropped
@@ -69,7 +69,7 @@ export function ArtisanPicker({ context, dossierId, load, value, onChange, curre
     const cursor = s.next;
     set({ ...s, loadingMore: true, moreError: false });
     void Promise.resolve()
-      .then(() => latest.current.load("artisans", { approved: true, limit: PAGE, cursor, ...(q ? { q } : {}) }))
+      .then(() => latest.current.load("artisans", { approved: true, limit: PAGE, cursor, for_intervention: dossierId, ...(q ? { q } : {}) }))
       .catch(() => null)
       .then((page) => {
         if (my !== seq.current || keyOf() !== identity || ref.current.key !== key) return;
@@ -119,7 +119,7 @@ export function ArtisanPicker({ context, dossierId, load, value, onChange, curre
         </small>
       ) : (
         <small id={`${inputId}-hint`} className={styles.hint}>
-          Nom ou identifiant. Seuls les artisans approuvés avec un dossier approuvé sont proposés.
+          Seuls les artisans approuvés sont listés. Ceux qui ne peuvent pas recevoir ce dossier sont grisés, avec la raison.
         </small>
       )}
       <fieldset className={styles.options} aria-busy={s.phase === "loading" || s.loadingMore || undefined}>
@@ -149,10 +149,24 @@ export function ArtisanPicker({ context, dossierId, load, value, onChange, curre
         {s.phase === "ready" &&
           s.items.map((a) => (
             <label key={a.id} className={styles.option} data-picker-option={a.id}>
-              <input type="radio" name={name} value={a.id} checked={value === a.id} onChange={() => onChange(a.id, a)} />
+              <input
+                type="radio"
+                name={name}
+                value={a.id}
+                checked={value === a.id}
+                disabled={a.id === currentId || a.refusal !== null}
+                aria-describedby={a.scope || a.refusal ? `${inputId}-${a.id}` : undefined}
+                onChange={() => onChange(a.id, a)}
+              />
               <span>
                 {artisanLabel(a)}
-                {a.id === currentId ? " (actuel)" : ""}
+                {a.id === currentId ? " (artisan actuel)" : ""}
+                {(a.scope || a.refusal) && (
+                  <small id={`${inputId}-${a.id}`} className={styles.scope}>
+                    {a.scope}
+                    {a.refusal && a.id !== currentId && <span className={styles.refusal} data-picker-refusal={a.id}>{a.refusal}</span>}
+                  </small>
+                )}
               </span>
             </label>
           ))}

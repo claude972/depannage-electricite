@@ -94,14 +94,14 @@ function Live({ context, fetcher }: OperatorCallbacksProps) {
       {shown.notice && <p className={styles.hint} role="status" data-op-callbacks-notice="">{shown.notice}</p>}
       {shown.phase === "ready" && d && (
         <>
-          <p className={styles.hint}>{d.total} demande(s)</p>
+          <p className={styles.hint}>{d.total} {d.total > 1 ? "demandes" : "demande"}</p>
           {d.items.length === 0 ? (
             <p className={styles.hint}>{COPY.empty}</p>
           ) : (
             <ul className={styles.list}>
               {d.items.map((i) => (
                 <li key={i.id} className={styles.item} data-op-callback={i.id}>
-                  <strong className={styles.phone}>{i.phone}</strong>
+                  <a className={styles.phone} href={`tel:${i.phone.replace(/[^\d+]/g, "")}`} aria-label={`Appeler le ${i.phone}`} data-op-callback-call={i.id}>{i.phone}</a>
                   <span className={styles.meta}>{REASON_LABEL[i.reason]} · reçue le {when(i.created_at)}{i.closed_at ? ` · ${COPY.closedLabel} le ${when(i.closed_at)}` : ""}</span>
                   {d.can_close && i.version === 1 && (
                     <button type="button" className={styles.secondary} disabled={shown.busy !== null} onClick={() => void close(i.id)} data-op-callback-close={i.id}>

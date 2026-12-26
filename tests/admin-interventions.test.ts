@@ -28,6 +28,7 @@ const fixtures: Row[] = Array.from({ length: 237 }, (_, i) => ({
   updated_at: "2026-10-02T10:00:00Z", estimate_min_cents: 10000, estimate_max_cents: 20000,
   travel_stage: "planned", completed_at: null, paid_at: null,
 }));
+const SITE_ORG: Record<string, string> = { [identifier(1, "30000000")]: identifier(1, "50000000"), [identifier(2, "30000000")]: identifier(2, "50000000") };
 const quoteFixtures: Row[] = Array.from({ length: 53 }, (_, i) => ({ id: identifier(i + 1, "40000000"), intervention_id: fixtures[0].id, artisan_id: identifier(2, "20000000"), lines: [{ label: "Test", quantity: 1, unit_price_cents: 10000 }], subtotal_cents: 10000, tax_rate: 20, tax_cents: 2000, total_cents: 12000, status: "rejected", created_at: `2026-10-01T12:00:00.${String(i).padStart(6, "0")}Z`, accepted_at: null }));
 const auditFixtures: Row[] = Array.from({ length: 54 }, (_, i) => ({
   id: 1000 + i, intervention_id: i === 53 ? fixtures[1].id : fixtures[0].id,
@@ -72,7 +73,9 @@ function harness(role: string | null = "admin", options: { stepUp?: boolean; pro
     if (table === "audit_log" && options.auditFailure) return Response.json({ message: "unavailable", code: "XX000" }, { status: 503 });
     let rows = table === "profiles" ? [{ role, id: identifier(1, "20000000") }] : table === "quotes" ? [...quoteFixtures] : table === "audit_log" ? [...auditFixtures] : [...fixtures];
     for (const [key, value] of url.searchParams) {
-      if (key === "or") rows = rows.filter(row => matchLogic(row, `or${value}`));
+      // Embedded inner join asked for an organisation: fixtures[0].site_id belongs to it (see SITE_ORG).
+      if (key === "sites.organization_id") rows = rows.filter(row => SITE_ORG[String(row.site_id)] === value.replace(/^eq\./, ""));
+      else if (key === "or") rows = rows.filter(row => matchLogic(row, `or${value}`));
       else if (!["select", "order", "limit"].includes(key)) rows = rows.filter(row => matchAtom(row, `${key}.${value}`));
     }
     const total = rows.length;
@@ -88,7 +91,7 @@ function harness(role: string | null = "admin", options: { stepUp?: boolean; pro
     });
     rows = rows.slice(0, Math.min(Number(url.searchParams.get("limit") ?? Infinity), options.providerCap ?? Infinity));
     const fields = (url.searchParams.get("select") ?? "*").split(",");
-    rows = rows.map(row => fields[0] === "*" ? row : Object.fromEntries(fields.map(field => [field, row[field]])));
+    rows = rows.map(row => fields[0] === "*" ? row : Object.fromEntries(fields.map(field => field.startsWith("sites!") ? ["sites", { organization_id: SITE_ORG[String(row.site_id)] }] : [field, row[field]])));
     const headers = new Headers({ "Content-Type": "application/json" });
     if (!options.missingCount) headers.set("Content-Range", `0-${Math.max(rows.length - 1, 0)}/${total}`);
     const singular = new Headers(init?.headers).get("Accept") === "application/vnd.pgrst.object+json";
@@ -228,6 +231,18 @@ test("client dossier filtering is server-side, rejects malformed UUID and binds 
  const absent=await h.get(`client_id=${identifier(9,"20000000")}`);assert.equal(absent.status,200);assert.equal((await absent.json()).interventions.length,0);
 });
 
+
+test("p5.8: the dossiers of an organisation are those of its sites, without exposing the join", async () => {
+  const h = harness(), organization = identifier(2, "50000000");
+  const response = await h.get(`organization_id=${organization}&limit=2`);
+  assert.equal(response.status, 200);
+  const body = await response.json();
+  assert.equal(body.page.total, fixtures.filter(row => row.site_id === identifier(2, "30000000")).length);
+  assert.ok(body.interventions.every((row: Row) => row.site_id === identifier(2, "30000000") && !("sites" in row)));
+  assert.ok(h.requests.filter(r => r.table === "interventions").every(r => /sites!interventions_site_id_fkey!inner\(organization_id\)/.test(r.url.searchParams.get("select") ?? "") && r.url.searchParams.get("sites.organization_id") === `eq.${organization}`));
+  assert.equal((await h.get(`organization_id=${identifier(1, "50000000")}&cursor=${body.page.next_cursor}&limit=2`)).status, 422);
+  assert.equal((await h.get("organization_id=x")).status, 422);
+});
 
 test("admin dossier audit is scoped, bounded, ordered and includes reassignment without private extra fields", async () => {
   const h = harness(); const response = await h.get(`id=${fixtures[0].id}`);
