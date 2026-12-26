@@ -6,6 +6,7 @@
 // Every write: command_id persisted in tab storage (uid + generation key, read back) BEFORE the
 // POST; a lost reply / 503 replays the same command; 409 ⇒ honest + reload; nothing automatic.
 import { z } from "zod";
+import { fromMartiniqueInput } from "../../../shared/martinique-time";
 import { command, receipt, state } from "./contract";
 
 export type ReminderState = z.infer<typeof state>;
@@ -78,23 +79,10 @@ export function verifyReceipt(body: unknown, cmd: ReminderCommand, interventionI
   return r.status === "scheduled" && r.appointment_version === cmd.appointment_version && Date.parse(r.remind_at) === Date.parse(cmd.remind_at);
 }
 
-// ---- Local date/time → explicit instant with the user's own offset ----------------------------------
-export const localTimeZone = () => {
-  try {
-    return Intl.DateTimeFormat().resolvedOptions().timeZone || "heure locale";
-  } catch {
-    return "heure locale";
-  }
-};
-/** "2026-11-08" + "14:30" (local wall clock) ⇒ "2026-11-08T14:30:00-04:00" (offset of that local instant). */
+// ---- Date/time typed in Martinique time → explicit instant -------------------------------------------
+/** "2026-11-08" + "14:30" (Martinique wall clock) ⇒ "2026-11-08T14:30:00-04:00", on any device. */
 export function localToInstant(date: string, time: string): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !/^\d{2}:\d{2}$/.test(time)) return null;
-  const d = new Date(`${date}T${time}:00`);
-  if (Number.isNaN(d.getTime())) return null;
-  const off = -d.getTimezoneOffset();
-  const sign = off >= 0 ? "+" : "-";
-  const abs = Math.abs(off);
-  return `${date}T${time}:00${sign}${String(Math.floor(abs / 60)).padStart(2, "0")}:${String(abs % 60).padStart(2, "0")}`;
+  return fromMartiniqueInput(`${date}T${time}`) ? `${date}T${time}:00-04:00` : null;
 }
 /** The picked instant must be in the future and strictly before the appointment start (server re-checks). */
 export function remindAtAllowed(instant: string | null, startsAt: string, now: number): boolean {

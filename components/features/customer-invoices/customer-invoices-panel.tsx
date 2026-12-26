@@ -46,7 +46,7 @@ export function CustomerInvoicesPanel(props: CustomerInvoicesPanelProps) {
   return <Panel key={`${ctx.userId() ?? "-"}|${ctx.generation()}|${props.demo ? "demo" : "live"}|${filtersKey(props.filters)}`} {...props} />;
 }
 
-const dateFr = (iso: string) => new Intl.DateTimeFormat("fr-FR", { day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
+const dateFr = (iso: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", day: "2-digit", month: "2-digit", year: "numeric" }).format(new Date(iso));
 
 function Panel({ filters, api, context = DEFAULT_INVOICES_CONTEXT, demo = false, title = "Factures et avoirs", initial, onOpenDossier, dossierReference }: CustomerInvoicesPanelProps) {
   const [state, setStateRaw] = useState<InvoicesState>(initial ?? INVOICES_INITIAL);

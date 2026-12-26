@@ -10,6 +10,7 @@
 // uid + generation + quote and read back BEFORE the POST (else 0 POST); an uncertain outcome keeps
 // it and a retry resends the SAME command_id; a new id is never generated while uncertain.
 import { z } from "zod";
+import { fromMartiniqueInput } from "../../../shared/martinique-time";
 
 export const REMINDER_PATH = "/api/payments/reminder";
 export type Context = { generation(): number; userId(): string | null };
@@ -82,13 +83,9 @@ export function commandOutcome(r: Result, cmd: ReminderCommand): Outcome {
 // ---- Window (UI pre-check; the server decides) ----------------------------------------------
 export const MIN_DELAY_MS = 5 * 60_000;
 export const MAX_DELAY_MS = 90 * 86_400_000;
-const pad = (n: number) => String(n).padStart(2, "0");
-/** datetime-local value of a Date in the device's time zone. */
-export const toLocalInput = (d: Date) => `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`;
-/** datetime-local → ISO instant, or null when empty / invalid / outside the 5 min – 90 days window. */
+/** datetime-local (Martinique time) → ISO instant, or null when empty / invalid / outside the 5 min – 90 days window. */
 export function reminderInstant(local: string, now = Date.now()): string | null {
-  if (!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}$/.test(local)) return null;
-  const t = new Date(local).getTime();
+  const t = fromMartiniqueInput(local)?.getTime() ?? NaN;
   if (!Number.isFinite(t) || t < now + MIN_DELAY_MS || t > now + MAX_DELAY_MS) return null;
   return new Date(t).toISOString();
 }
@@ -175,7 +172,7 @@ export const REMINDER_COPY = {
   open: "Me rappeler de régler ce devis",
   intro: "Rappel personnel dans l’application. Ce n’est ni une échéance ni un paiement : vous restez libre de régler quand vous le souhaitez.",
   label: "Me rappeler de régler ce devis le",
-  hint: "Entre 5 minutes et 90 jours à partir de maintenant, heure de votre appareil.",
+  hint: "Entre 5 minutes et 90 jours à partir de maintenant, heure de Martinique.",
   schedule: "Programmer le rappel",
   reschedule: "Modifier la date du rappel",
   cancel: "Annuler le rappel",
