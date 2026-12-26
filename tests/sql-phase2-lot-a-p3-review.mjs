@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { completeApplications } from "./artisan-application-fixture.mjs";
 import { randomUUID } from "node:crypto";
 import test from "node:test";
 import { actor, requester, asUser, freshDatabase, withNext } from "./phase2-lot-a-http-harness.mjs";
@@ -52,6 +53,7 @@ test("E36 — an exact suspension retry succeeds after response loss with just o
     await db.query("insert into auth.users(id,email,raw_user_meta_data) values($1,$2,$3)", [
       requester.id, requester.email, { role: "artisan", full_name: "Artisan de recette" },
     ]);
+    await completeApplications(db);
     await asUser(db, requester, "select public.save_artisan_profile('Electricité QA','12345678901234','EI',0,'12 rue de test QA',array['97200'],array['panel']) v");
     await asUser(db, requester, "select public.submit_artisan_application() v");
     const revision = async () => (await db.query(

@@ -8,6 +8,7 @@ export const quoteLine = z
     unit_price_cents: z.number().int().min(0).max(10000000),
   })
   .strict();
+const GENERIC_INVALID = "Vérifiez les informations saisies.";
 export async function validated<T>(
   request: Request,
   schema: z.ZodType<T>,
@@ -18,11 +19,13 @@ export async function validated<T>(
   const raw = await request.text();
   if (raw.length > 65536)
     throw new ApiError(413, "Le contenu envoyé est trop volumineux.");
-  const result = schema.safeParse(JSON.parse(raw));
+  // The library's own wording (English, with the pattern) never reaches a screen: a rule without a
+  // message of its own answers with the generic sentence. Messages written in a schema are kept.
+  const result = schema.safeParse(JSON.parse(raw), { error: () => GENERIC_INVALID });
   if (!result.success)
     throw new ApiError(
       422,
-      invalidMessage ?? result.error.issues[0]?.message ?? "Vérifiez les informations saisies.",
+      invalidMessage ?? result.error.issues[0]?.message ?? GENERIC_INVALID,
     );
   return result.data;
 }

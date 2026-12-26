@@ -1,4 +1,5 @@
 import { isolatedMigrationSql } from './sql-isolated-migrations.mjs';
+import { completeApplications } from "./artisan-application-fixture.mjs";
 process.on('uncaughtException',error=>{console.error(error.message,error.query||'',error.detail||'');process.exit(1)});
 // Customer invoices — isolated PostgreSQL execution of all versioned migrations, with explicit Auth/Storage/cron stubs.
 // Install pinned @electric-sql/pglite@0.5.13 outside the app; PGLITE_MODULE selects its dist/index.js.
@@ -14,6 +15,7 @@ create table auth.users(id uuid primary key,raw_user_meta_data jsonb default '{}
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 grant usage on schema auth to authenticated,anon,service_role;
 grant execute on function auth.uid() to authenticated,anon,service_role;
+create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{"aal":"aal2"}'::jsonb)$$;
 create schema storage;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
 create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
@@ -25,6 +27,7 @@ for (const file of (await readdir(dir)).filter((name) => name.endsWith('.sql')).
   await db.exec(sql);
 }
 
+await completeApplications(db);
 let checks=0;
 const ids={client:'10000000-0000-4000-8000-000000000001',outside:'10000000-0000-4000-8000-000000000002',artisan:'10000000-0000-4000-8000-000000000003',nextArtisan:'10000000-0000-4000-8000-000000000004',owner:'10000000-0000-4000-8000-000000000005',reader:'10000000-0000-4000-8000-000000000006',admin:'10000000-0000-4000-8000-000000000007'};
 for(const[name,id]of Object.entries(ids))await db.query('insert into auth.users(id,raw_user_meta_data,email,email_confirmed_at)values($1,$2,$3,now())',[id,JSON.stringify({role:name.includes('rtisan')?'artisan':name==='owner'||name==='reader'?'manager':'client',full_name:'QA '+name}),name.toLowerCase()+'@example.invalid']);

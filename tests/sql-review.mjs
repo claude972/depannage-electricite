@@ -1,4 +1,5 @@
 import { isolatedMigrationSql } from './sql-isolated-migrations.mjs';
+import { completeApplications } from "./artisan-application-fixture.mjs";
 // Isolated PostgreSQL verification. Install @electric-sql/pglite@0.5.13 into a
 // temporary directory, then set PGLITE_MODULE to its dist/index.js absolute path.
 // Supabase auth/storage are explicit stubs; this is not a live Supabase test.
@@ -15,6 +16,7 @@ create table auth.users(id uuid primary key, raw_user_meta_data jsonb default '{
 create function auth.uid() returns uuid language sql stable as $$select nullif(current_setting('request.jwt.claim.sub',true),'')::uuid$$;
 grant usage on schema auth to authenticated,anon,service_role;
 grant execute on function auth.uid() to authenticated,anon,service_role;
+create function auth.jwt() returns jsonb language sql stable as $$select coalesce(nullif(current_setting('request.jwt.claims',true),'')::jsonb,'{"aal":"aal2"}'::jsonb)$$;
 create schema storage;
 create table storage.buckets(id text primary key,name text,public boolean,file_size_limit bigint,allowed_mime_types text[]);
 create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);
@@ -30,6 +32,7 @@ for (const file of (await readdir(migrationDir)).filter(name=>name.endsWith('.sq
  migration=migration.replace('create extension if not exists pgcrypto;','-- pgcrypto omitted only in this isolated harness');
  await db.exec(migration);
 }
+await completeApplications(db);
 console.log('PASS: entire migration executes under isolated PostgreSQL with auth/storage stubs');
 const ids = Object.fromEntries(['client1','client2','artisan1','artisan2','manager','admin'].map((name,i)=>[name,`00000000-0000-4000-8000-${String(i+1).padStart(12,'0')}`]));
 for (const [name,id] of Object.entries(ids)) {

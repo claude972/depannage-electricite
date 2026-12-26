@@ -1,4 +1,5 @@
 import { isolatedMigrationSql } from './sql-isolated-migrations.mjs';
+import { completeApplications } from "./artisan-application-fixture.mjs";
 process.on('uncaughtException',error=>{console.error(error.message,error.query||'',error.detail||'');process.exit(1)});
 // Isolated PostgreSQL with explicit Auth/Storage stubs, never a live Supabase claim.
 import { readFile,readdir } from 'node:fs/promises';
@@ -105,6 +106,7 @@ assert.equal(await scalar('delegate','select count(*)::int v from public.support
 await as('manager',"select public.remove_organization_member($1,$2)",[siteA.organization_id,ids.delegate]);
 assert.equal(await scalar('delegate','select count(*)::int v from public.support_tickets where id=$1',[linked.ticket.id]),0);
 console.log('PASS: organization peers never inherit tickets; selected-site revocation/removal closes linked content and replay without deleting unrelated private support');
+await completeApplications(db);
 for(const actor of['artisan','otherArtisan']){
  await as(actor,"select public.save_artisan_profile('Entreprise QA','12345678901234','EI',0,'12 rue du Test',array['97200'],array['panel'])");
  await as(actor,'select public.submit_artisan_application()');await as('admin','select public.decide_artisan_application($1,\'approve\',coalesce((select application_version from public.artisan_profiles where user_id=$1),0),gen_random_uuid())',[ids[actor]]);await as(actor,'select public.set_artisan_availability(true)');

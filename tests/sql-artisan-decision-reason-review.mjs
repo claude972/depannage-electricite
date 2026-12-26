@@ -2,6 +2,7 @@
 // 20261123090000), in real isolated SQL (PGlite). Follow-up R-SRV-19 of the diff review. Not a live
 // Supabase claim.
 import assert from "node:assert/strict";
+import { completeApplications } from "./artisan-application-fixture.mjs";
 import { readdir, readFile } from "node:fs/promises";
 import { isolatedMigrationSql } from "./sql-isolated-migrations.mjs";
 
@@ -26,6 +27,7 @@ try {
     const migration = await isolatedMigrationSql(db, name, await readFile(new URL(name, dir), "utf8"));
     await db.exec(migration.replace("create extension if not exists pgcrypto;", "-- stub for isolated test"));
   }
+  await completeApplications(db);
   let checks = 0;
   const eq = (a, b, m) => { assert.deepEqual(a, b, m); checks++; };
   const q = async (sql, args = []) => (await db.query(sql, args)).rows;

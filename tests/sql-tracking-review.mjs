@@ -1,5 +1,6 @@
 // Isolated single-connection SQL only. --emit-rollback writes a root-review batch, never executes cloud.
 import {readFile,readdir,open} from 'node:fs/promises';
+import { completeApplications } from "./artisan-application-fixture.mjs";
 import {execFileSync} from 'node:child_process';
 import {randomUUID} from 'node:crypto';
 import assert from 'node:assert/strict';
@@ -118,6 +119,7 @@ if(process.argv[2]==='--emit-rollback'){
  const dir=new URL('../supabase/migrations/',import.meta.url);const names=(await readdir(dir)).filter(n=>n.endsWith('.sql')).sort();
  let used18=false;
  for(const name of names){if(name.includes('019_')&&!names.some(n=>n.includes('018_'))){const migration18=execFileSync('git',['show','6062f92cef83f54c0af1f6713a050fa62a7baeb2:supabase/migrations/202610310018_scoped_support_operators.sql'],{encoding:'utf8'});await db.exec(migration18);used18=true;}const source=await isolatedMigrationSql(db,name,await readFile(new URL(name,dir),'utf8'));await db.exec(source.replace('create extension if not exists pgcrypto;','-- local stub only'));}
+ await completeApplications(db);
  const tables=(await db.query("select table_schema s,table_name n from information_schema.tables where table_type='BASE TABLE' and table_schema in ('public','auth','storage') order by table_schema,table_name")).rows;
  const snapshot=async()=>{const out={};for(const t of tables)out[t.s+'.'+t.n]=(await db.query(`select count(*)::int n from "${t.s}"."${t.n}"`)).rows[0].n;return out;};
  const before=await snapshot();await db.exec(sql);assert.deepEqual(await snapshot(),before);
