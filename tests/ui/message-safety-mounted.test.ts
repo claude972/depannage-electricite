@@ -119,16 +119,16 @@ window.scenarios = {
     if (!bubble(div, 1).querySelector(".confirmation-review")) { btn(bubble(div, 1), "Bloquer cette personne").click(); await tick(50); }
     btn(bubble(div, 1).querySelector(".confirmation-review"), "Bloquer").click();
     await until(() => div.querySelector("[data-blocked-people]"));
-    const listed = txt(div.querySelector("[data-blocked-people]")), compose = !!div.querySelector("#message-body");
+    const listed = txt(div.querySelector("[data-blocked-people]")), rule = div.querySelector("[data-message-rule] a").getAttribute("href"), compose = !!div.querySelector("#message-body");
     btn(div.querySelector("[data-blocked-people]"), "Débloquer").click();
     await until(() => !div.querySelector("[data-blocked-people]"));
-    return { before, warning, refusal, listed, compose, commands: commands.map((c) => c.action) };
+    return { before, warning, refusal, rule, listed, compose, commands: commands.map((c) => c.action) };
   },
   async refused() {
     const div = open([msg(1)]);
     safety = { ...safety, writing_blocked: true };
     await until(() => div.querySelector("[data-message-writing-blocked]"));
-    return { note: txt(div.querySelector("[data-message-writing-blocked]")), compose: !!div.querySelector("#message-body"), photo: !!btn(div, "Joindre une photo") };
+    return { note: txt(div.querySelector("[data-message-writing-blocked]")), rule: !!div.querySelector("[data-message-rule]"), compose: !!div.querySelector("#message-body"), photo: !!btn(div, "Joindre une photo") };
   },
 };
 `;
@@ -164,12 +164,13 @@ test("the conversation: read once shown, time, lost reply, report and block", { 
     assert.match(block.warning, /Le dossier continue/);
     assert.match(block.refusal, /ne peut pas être bloquée/);
     assert.match(block.listed, /Alain Exemple/);
+    assert.equal(block.rule, "/mentions-legales#regles-utilisation");
     assert.equal(block.compose, true, "the blocker may still write");
     assert.deepEqual(block.commands, ["block", "block", "unblock"]);
 
     const refused = await run("refused");
     assert.match(refused.note, /a bloqué vos messages/);
-    assert.equal(refused.compose || refused.photo, false);
+    assert.equal(refused.compose || refused.photo || refused.rule, false);
     assert.deepEqual(errors, []);
   });
 });

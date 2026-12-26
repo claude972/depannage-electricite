@@ -7,9 +7,10 @@
   max-width: 420px;
   margin-top: 6px;
   padding: 15px;
-  border: 1px solid var(--line);
+  border: 1px solid var(--ui-border, var(--line));
   border-radius: 7px;
-  background: white;
+  background: var(--ui-card, white);
+  color: var(--ui-text, var(--text));
 }
 .panel h3 {
   margin: 0;
@@ -43,7 +44,8 @@
 .blocked {
   margin: 12px 25px 0;
   padding: 12px 15px;
-  border: 1px solid var(--line);
+  color: var(--ui-text, var(--text));
+  border: 1px solid var(--ui-border, var(--line));
   border-radius: 7px;
 }
 .blocked h3 {
@@ -68,6 +70,14 @@
   gap: 4px 12px;
   font-size: 14px;
   overflow-wrap: anywhere;
+}
+/* Notes under the thread, aligned with the message field. */
+.note.note {
+  margin: 0;
+  padding: 0 17px 12px;
+}
+.refused.refused {
+  margin: 12px 17px 17px;
 }
 @media (max-width: 760px) {
   .blocked {

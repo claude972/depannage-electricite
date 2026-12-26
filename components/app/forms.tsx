@@ -47,8 +47,9 @@ import { ReviewEstimate } from "../features/indicative-prices/indicative-range";
 import { useMessageReadState, useReadWhenShown } from "../features/message-read/use-message-read-state";
 import { MessageReadBadge, MessageReadControl } from "../features/message-read/message-read-control";
 import { BlockedPeople, MessageSafetyMenu } from "../features/message-safety/message-safety";
+import safetyStyles from "../features/message-safety/message-safety.module.css";
 import { useMessageSafety } from "../features/message-safety/use-message-safety";
-import { SAFETY_COPY } from "../../shared/message-safety";
+import { SAFETY_COPY, USAGE_RULES_PATH } from "../../shared/message-safety";
 import { useWarrantyHistory } from "../features/warranty-corrective/use-warranty-history";
 import { siteAddressParts } from "./site-address";
 import { RecordedTerms } from "../features/warranty-policy/recorded-terms";
@@ -1154,10 +1155,10 @@ export function MessageCenter({
               </p>
             )}
             {!unavailable && writable && writingBlocked && (
-              <p className="inline-note" role="status" data-message-writing-blocked>{SAFETY_COPY.writingBlocked}</p>
+              <p className={`inline-note ${safetyStyles.refused}`} role="status" data-message-writing-blocked>{SAFETY_COPY.writingBlocked}</p>
             )}
             {!unavailable && confirmedLate === threadKey && (
-              <p className="form-note" role="status" data-message-confirmed>Votre message est bien parti.</p>
+              <p className={`form-note ${safetyStyles.note}`} role="status" data-message-confirmed>Votre message est bien parti.</p>
             )}
             {!unavailable && writable && !writingBlocked && !(history.enabled && !listed && !h.loaded) && (
             <form
@@ -1206,6 +1207,11 @@ export function MessageCenter({
                 <Icon name="send" />
               </button>
             </form>
+            )}
+            {readActive && writable && !writingBlocked && (
+              <p className={`form-note ${safetyStyles.note}`} data-message-rule="">
+                {SAFETY_COPY.rule} <a href={USAGE_RULES_PATH} target="_blank" rel="noreferrer">{SAFETY_COPY.ruleLink}</a>
+              </p>
             )}
             {!unavailable && writable && !writingBlocked && photos && context && (
               <PhotoCompose

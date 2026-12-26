@@ -11,6 +11,8 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
   fraud: "Arnaque ou demande d’argent suspecte",
   other: "Autre motif",
 };
+/** Section of the « Mentions légales » page (USAGE_RULES in components/role/public-lists.ts). */
+export const USAGE_RULES_PATH = "/mentions-legales#regles-utilisation";
 export type MessageSafety = {
   /** Someone of the dossier no longer accepts the viewer's messages. */
   writing_blocked: boolean;
@@ -44,6 +46,8 @@ export const SAFETY_COPY = {
   writingBlocked: "Vous ne pouvez plus écrire de message dans ce dossier : la personne qui les reçoit a bloqué vos messages. Le dossier continue. Pour toute question, écrivez à l’assistance.",
   unavailable: "Le signalement et le blocage ne sont pas disponibles pour le moment.",
   retry: "Réessayer",
+  rule: "Les messages insultants, haineux, sexuels ou frauduleux sont interdits.",
+  ruleLink: "Règles d’utilisation",
 } as const;
 
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);

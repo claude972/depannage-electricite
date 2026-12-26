@@ -4,6 +4,7 @@
 // « à renseigner » states for what the owner has not validated, contact with
 // real channels only (no form that pretends to send), privacy listing the real processing, the
 // third parties the code really calls (incl. OpenStreetMap tiles, IGN) and the real user controls.
+import { USAGE_RULES_PATH } from "../../shared/message-safety";
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
@@ -165,4 +166,13 @@ test("confidentialité (PUB-10) : traitements réels, tiers réellement appelés
   assert.match(provider, /data\.geopf\.fr/, "IGN really called by the server");
   const retention = readFileSync("supabase/migrations/202610310020_tracking_retention.sql", "utf8");
   assert.match(retention, /interval '60 seconds'/, "position retention stated as implemented");
+});
+
+test("mentions légales : règles d’utilisation à l’adresse liée depuis la conversation, mêmes interdits que les motifs de signalement", () => {
+  const html = page("legal");
+  assert.match(html, new RegExp(`id="${USAGE_RULES_PATH.split("#")[1]}"`));
+  const t = text(html);
+  assert.match(t, /Sont interdits : les insultes et les menaces, le harcèlement, les propos haineux ou discriminatoires, les contenus sexuels ou choquants, les arnaques/);
+  assert.match(t, /signaler un message reçu et bloquer la personne qui l’a écrit/);
+  assert.doesNotMatch(t, /sous \d+ ?h|24 ?h/, "no promised delay");
 });

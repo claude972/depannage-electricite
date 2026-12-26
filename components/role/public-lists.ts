@@ -78,7 +78,7 @@ export const PRIVACY_DATA: { label: string; text: string }[] = [
   { label: "Demandes", text: "type de panne, description, adresse, code postal, ville, niveau d’urgence et état de la demande." },
   { label: "Lieu d’intervention", text: "le formulaire permet de confirmer un point sur la carte et de fournir un complément d’accès, par exemple un repère ou un portail. Ces renseignements sont facultatifs. La position de l’appareil est demandée si vous utilisez « Ma position » et dépend de votre autorisation. Le point confirmé et le complément sont visibles dans le détail du dossier par le compte client et l’électricien qui lui est actuellement affecté." },
   { label: "Devis", text: "lignes de prestation, montants, taux de TVA, état et date d’acceptation." },
-  { label: "Messages", text: "les échanges liés à une intervention entre le client et l’artisan affecté." },
+  { label: "Messages", text: "les échanges liés à une intervention entre le client et l’artisan affecté, les messages que vous signalez et les personnes que vous bloquez." },
   { label: "Demande de rappel", text: "si le formulaire est ouvert, le numéro saisi, le motif choisi et votre accord au rappel sont enregistrés pour l’assistance habilitée." },
   { label: "Documents", text: "les fichiers déposés (justificatifs, pièces liées à une intervention) sont conservés dans un stockage privé, accessible uniquement aux rôles autorisés." },
   { label: "Paiements", text: "l’application conserve l’état du paiement et son montant ; elle ne stocke aucun numéro de carte. Lorsque le paiement en ligne est ouvert, il est traité avec Stripe." },
@@ -127,6 +127,15 @@ export const LEGAL_SECTIONS: { title: string; fields: string[] }[] = [
   { title: "Propriété intellectuelle", fields: ["Titulaire des droits sur le nom, le logo et les contenus"] },
   { title: "Données personnelles", fields: ["Responsable du traitement", "Contact pour l’exercice des droits"] },
 ];
+/** Rules for messages, photos and reviews (Apple 1.2, Google Play): same reasons as the report form. */
+export const USAGE_RULES: { title: string; id: string; text: string[] } = {
+  title: "Règles d’utilisation",
+  id: "regles-utilisation",
+  text: [
+    "Les messages, les photos et les avis doivent rester respectueux et concerner l’intervention. Sont interdits : les insultes et les menaces, le harcèlement, les propos haineux ou discriminatoires, les contenus sexuels ou choquants, les arnaques et les demandes d’argent suspectes.",
+    "Sur le site, dans la conversation d’un dossier, vous pouvez signaler un message reçu et bloquer la personne qui l’a écrit. Le signalement est transmis à l’équipe de la plateforme. Une personne bloquée ne peut plus vous écrire de message ; le dossier continue.",
+  ],
+};
 export const PENDING = "Informations en cours de publication";
 
 /** "1. Éditeur" — numbering used by the legal and privacy documents (M63, V8-C05). */
@@ -172,7 +181,7 @@ export function publicStrings(): string[] {
   for (const item of PRIVACY_DATA) out.push(item.label, item.text);
   for (const item of PRIVACY_THIRD_PARTIES) out.push(item.name, item.text);
   for (const item of CONTACT_CHANNELS) out.push(item.label, item.text);
-  out.push(...PRIVACY_CONTROLS, ...OPERATOR_FIELDS);
+  out.push(...PRIVACY_CONTROLS, ...OPERATOR_FIELDS, USAGE_RULES.title, ...USAGE_RULES.text);
   for (const section of LEGAL_SECTIONS) out.push(section.title, ...section.fields);
   out.push(...JOIN_REVIEW, PENDING);
   return out;
