@@ -100,7 +100,7 @@ test("Chromium 390/1280 : chiffres serveur (≠ cache de 120 dossiers) sur les 3
       assert.equal(await page.locator('[data-mount="profile"] [data-testid="perf-current-paid"]').count(), 1, "profile mount");
       assert.equal(text(await page.locator('[data-mount="profile"] [data-testid="perf-current-completed"]').innerText()), "118");
       assert.match(text(await page.locator("[data-rating]").innerText()), /4,6 \/ 5 \(212 avis\)/);
-      assert.match(text(await page.locator("[data-subtitle]").innerText()), /chiffres calculés par le serveur/);
+      assert.match(text(await page.locator("[data-subtitle]").innerText()), /Chiffres calculés sur l’ensemble de vos dossiers/);
       assert.ok(body.includes("+23,5 %"));
       assert.equal(await page.evaluate("document.documentElement.scrollWidth"), width, "no horizontal overflow");
 

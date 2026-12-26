@@ -92,7 +92,7 @@ export async function api<T>(
       0,
       verb === "GET"
         ? "Connexion indisponible. Vérifiez votre réseau puis rechargez les données."
-        : "La connexion a été interrompue avant la réponse du serveur. L’action a pu être enregistrée : rechargez le dossier pour vérifier son état avant de réessayer.",
+        : "La connexion a été interrompue avant la réponse. L’action a pu être enregistrée : rechargez le dossier pour vérifier son état avant de réessayer.",
     );
   }
   const text = await response.text().catch(() => "");

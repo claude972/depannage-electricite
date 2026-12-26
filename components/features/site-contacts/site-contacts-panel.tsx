@@ -133,7 +133,7 @@ function SitePanel({ siteId, api, context = DEFAULT_CONTACTS_CONTEXT, initial, r
           <Field label="Fonction ou rôle sur le site" error={errors.role_label}><input value={form.role_label} maxLength={160} onChange={(e) => setForm({ ...form, role_label: e.target.value })} /></Field>
           <div className={styles.grid}>
             <Field label="Téléphone" error={errors.phone}><input type="tel" inputMode="tel" value={form.phone} maxLength={31} autoComplete="off" onChange={(e) => setForm({ ...form, phone: e.target.value })} /></Field>
-            <Field label="Adresse email" error={errors.email}><input type="email" inputMode="email" value={form.email} maxLength={254} autoComplete="off" onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
+            <Field label="Adresse e-mail" error={errors.email}><input type="email" inputMode="email" value={form.email} maxLength={254} autoComplete="off" onChange={(e) => setForm({ ...form, email: e.target.value })} /></Field>
           </div>
           {errors.reach && <p className={styles.error} role="alert">{errors.reach}</p>}
           <Field label="Consignes (accès, horaires, précautions)" error={errors.note}><textarea value={form.note} maxLength={2000} rows={3} onChange={(e) => setForm({ ...form, note: e.target.value })} /></Field>

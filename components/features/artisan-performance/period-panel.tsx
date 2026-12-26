@@ -160,7 +160,7 @@ export function PeriodPerformancePanel({ source, fetcher }: { source: PeriodSour
         Activité par période
       </h2>
       <p className={styles.sectionNote}>
-        Montants payés, interventions terminées et ponctualité recalculés par le serveur sur l’ensemble de vos dossiers pour la période choisie.
+        Montants payés, interventions terminées et ponctualité calculés sur l’ensemble de vos dossiers pour la période choisie.
       </p>
       <label className="field" htmlFor={`${id}-preset`}>
         <span>Période</span>

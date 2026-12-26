@@ -149,7 +149,7 @@ export function AmendmentForm({
               </span>
             </>
           ) : (
-            <span>Totaux calculés par le serveur à l’envoi.</span>
+            <span>Totaux calculés à l’envoi.</span>
           )}
         </div>
         <div className={styles.actions}>

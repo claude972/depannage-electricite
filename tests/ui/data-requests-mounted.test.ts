@@ -133,7 +133,7 @@ test("Chromium client : erreur ⇒ réessayer ; pagination ; libellés distincts
       await page.getByRole("button", { name: "Confirmer la demande d’effacement" }).click();
       await page.locator('[data-account-erasure-request="requested"]').waitFor();
       assert.match(await page.locator('[data-account-erasure-request="requested"]').innerText(), /État de la demande : Demande reçue · Effacement non commencé/);
-      assert.match(await page.locator("[data-account-erasure-ticket]").innerText(), /Statut du ticket : ouvert/);
+      assert.match(await page.locator("[data-account-erasure-ticket]").innerText(), /État de la demande d’assistance : ouverte/);
       await page.locator(`[data-erasure-more]`).click();
       await page.locator(`[data-erasure-request="${U(9)}"]`).waitFor();
       assert.deepEqual(errors, []);

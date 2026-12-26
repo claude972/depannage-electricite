@@ -97,14 +97,14 @@ export const COPY = {
   past: "Choisissez un moment dans le futur.",
   notBefore: (due: string) => `Le rappel doit tomber avant le jour de l’échéance (${due}, heure de Martinique).`,
   conflict: "L’échéance ou le rappel a changé entre-temps : rien n’est renvoyé automatiquement. L’état actuel a été relu.",
-  invalid: "Le serveur refuse ce rappel : vérifiez la date choisie.",
-  retry: "L’action n’est pas confirmée. Réessayez : la même commande sera renvoyée, sans doublon.",
-  restored: "Une action envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la (même commande) ou abandonnez-la.",
+  invalid: "Ce rappel n’est pas accepté : vérifiez la date choisie.",
+  retry: "L’action n’est pas confirmée. Réessayez : la même demande sera renvoyée, sans doublon.",
+  restored: "Une action envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la ou abandonnez-la.",
   noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : aucune action n’est possible ici.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être renvoyée à l’identique.",
   scheduled: "Rappel enregistré.",
   cancelled: "Rappel annulé. Une notification déjà émise n’est pas effacée.",
-  replayed: "Cette action avait déjà été enregistrée (même commande) : état relu.",
+  replayed: "Cette action avait déjà été enregistrée : rien n’a été fait deux fois.",
 } as const;
 export const ELIGIBILITY: Record<ReminderState["eligibility"], (due: string | null) => string> = {
   available: (due) => `Échéance enregistrée : ${due ? formatDay(due) : "—"}. Vous pouvez choisir le moment du rappel, avant ce jour.`,

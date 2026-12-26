@@ -41,7 +41,7 @@ export function NotificationsPage({
       {withTitle && (
         <PageTitle
           title="Notifications"
-          subtitle="Événements de vos dossiers, enregistrés par la plateforme."
+          subtitle="Ce qui change dans vos dossiers."
         />
       )}
       {state === "unavailable" ? (

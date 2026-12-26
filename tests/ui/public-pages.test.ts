@@ -141,14 +141,14 @@ test("confidentialité (PUB-10) : traitements réels, tiers réellement appelés
   const t = text(html);
   for (const label of ["Compte", "Demandes", "Lieu d’intervention", "Devis", "Messages", "Documents", "Paiements", "Application mobile", "Adresses enregistrées", "Préférences de notification", "Position pendant le déplacement", "Dans votre navigateur"]) assert.match(t, new RegExp(`${label} :`), label);
   // Retention proofs: unreadable at 60 s, then an ASYNCHRONOUS server purge — never claimed as a hard erase at 60 s.
-  assert.match(t, /n’est plus lisible 60 secondes après sa mesure, puis elle est supprimée par une purge automatique du serveur, qui peut intervenir un peu plus tard/);
+  assert.match(t, /n’est plus lisible 60 secondes après sa mesure, puis elle est supprimée automatiquement un peu plus tard/);
   assert.doesNotMatch(t, /effacée automatiquement 60 secondes/);
   assert.match(html, /data-privacy-third-parties=""/);
   for (const name of ["Hébergement du service", "Service d’envoi des e-mails", "Expo, puis Apple ou Google \\(notifications du téléphone\\)", "Stripe", "OpenStreetMap \\(fonds de carte\\)", "IGN Géoplateforme"]) assert.match(t, new RegExp(`${name} :`), name);
   assert.match(t, /tile\.openstreetmap\.org/);
   assert.match(t, /le point confirmé et le complément sont visibles dans le détail du dossier par le compte client et l’électricien qui lui est actuellement affecté/i);
-  assert.match(t, /IGN Géoplateforme : le serveur transmet le texte de la recherche ou les coordonnées du point à situer/);
-  assert.match(t, /Le dépôt d’une demande d’effacement ouvre un ticket/);
+  assert.match(t, /IGN Géoplateforme : la plateforme transmet le texte de la recherche ou les coordonnées du point à situer/);
+  assert.match(t, /Une demande d’effacement est transmise à l’assistance/);
   assert.match(t, /Demande de rappel : si le formulaire est ouvert, le numéro saisi, le motif choisi et votre accord au rappel/);
   assert.doesNotMatch(t, /Supabase|Resend/, "self-hosted: neither is a recipient any more");
   assert.match(t, /Notifications du téléphone : si vous les activez/);

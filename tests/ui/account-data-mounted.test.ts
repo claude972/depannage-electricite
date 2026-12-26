@@ -92,7 +92,7 @@ test("Chromium : téléchargement complet paginé (1 GET par page), vrai fichier
     assert.match(await page.locator('[data-account-download="done"]').innerText(), /généré sur cet appareil/);
     // Erasure: explanation, then exactly one POST.
     await page.getByRole("button", { name: "Demander l’effacement" }).click();
-    assert.match(await page.locator('[data-account-erasure="confirming"]').innerText(), /ouvre un ticket[\s\S]*Aucune donnée n’est effacée à ce stade/);
+    assert.match(await page.locator('[data-account-erasure="confirming"]').innerText(), /transmise à l’assistance[\s\S]*Aucune donnée n’est effacée à ce stade/);
     await page.getByRole("button", { name: "Confirmer la demande d’effacement" }).click();
     await page.locator("[data-account-erasure-ticket]").waitFor();
     s = await state(page);
@@ -100,7 +100,7 @@ test("Chromium : téléchargement complet paginé (1 GET par page), vrai fichier
     assert.equal(posts.length, 1);
     assert.match(posts[0], /^POST \/api\/profile\/data \{"action":"request_erasure","request_id":"[0-9a-f-]{36}","confirmed":true\}$/);
     assert.match(await page.locator("[data-account-erasure-ticket]").innerText(), /Aucune donnée n’a été effacée/);
-    await page.getByRole("button", { name: "Voir le ticket d’assistance" }).click();
+    await page.getByRole("button", { name: "Voir la demande d’assistance" }).click();
     assert.deepEqual((await state(page)).opened, ["30000000-0000-4000-8000-000000000900"]);
     assert.deepEqual(errors, []);
   } finally {

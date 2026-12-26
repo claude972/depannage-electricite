@@ -22,7 +22,7 @@ export const COPY = {
   retry: "Réessayer",
   failed: "Les autres sessions n’ont pas pu être fermées. Réessayez.",
   session: "Votre session a expiré : reconnectez-vous puis réessayez.",
-  refused: "Le serveur refuse cette action pour ce compte.",
+  refused: "Cette action n’est pas possible pour ce compte.",
   limited: "Trop de demandes en peu de temps : réessayez dans un instant.",
   unavailable: "Le service est momentanément indisponible : réessayez plus tard.",
   noAccount: "Aucun compte connecté : reconnectez-vous.",

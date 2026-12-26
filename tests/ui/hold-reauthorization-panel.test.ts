@@ -124,7 +124,7 @@ test("retour bancaire sans preuve serveur ⇒ jamais « autorisé » ; reprise /
   assert.match(back, /En attente de votre accord sur la page bancaire : aucune nouvelle empreinte n’est en place/);
   assert.doesNotMatch(back, /Nouvelle empreinte en place|a confirmé la nouvelle empreinte|payé|réglé/i);
   const done = text(render({ initial: ready({ status: "ready_for_capture", attempt_id: ATT }) }));
-  assert.match(done, /Nouvelle empreinte en place, vérifiée par le serveur\. Aucun débit n’a eu lieu/);
+  assert.match(done, /Nouvelle empreinte en place et vérifiée\. Aucun débit n’a eu lieu/);
   const h = harness({ reads: [res(200, read({ status: "new_authorized", attempt_id: ATT })), res(200, read({ status: "ready_for_capture", attempt_id: ATT }))], posts: [() => reply(ATT, "ready_for_capture"), () => reply(ATT, "aborted")] });
   await h.c.load();
   await h.c.resume();

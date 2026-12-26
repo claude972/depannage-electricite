@@ -283,7 +283,7 @@ export function artisanPerformance(
       year: "numeric",
     }).format(now),
     basis:
-      "Règlements Stripe confirmés par le serveur (statut payé) sur les dossiers chargés, TTC ; avis déposés par les clients de vos interventions.",
+      "Règlements Stripe confirmés sur les dossiers affichés, TTC ; avis déposés par les clients de vos interventions.",
   };
 }
 // Enterprise context: organisation must be explicit; the first organisation is a default only

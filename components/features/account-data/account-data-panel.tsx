@@ -147,7 +147,7 @@ export function AccountDataPanel({ demo, context, onOpenTicket, fetcher, store, 
         {erasure.phase === "done" && erasure.receipt && (
           <div className={styles.confirm} role="status" data-account-erasure-ticket={erasure.receipt.ticket_id}>
             <p className={styles.ok}>{erasure.receipt.replayed ? COPY.erasureReplayed : COPY.erasureDone}</p>
-            <p className={styles.hint}>Statut du ticket : {TICKET_STATUS[erasure.receipt.status]}.</p>
+            <p className={styles.hint}>État de la demande d’assistance : {TICKET_STATUS[erasure.receipt.status]}.</p>
             {erasure.receipt.request && (
               <p className={styles.hint} data-account-erasure-request={erasure.receipt.request.state}>
                 État de la demande : {STATE_LABEL[erasure.receipt.request.state]} · {EXECUTION_LABEL[erasure.receipt.request.execution_state]}.

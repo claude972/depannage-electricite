@@ -15,7 +15,7 @@ export function InstallPanel() {
           <h2 id="install-title">Installer l’application</h2>
           <p>
             Ajoutez l’application à l’écran d’accueil pour l’ouvrir en plein écran. Vos
-            dossiers restent chargés depuis le serveur : hors connexion, seule une
+            dossiers ont besoin d’une connexion Internet : sans elle, seule une
             page d’information s’affiche.
           </p>
         </div>

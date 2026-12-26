@@ -2985,7 +2985,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       setAuthMode("login");
       navigate("auth");
       setNotice(
-        "Connectez-vous avec l’adresse email qui a reçu l’invitation ; elle sera acceptée juste après la connexion.",
+        "Connectez-vous avec l’adresse e-mail qui a reçu l’invitation ; elle sera acceptée juste après la connexion.",
       );
     },
     go: navigate,
@@ -3012,7 +3012,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         const result = await client.auth.signInWithPassword({ email, password });
         if (result.error)
           throw new Error(
-            "Connexion impossible. Vérifiez votre email, votre mot de passe et la confirmation de votre compte.",
+            "Connexion impossible. Vérifiez votre adresse e-mail, votre mot de passe et la confirmation de votre compte.",
           );
         bookingCarry.current = pendingDraft ? booking : null;
         const outcome = await adoptIdentity(ctx, result.data.user?.id ?? null, pendingDraft, identityDeps);
@@ -3376,7 +3376,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     role === "admin" ? <AdminSpace key={sessionKey} session={session} /> : <ClientSpace key={sessionKey} session={session} />;
   if (mobileReturnOnly && mobileReturnId) return <main role="region" aria-label="Retour du paiement" style={{ maxWidth: 480, margin: "0 auto", padding: "48px 20px", display: "grid", gap: 16, textAlign: "center" }}>
     <h1 style={{ fontSize: "1.4rem", margin: 0 }}>Paiement transmis</h1>
-    <p style={{ margin: 0 }}>Revenez dans l’application : l’état du règlement y est relu auprès du serveur. Cette page ne confirme aucun paiement.</p>
+    <p style={{ margin: 0 }}>Revenez dans l’application : l’état du règlement y est vérifié. Cette page ne confirme aucun paiement.</p>
     <a className="button primary" href={`depannageelectrique://dossier/${mobileReturnId}?retourPaiement=1`}>Revenir à mon dossier dans l’application</a>
     <p style={{ margin: 0 }}>Si rien ne se passe, fermez cette page avec le bouton en haut de l’écran : votre dossier vous attend dans l’application.</p>
     <button type="button" className="button" onClick={() => { setMobileReturnOnly(false); setError("Connectez-vous pour relire l’état de votre retour Stripe. Aucun statut n’est déduit du lien."); }}>J’ai payé depuis le site : me connecter</button>

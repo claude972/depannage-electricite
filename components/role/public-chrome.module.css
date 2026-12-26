@@ -73,7 +73,7 @@
 .topbar .recruit:hover { border-color: var(--ui-accent); }
 .homeTopbar .recruit { background: #f1f1f1; }
 .recruit strong, .recruit small { display: block; }
-.recruit small { margin-top: 2px; font-size: .69rem; color: var(--ui-accent); }
+.recruit small { margin-top: 2px; font-size: .75rem; color: var(--ui-accent); }
 .recruit svg { display: none; color: var(--ui-accent); flex-shrink: 0; }
 .editorialActions {
   grid-column: 1/3;
@@ -81,7 +81,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  font-size: .72rem;
+  font-size: .75rem;
 }
 .follow { color: var(--ui-text-muted); text-underline-offset: 3px; }
 .contact {
@@ -217,7 +217,7 @@
     cursor: pointer;
     border-radius: 999px;
     color: var(--ui-text-muted);
-    font-size: 11px;
+    font-size: 12px;
     line-height: 16px;
     text-decoration: none;
   }

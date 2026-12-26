@@ -46,7 +46,7 @@ test("sans position récente ni destination confirmée : aucune carte, aucune UR
     assert.doesNotMatch(out, /data-map-reused/);
     assert.match(out, /Adresse déclarée dans votre demande, non vérifiée\./);
   }
-  assert.match(render(snap(NO_POS)), /Pas de carte pour l’instant : ni position partagée récente ni destination confirmée par le serveur/);
+  assert.match(render(snap(NO_POS)), /Pas de carte pour l’instant : aucune position récente n’est partagée et le lieu d’arrivée n’est pas confirmé/);
   // A stale position alone never produces a map.
   const stale = render(snap({ position: { latitude: 14.6, longitude: -61, accuracy_m: 25, sampled_at: at(120_000), received_at: at(119_000) } }));
   assert.match(stale, /data-dossier-map="none"/);

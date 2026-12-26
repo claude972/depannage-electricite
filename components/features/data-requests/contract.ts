@@ -95,21 +95,21 @@ export const STATE_LABEL: Record<ErasureRequest["state"], string> = {
 };
 export const EXECUTION_LABEL: Record<ErasureRequest["execution_state"], string> = { not_started: "Effacement non commencé" };
 export const TICKET_LABEL: Record<"open" | "in_progress" | "awaiting_user" | "resolved", string> = {
-  open: "ouvert",
+  open: "ouverte",
   in_progress: "en cours de traitement",
   awaiting_user: "en attente de votre réponse",
-  resolved: "résolu",
+  resolved: "résolue",
 };
 export const TERMINAL: ReadonlySet<ErasureRequest["state"]> = new Set(["approved", "rejected"]);
 export const DATA_REQUESTS_COPY = {
   mineTitle: "Mes demandes d’effacement",
-  mineNote: "L’état de la demande et le statut du ticket d’assistance sont distincts. « Approuvée » ne signifie pas que des données ont été effacées : l’effacement n’a pas commencé.",
+  mineNote: "L’état de la demande d’effacement et celui de la demande d’assistance sont distincts. « Approuvée » ne signifie pas que des données ont été effacées : l’effacement n’a pas commencé.",
   empty: "Aucune demande d’effacement.",
   loading: "Lecture de vos demandes…",
   loadFailed: "Vos demandes n’ont pas pu être vérifiées. Réessayez.",
   more: "Afficher plus",
   moreFailed: "La suite n’a pas pu être chargée. Réessayez.",
-  openTicket: "Voir le ticket",
+  openTicket: "Voir la demande d’assistance",
   session: "Session expirée : reconnectez-vous.",
   opTitle: "Demandes d’effacement",
   opNote: "Examen des demandes : la décision seule ne déclenche aucun effacement. Une demande approuvée est ensuite exécutée par un administrateur, après une confirmation explicite. Le titre et les messages des tickets ne sont pas affichés ici.",

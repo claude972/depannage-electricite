@@ -185,7 +185,7 @@ export const REMINDER_COPY = {
   notAllowed: "Vous ne pouvez pas programmer de rappel pour ce devis.",
   invalidDate: "Choisissez une date entre 5 minutes et 90 jours à partir de maintenant.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé.",
-  noId: "Votre navigateur ne permet pas de créer une commande sûre : rien n’a été envoyé.",
+  noId: "Ce navigateur ne permet pas d’enregistrer ce rappel en toute sécurité : rien n’a été envoyé.",
   uncertain: "La réponse n’a pas pu être vérifiée. Votre demande est conservée telle quelle : renvoyez-la à l’identique.",
   retry: "Renvoyer la demande",
   conflict: "Le rappel a changé entre-temps : il a été relu. Vérifiez puis recommencez si nécessaire.",

@@ -99,7 +99,7 @@ function RunnerFeedback({ state, onRetry }: { state: RunnerState; onRetry: () =>
           <p className={styles.error}>{state.error}</p>
           {state.pending && (
             <button type="button" className={styles.button} disabled={state.busy} onClick={onRetry} data-pt-retry="">
-              {state.busy ? "Envoi…" : "Réessayer la même commande"}
+              {state.busy ? "Envoi…" : "Réessayer la même demande"}
             </button>
           )}
         </div>

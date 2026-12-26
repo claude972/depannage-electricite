@@ -88,7 +88,7 @@ export const PRIVACY_DATA: { label: string; text: string }[] = [
   { label: "Notifications du navigateur", text: "si vous les activez, l’adresse technique et les clés de l’abonnement de ce navigateur servent à lui envoyer une notification chiffrée. Vous pouvez désactiver cet abonnement." },
   { label: "Notifications du téléphone", text: "si vous les activez dans l’application mobile, l’identifiant technique de notification de ce téléphone est enregistré pour lui envoyer un message générique, sans détail du dossier. Vous pouvez les désactiver dans vos préférences." },
   { label: "Préanalyse d’une photo", text: "lorsque ce service est disponible, la photo choisie est envoyée avec votre accord. L’artisan attribué vérifie le résultat avant qu’il vous soit présenté." },
-  { label: "Position pendant le déplacement", text: "seulement si l’artisan accepte de la partager : dernière position, précision et heure de mesure. Elle n’est plus lisible 60 secondes après sa mesure, puis elle est supprimée par une purge automatique du serveur, qui peut intervenir un peu plus tard ; l’artisan peut arrêter le partage à tout moment." },
+  { label: "Position pendant le déplacement", text: "seulement si l’artisan accepte de la partager : dernière position, précision et heure de mesure. Elle n’est plus lisible 60 secondes après sa mesure, puis elle est supprimée automatiquement un peu plus tard ; l’artisan peut arrêter le partage à tout moment." },
   { label: "Dans votre navigateur", text: "un brouillon de demande non envoyé, le thème clair ou sombre choisi et, en démonstration, les exemples modifiés. La recherche d’adresse et le chargement des fonds de carte utilisent les services indiqués ci-dessous." },
 ];
 /** Third parties the code really calls today (no analytics, no advertising tracker). */
@@ -100,7 +100,7 @@ export const PRIVACY_THIRD_PARTIES: { name: string; text: string }[] = [
   { name: "Expo, puis Apple ou Google (notifications du téléphone)", text: "si les notifications de l’application mobile sont ouvertes et que vous les activez, ces services reçoivent l’identifiant technique du téléphone et un message générique, sans détail du dossier." },
   { name: "OpenAI", text: "si la préanalyse est ouverte et que vous la demandez, ce service traite la photo choisie pour proposer une catégorie et une indication de lisibilité." },
   { name: "OpenStreetMap (fonds de carte)", text: "pour choisir le lieu d’intervention et suivre le déplacement, votre navigateur charge le fond de carte depuis tile.openstreetmap.org. Le service de tuiles reçoit l’adresse IP de votre connexion et les références des tuiles, qui correspondent à la zone affichée." },
-  { name: "IGN Géoplateforme", text: "le serveur transmet le texte de la recherche ou les coordonnées du point à situer pour proposer une adresse, avec la Base Adresse Nationale. Il utilise aussi la position partagée par l’artisan et la destination confirmée pour calculer un itinéraire de suivi." },
+  { name: "IGN Géoplateforme", text: "la plateforme transmet le texte de la recherche ou les coordonnées du point à situer pour proposer une adresse, avec la Base Adresse Nationale. Elle utilise aussi la position partagée par l’artisan et la destination confirmée pour calculer un itinéraire de suivi." },
 ];
 /** Real controls available in the signed-in space. */
 export const PRIVACY_CONTROLS: string[] = [
@@ -108,7 +108,7 @@ export const PRIVACY_CONTROLS: string[] = [
   "Profil → préférences de notification.",
   "Profil → adresses enregistrées (modifier, choisir l’adresse préférée, archiver).",
   "Profil → Mes données (télécharger ses données personnelles et déposer une demande d’effacement auprès de l’assistance).",
-  "Le dépôt d’une demande d’effacement ouvre un ticket. Vous pouvez suivre son examen depuis votre espace. L’effacement effectif est une étape distincte.",
+  "Une demande d’effacement est transmise à l’assistance. Vous pouvez suivre son examen depuis votre espace. L’effacement effectif est une étape distincte.",
   "Application mobile : Profil → Supprimer mon compte.",
   "Artisan : arrêter le partage de position à tout moment depuis le dossier.",
   "Démonstration : bouton « Réinitialiser » du bandeau pour effacer les exemples de ce navigateur.",

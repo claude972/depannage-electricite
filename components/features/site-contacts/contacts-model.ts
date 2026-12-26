@@ -124,9 +124,9 @@ export function contactFormToCommand(f: ContactForm, commandId: string): { comma
         : key === "last_name" ? "Nom : 1 à 100 caractères."
         : key === "role_label" ? "Fonction ou rôle : 1 à 160 caractères."
         : key === "phone" ? "Téléphone invalide (6 à 31 caractères)."
-        : key === "email" ? "Adresse email invalide."
+        : key === "email" ? "Adresse e-mail invalide."
         : key === "note" ? "Consignes : 2000 caractères au plus."
-        : key === "reach" ? "Renseignez un téléphone ou un email."
+        : key === "reach" ? "Renseignez un téléphone ou un e-mail."
         : CONTACTS_COPY.invalid;
     }
     return { errors };

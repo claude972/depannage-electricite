@@ -197,7 +197,7 @@ test("effacement : confirmation explicite, request_id stocké puis relu avant le
   assert.equal(h.e.get().phase, "done");
   assert.equal(h.e.get().receipt!.ticket_id, id(900));
   assert.equal(h.mem.map.size, 0, "pending cleared after success");
-  assert.match(m.COPY.erasureExplain, /ticket[\s\S]*Aucune donnée n’est effacée à ce stade/);
+  assert.match(m.COPY.erasureExplain, /transmise à l’assistance[\s\S]*Aucune donnée n’est effacée à ce stade/);
   assert.match(m.COPY.erasureDone, /Aucune donnée n’a été effacée/);
 });
 

@@ -144,40 +144,40 @@ export async function timed(fetcher: typeof fetch, url: string, init: RequestIni
 export const COPY = {
   title: "Mes données",
   intro: "Téléchargez une copie des données personnelles liées à votre compte, ou demandez leur effacement.",
-  scope: "Le fichier JSON contient votre compte, vos préférences de notification, vos adresses, vos demandes d’intervention personnelles, leurs points sur la carte et les compléments d’accès que vous avez renseignés, les messages que vous avez écrits, vos documents et vos demandes d’assistance. Les dossiers d’une organisation et les messages écrits par d’autres personnes n’en font pas partie.",
+  scope: "Votre fichier contient votre compte, vos préférences de notification, vos adresses, vos demandes d’intervention personnelles, leurs points sur la carte et les compléments d’accès que vous avez renseignés, les messages que vous avez écrits, vos documents et vos demandes d’assistance. Les dossiers d’une organisation et les messages écrits par d’autres personnes n’en font pas partie.",
   download: "Télécharger mes données",
   collecting: "Collecte en cours…",
   done: (name: string) => `Fichier « ${name} » généré sur cet appareil. Il n’est conservé nulle part ailleurs.`,
   aborted: "Le compte actif a changé pendant la collecte : elle a été interrompue et aucun fichier n’a été enregistré.",
-  offContract: "Réponse inattendue du serveur : la collecte est interrompue, aucun fichier n’a été enregistré.",
+  offContract: "Réponse inattendue : la collecte est interrompue, aucun fichier n’a été enregistré.",
   erasure: "Demander l’effacement",
-  erasureExplain: "Cette demande ouvre un ticket auprès de l’assistance de la plateforme, qui examinera l’effacement des données personnelles de votre compte. Aucune donnée n’est effacée à ce stade : l’effacement effectif et les durées de conservation sont traités séparément, et vous suivez la demande dans l’assistance.",
+  erasureExplain: "Cette demande est transmise à l’assistance de la plateforme, qui examinera l’effacement des données personnelles de votre compte. Aucune donnée n’est effacée à ce stade : l’effacement effectif et les durées de conservation sont traités séparément, et vous suivez la demande dans l’assistance.",
   erasureConfirm: "Confirmer la demande d’effacement",
   cancel: "Annuler",
   erasureSending: "Envoi de la demande…",
-  erasureDone: "Demande d’effacement enregistrée : un ticket d’assistance est ouvert. Aucune donnée n’a été effacée à ce stade.",
-  erasureReplayed: "Demande déjà déposée : c’est le même ticket d’assistance. Aucune donnée n’a été effacée à ce stade.",
-  openTicket: "Voir le ticket d’assistance",
+  erasureDone: "Demande d’effacement enregistrée et transmise à l’assistance. Aucune donnée n’a été effacée à ce stade.",
+  erasureReplayed: "Demande déjà déposée et transmise à l’assistance. Aucune donnée n’a été effacée à ce stade.",
+  openTicket: "Voir la demande d’assistance",
   erasureRetry: "La demande n’est pas confirmée. Réessayez : la même demande sera renvoyée, sans doublon.",
   erasureConflict: "La demande n’a pas pu être enregistrée en l’état : rien n’est renvoyé automatiquement. Consultez l’assistance avant de recommencer.",
-  erasureInvalid: "Le serveur refuse cette demande : rien n’a été enregistré.",
+  erasureInvalid: "Cette demande n’a pas été acceptée : rien n’a été enregistré.",
   pendingRestored: "Une demande d’effacement envoyée depuis cet onglet n’a pas été confirmée : renvoyez-la (même demande, sans doublon).",
   noUuid: "Ce navigateur ne permet pas de créer un identifiant sécurisé : la demande ne peut pas être envoyée d’ici.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être renvoyée à l’identique.",
-  demo: "En démonstration, aucune donnée n’est lue ni téléchargée et aucune demande d’effacement n’est envoyée. Connecté, vous pourrez télécharger vos données et demander leur effacement (via un ticket d’assistance ; rien n’est effacé immédiatement).",
+  demo: "En démonstration, aucune donnée n’est lue ni téléchargée et aucune demande d’effacement n’est envoyée. Connecté, vous pourrez télécharger vos données et demander leur effacement (par une demande d’assistance ; rien n’est effacé immédiatement).",
 } as const;
 export const TICKET_STATUS: Record<"open" | "in_progress" | "awaiting_user" | "resolved", string> = {
-  open: "ouvert",
+  open: "ouverte",
   in_progress: "en cours de traitement",
   awaiting_user: "en attente de votre réponse",
-  resolved: "résolu",
+  resolved: "résolue",
 };
 /** Honest message per status (download or erasure). */
 export function statusError(status: number, retryAfterS: number | null): string {
   if (status === 401) return "Session expirée : reconnectez-vous. Rien n’a été enregistré.";
-  if (status === 403) return "Accès refusé par le serveur pour ce compte. Rien n’a été enregistré.";
+  if (status === 403) return "Accès refusé pour ce compte. Rien n’a été enregistré.";
   if (status === 404) return "Service des données du compte introuvable. Rien n’a été enregistré.";
-  if (status === 422) return "Requête refusée par le serveur (paramètres invalides). Rien n’a été enregistré.";
+  if (status === 422) return "La demande n’a pas été acceptée. Rien n’a été enregistré.";
   if (status === 429) return retryAfterS ? `Trop de demandes : réessayez dans ${retryAfterS} s.` : "Trop de demandes : réessayez dans quelques instants.";
   if (status === 503) return retryAfterS ? `Service momentanément indisponible : réessayez dans ${retryAfterS} s.` : "Service momentanément indisponible : réessayez plus tard.";
   if (status === AD_TIMEOUT) return "Délai dépassé : réessayez.";

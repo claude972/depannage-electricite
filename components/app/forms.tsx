@@ -1810,7 +1810,7 @@ export function ProfileForm({
         />
       </Field>
       <p className="form-note">
-        Ce formulaire modifie vos coordonnées. Vos droits d’accès restent inchangés.
+        Ce formulaire modifie seulement vos coordonnées.
       </p>
       <button className="button primary" disabled={busy} type="submit">
         {busy ? "Enregistrement…" : "Enregistrer les informations"}

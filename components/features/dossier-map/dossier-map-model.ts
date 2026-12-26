@@ -21,7 +21,7 @@ export const STAGE_LABEL: Record<TrackingSnapshot["tracking"]["travel_stage"], s
   on_site: "Artisan sur place",
 };
 export const MAP_COPY = {
-  noMap: "Pas de carte pour l’instant : ni position partagée récente ni destination confirmée par le serveur. Votre adresse n’est envoyée à aucun service.",
+  noMap: "Pas de carte pour l’instant : aucune position récente n’est partagée et le lieu d’arrivée n’est pas confirmé. Votre adresse n’est envoyée à aucun service.",
   tiles: "Fond de carte chargé depuis OpenStreetMap (tile.openstreetmap.org) : ce service voit la zone affichée. Votre adresse déclarée ne lui est pas transmise.",
   inCard: "La carte, la position partagée, la destination et l’heure d’arrivée estimée sont affichées dans la section « Suivi de l’artisan » de ce dossier.",
   declared: "Adresse déclarée dans votre demande, non vérifiée.",

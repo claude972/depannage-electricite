@@ -39,7 +39,7 @@ const SEARCH_RE = new RegExp("^[\\p{L}\\p{M}\\p{N} '’-]+$", "u");
 const PAGE_SIZES = [25, 50] as const;
 const DETAIL_PAGE = 50;
 const HONEST_NOTE =
-  "Aucun appel, email ni SMS : les réponses apparaissent ici. Aucun délai n’est garanti.";
+  "Aucun appel, e-mail ni SMS : les réponses apparaissent ici. Aucun délai n’est garanti.";
 const NOT_ENABLED = "L’assistance en ligne n’est pas encore activée sur ce service.";
 const NEW_PREFIX = "new-";
 
