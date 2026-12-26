@@ -2,6 +2,7 @@ import { z } from "zod";
 import { authenticatedClient } from "@/lib/supabase/server";
 import { failed, listRows, ok, requireScope, type FilterableQuery } from "@/lib/features/platform-operations/http";
 import type { ModeratedReview } from "@/lib/features/platform-operations/types";
+import { withDossierNames } from "@/lib/features/platform-operations/references";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 type Raw = Omit<ModeratedReview, "moderation" | "contestations"> & { platform_review_moderation: ModeratedReview["moderation"] | ModeratedReview["moderation"][] | null; platform_review_contestations: ModeratedReview["contestations"] | null };
@@ -27,6 +28,6 @@ export async function GET(request: Request) {
       const moderation = Array.isArray(platform_review_moderation) ? platform_review_moderation[0] ?? null : platform_review_moderation ?? null;
       return { ...review, moderation, contestations: [...(platform_review_contestations ?? [])].sort((a, b) => b.created_at.localeCompare(a.created_at)) };
     });
-    return ok({ reviews, page: list.page, filters: list.filters });
+    return ok({ reviews: await withDossierNames(reviews), page: list.page, filters: list.filters });
   } catch (error) { return failed(error); }
 }

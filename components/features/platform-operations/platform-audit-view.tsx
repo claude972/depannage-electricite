@@ -6,10 +6,12 @@ import { useEffect, useState } from "react";
 import type { AuditEntry, ContractState, PlatformAccess, PlatformClient, PlatformViewScope } from "../../../lib/features/platform-operations/types";
 import type { PlatformDemo } from "../../../lib/features/platform-operations/demo";
 import { auditActionLabel, auditTargetLabel } from "../../../lib/features/platform-operations/audit-labels";
+import { orderReference } from "../../../shared/order-reference";
+import { PlatformMfaStepUp } from "./platform-mfa-panel";
 import { EmptyState, ErrorBox, Gate, Loading, Pager, Panel, dateTime, scopeKey, shortId, useLoad } from "./shared";
 import styles from "./platform-operations.module.css";
 
-export type PlatformAuditViewProps = { state: ContractState; unavailableMessage: string; scope: PlatformViewScope; client: PlatformClient; demo?: PlatformDemo };
+export type PlatformAuditViewProps = { state: ContractState; unavailableMessage: string; scope: PlatformViewScope; client: PlatformClient; demo?: PlatformDemo; onNavigate?: (view: string, param?: string) => void };
 
 export function PlatformAuditView(props: PlatformAuditViewProps) {
   return <Gate state={props.state} unavailableMessage={props.unavailableMessage} title="Journal d’audit"><Inner key={scopeKey(props.scope)} {...props} /></Gate>;
@@ -31,7 +33,21 @@ function actorText(e: AuditEntry, selfId: string) {
   if (e.actor_name) return role ? `${e.actor_name} (${role})` : e.actor_name;
   return `Compte ${shortId(e.actor_id)}`;
 }
-function Inner({ client, demo, scope }: PlatformAuditViewProps) {
+const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+/** Settings are journalled under their technical key: named here, never cut. */
+const SETTINGS: Record<string, string> = { commission_bps: "taux de commission", invoice_issuer: "émetteur des factures de la plateforme" };
+function Target({ entry: e, onNavigate }: { entry: AuditEntry; onNavigate?: (view: string, param?: string) => void }) {
+  if (!e.target_id) return <>{e.source === "dossier" ? "Compte ou réglage" : auditTargetLabel(e.target_kind)}</>;
+  if (e.target_kind === "intervention") {
+    const label = `Dossier ${orderReference(e.target_id)}`;
+    return onNavigate && UUID.test(e.target_id) ? <button type="button" className="text-button" onClick={() => onNavigate("intervention", e.target_id)} data-audit-open-dossier={e.target_id}>{label}</button> : <>{label}</>;
+  }
+  if (e.target_kind === "artisan" && e.target_name)
+    return onNavigate ? <button type="button" className="text-button" onClick={() => onNavigate("artisan", e.target_id)} data-audit-open-artisan={e.target_id}>Artisan {e.target_name}</button> : <>Artisan {e.target_name}</>;
+  if (e.target_kind === "setting") return <>Réglage : {SETTINGS[e.target_id] ?? e.target_id}</>;
+  return <>{auditTargetLabel(e.target_kind)}{e.target_name ? ` ${e.target_name}` : ""} <span className={styles.mono}>{UUID.test(e.target_id) ? shortId(e.target_id) : e.target_id}</span></>;
+}
+function Inner({ client, demo, scope, onNavigate }: PlatformAuditViewProps) {
   const [journal, setJournal] = useState<JournalKey>("sensitive");
   const [cursors, setCursors] = useState<(string | null)[]>([null]);
   const cursor = cursors[cursors.length - 1] ?? null;
@@ -48,6 +64,7 @@ function Inner({ client, demo, scope }: PlatformAuditViewProps) {
   }, [list.refused]);
   if (me.loading && !me.data) return <Loading label="Chargement des droits…" />;
   if (me.error && !me.data) return <ErrorBox message={me.error} onRetry={me.reload} />;
+  if (me.data?.mfa?.step_up_required) return <PlatformMfaStepUp userId={scope.userId} onVerified={() => { me.reload(); list.reload(); }} />;
   if (!me.data?.super_admin && !me.data?.capabilities.audit)
     return <div className="forbidden"><strong>Le journal d’audit nécessite l’habilitation de lecture du journal.</strong></div>;
   return (
@@ -80,7 +97,7 @@ function Inner({ client, demo, scope }: PlatformAuditViewProps) {
           <EmptyState title="Aucune entrée de journal" />
         ) : (
           <div className={styles.tableWrap}>
-            <table className={styles.table}>
+            <table className={`${styles.table} ${styles.cards}`}>
               <caption className={styles.srOnly}>Entrées du journal d’audit</caption>
               <thead><tr><th>Date</th><th>Action</th><th>Objet</th><th>Auteur</th></tr></thead>
               <tbody>
@@ -91,10 +108,11 @@ function Inner({ client, demo, scope }: PlatformAuditViewProps) {
                       <td>{dateTime(e.created_at)}</td>
                       <td>
                         <strong>{action.label}</strong>
-                        <div className={styles.mono}>Code : {action.code}</div>
+                        {/* The code is only useful when no French label exists for it. */}
+                        {!action.known && <div className={styles.mono}>{action.code}</div>}
                       </td>
-                      <td>{e.target_id ? <>{auditTargetLabel(e.target_kind)}{e.target_name ? ` ${e.target_name}` : ""} <span className={styles.mono}>{shortId(e.target_id)}</span></> : e.source === "dossier" ? "Compte ou réglage" : auditTargetLabel(e.target_kind)}</td>
-                      <td>{actorText(e, scope.userId)}</td>
+                      <td data-label="Objet"><Target entry={e} onNavigate={onNavigate} /></td>
+                      <td data-label="Auteur">{actorText(e, scope.userId)}</td>
                     </tr>
                   );
                 })}

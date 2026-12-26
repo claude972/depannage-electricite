@@ -137,3 +137,16 @@
 .toolbar { min-width: 0; max-width: 100%; }
 .toolbar label { grid-template-columns: minmax(0, 1fr); min-width: 0; max-width: 100%; }
 .toolbar select, .toolbar input, .form select, .form input, .form textarea { min-width: 0; max-width: 100%; }
+.bullets { display: grid; gap: 4px; margin: 0; padding-left: 20px; }
+.view > *, .panel > *, .card > * { min-width: 0; }
+.card, .panel p, .form label { overflow-wrap: anywhere; }
+/* p5.12 — on a phone a journal row is a card: nothing is cut and nothing scrolls sideways. */
+@media (max-width: 640px) {
+  .cards thead { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+  .cards, .cards tbody, .cards tr, .cards td { display: block; }
+  .cards tr { padding: 12px; border-bottom: 1px solid var(--ui-border, var(--line, #dce4ee)); }
+  .cards tr:last-child { border-bottom: 0; }
+  .cards td { padding: 2px 0; border-bottom: 0; overflow-wrap: anywhere; }
+  .cards td[data-label]::before { content: attr(data-label) " : "; color: var(--ui-text-muted, #586b80); font-size: 13px; }
+}
+:global(.ui-v2) .panel > p:not([class]), :global(.ui-v2) .bullets { color: var(--ui-text); }

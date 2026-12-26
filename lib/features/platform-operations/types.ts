@@ -45,7 +45,10 @@ export type CommissionSetting = { bps: number };
 export type BillingContact = { subject_kind: "profile" | "organization"; subject_id: string; legal_name: string; address: string; siret: string | null; vat_number: string | null; version: number; updated_by: string; updated_at: string };
 
 export type LedgerKind = "payment_settled" | "commission_estimated" | "commission_withheld" | "refund_settled";
-export type LedgerEntry = {
+/** p6.o4: added by the list routes when readable (dossier, client and artisan behind a payment). */
+export type DossierNames = { client_id?: string | null; client_name?: string | null; artisan_id?: string | null; artisan_name?: string | null };
+export type LedgerEntry = DossierNames & {
+  intervention_id?: string;
   id: string; request_id: string; entry_kind: LedgerKind; direction: "credit" | "debit"; amount_cents: number; currency: "eur";
   payment_id: string; external_event_id: string | null; basis: Record<string, unknown>; recorded_by: string | null; created_at: string;
 };
@@ -70,14 +73,15 @@ export type ReconcileResult = { settled_added: number; commission_added: number;
   settlement_conflicts?: number };
 
 export type RefundStatus = "requested" | "approved" | "rejected" | "cancelled" | "settled";
-export type RefundRequest = {
+export type RefundRequest = DossierNames & {
+  intervention_id?: string;
   id: string; request_id: string; payment_id: string; amount_cents: number; currency: "eur"; reason: string; status: RefundStatus; version: number;
   requested_by: string; created_at: string; updated_at: string; decided_by: string | null; decided_at: string | null; decision_note: string;
   provider_reference: string | null; settled_event_id: string | null; settled_at: string | null;
 };
 export type DisputeStatus = "open" | "under_review" | "resolved" | "closed";
 export type DisputeOutcome = "none" | "refund_requested" | "no_refund" | "other";
-export type Dispute = {
+export type Dispute = DossierNames & {
   id: string; request_id: string; payment_id: string; intervention_id: string; origin: "client" | "artisan" | "platform"; subject: string; description: string;
   status: DisputeStatus; outcome: DisputeOutcome; refund_request_id: string | null; version: number; opened_by: string; created_at: string; updated_at: string;
   resolved_by: string | null; resolved_at: string | null; resolution_note: string;
@@ -89,12 +93,18 @@ export type Invoice = {
   issuer: InvoiceParty; recipient: InvoiceParty; payment_id: string; quote_id: string; intervention_id: string; related_invoice_id: string | null;
   lines: InvoiceLine[]; subtotal_cents: number; tax_rate: number; tax_cents: number; total_cents: number; currency: "eur"; reason: string; issued_by: string; issued_at: string;
 };
-export type InvoiceReadiness = { ready: boolean; missing: string[]; preview: Record<string, unknown> & { total_cents?: number | null; tax_cents?: number | null; subtotal_cents?: number | null; service_address?: string | null } };
+/** Whose billing details the invoice needs (null for a commission invoice). */
+export type BillingSubject = { subject_kind: "profile" | "organization"; subject_id: string; name: string | null; suggested_address: string | null; recorded: boolean };
+/** paiement.4 — finished card-hold dossiers not settled yet. */
+export type HoldSettlement = { intervention_id: string; completed_at: string; authorized_at: string | null; settlement_status: "processing" | "captured_transfer_pending" | "paid" | "needs_review" | null };
+/** paiement.8 — card payment pages left without a confirmation for more than 30 minutes. */
+export type WaitingCheckout = { id: string; intervention_id: string; status: "open" | "awaiting_bank"; amount_cents: number; currency: "eur"; created_at: string; expires_at: string | null };
+export type InvoiceReadiness = { ready: boolean; missing: string[]; /** Told without blocking the issue. */ warnings?: string[]; preview: Record<string, unknown> & { total_cents?: number | null; tax_cents?: number | null; subtotal_cents?: number | null; service_address?: string | null; billing_subject?: BillingSubject | null; vat_exemption_note?: string | null } };
 
 export type ModerationState = "visible" | "hidden";
 export type ReviewModeration = { review_id: string; state: ModerationState; version: number; note: string; updated_by: string; updated_at: string };
 export type Contestation = { id: string; request_id: string; review_id: string; contested_by: string; reason: string; status: "open" | "upheld" | "dismissed"; version: number; created_at: string; decided_by: string | null; decided_at: string | null; decision_note: string };
-export type ModeratedReview = { id: string; intervention_id: string; author_id: string; rating: number; body: string; created_at: string; moderation: ReviewModeration | null; contestations: Contestation[] };
+export type ModeratedReview = DossierNames & { id: string; intervention_id: string; author_id: string; rating: number; body: string; created_at: string; moderation: ReviewModeration | null; contestations: Contestation[] };
 
 /** Injected by the lead on top of api(); every call may resolve to null when the chain is stale (runForResult). */
 export type PlatformClient = {
@@ -111,12 +121,14 @@ export type PlatformClient = {
     refundRequests(query?: ListQuery): Promise<{ requests: RefundRequest[]; page: Page } | null>;
     disputes(query?: ListQuery): Promise<{ disputes: Dispute[]; page: Page } | null>;
     reviews(query?: ListQuery): Promise<{ reviews: ModeratedReview[]; page: Page } | null>;
+    holdSettlements(): Promise<{ capture_open: boolean; settlements: HoldSettlement[] } | null>;
+    waitingCheckouts(): Promise<{ checkouts: WaitingCheckout[] } | null>;
   };
   command: {
     grant(input: { user_id: string; scope: PlatformScopeKey; note: string }): Promise<{ grant: OperatorGrant; replayed: boolean } | null>;
     revoke(input: { grant_id: string; note: string }): Promise<{ grant: OperatorGrant; replayed: boolean } | null>;
     setSuperAdmin(input: { user_id: string; enabled: boolean; restore_role?: "client" | "manager"; note: string }): Promise<{ profile_id: string; role: string; replayed: boolean } | null>;
-    setSetting(input: { key: "invoice_issuer"; value: InvoiceIssuer; expected_version: number | null } | { key: "commission_bps"; value: CommissionSetting; expected_version: number | null }): Promise<{ setting: Setting<unknown> } | null>;
+    setSetting(input: { key: "invoice_issuer"; value: InvoiceIssuer; expected_version: number | null; reason?: string } | { key: "commission_bps"; value: CommissionSetting; expected_version: number | null; reason?: string }): Promise<{ setting: Setting<unknown> } | null>;
     setBillingContact(input: { subject_kind: "profile" | "organization"; subject_id: string; legal_name: string; address: string; siret: string | null; vat_number: string | null; expected_version: number | null }): Promise<{ billing_contact: BillingContact } | null>;
     reconcile(input: { limit?: number }): Promise<ReconcileResult | null>;
     invoiceReadiness(input: { basis: "service" | "platform_commission"; payment_id: string }): Promise<InvoiceReadiness | null>;
@@ -126,6 +138,8 @@ export type PlatformClient = {
     decideRefund(id: string, input: { action: "approve" | "reject" | "cancel"; expected_version: number; note: string }): Promise<{ request: RefundRequest } | null>;
     openDispute(input: { request_id: string; payment_id: string; origin: "client" | "artisan" | "platform"; subject: string; description: string }): Promise<{ dispute: Dispute; replayed: boolean } | null>;
     decideDispute(id: string, input: { action: "review" | "resolve" | "close"; expected_version: number; note: string; outcome?: DisputeOutcome; refund_request_id?: string | null }): Promise<{ dispute: Dispute } | null>;
+    captureHold(interventionId: string): Promise<{ status: string; message: string } | null>;
+    recheckCheckout(id: string): Promise<{ outcome: "paid" | "expired" | "open" | "awaiting_bank"; message: string } | null>;
     moderateReview(id: string, input: { action: "hide" | "restore"; expected_version: number | null; note: string }): Promise<{ moderation: ReviewModeration } | null>;
     contestReview(id: string, input: { request_id: string; reason: string }): Promise<{ contestation: Contestation; replayed: boolean } | null>;
     decideContestation(id: string, input: { contestation_id: string; decision: "upheld" | "dismissed"; expected_version: number; note: string }): Promise<{ contestation: Contestation; moderation: ReviewModeration | null } | null>;

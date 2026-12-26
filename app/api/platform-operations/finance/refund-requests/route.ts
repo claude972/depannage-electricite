@@ -4,6 +4,7 @@ import { financeWriteError } from "@/lib/features/platform-operations/mfa";
 import { uuid, validated } from "@/lib/supabase/validation";
 import { failed, invalidQuery, listRows, objectResult, ok, refundFields, requireScope } from "@/lib/features/platform-operations/http";
 import type { RefundRequest } from "@/lib/features/platform-operations/types";
+import { withDossierNames } from "@/lib/features/platform-operations/references";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const schema = z.object({ request_id: uuid, payment_id: uuid, amount_cents: z.number().int().min(1).max(10000000), reason: z.string().trim().min(10).max(2000).regex(/^[^\u0000]*$/) }).strict();
@@ -12,7 +13,7 @@ export async function GET(request: Request) {
     const { db } = await authenticatedClient();
     await requireScope(db, "finance_read");
     const list = await listRows<RefundRequest>(db, request, { table: "platform_refund_requests", fields: refundFields, order: "created_at", allowed: ["status", "payment_id"], filters: { status: z.enum(["requested", "approved", "rejected", "cancelled", "settled"]).nullable(), payment_id: uuid.nullable() } });
-    return ok({ requests: list.rows, page: list.page, filters: list.filters });
+    return ok({ requests: await withDossierNames(list.rows), page: list.page, filters: list.filters });
   } catch (error) { return failed(error); }
 }
 /** Creates a request only. Nothing here moves money; settlement is service-only with a provider event. */
