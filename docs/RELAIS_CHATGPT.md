@@ -103,11 +103,15 @@ Presque tout a été testé avec de **fausses réponses**. Il faut rejouer avec 
 
 ### D. Tests automatiques avant la mise en ligne
 <!-- tests:debut -->
-- Types du site et du mobile : aucune erreur sur `dfa0e52` (tout réuni, sauf les deux lots du A).
-- Avant la réunion de l'entreprise et du mobile (`6a6367a`) : 2 124 tests réussis sur 2 125 lancés ; le dernier est corrigé.
-- Suite complète, navigateur compris, sur `dfa0e52` : lancée le 26 décembre à 17 h 41, résultat à reporter ici.
+Résultats du 26 décembre au soir, sur la version réunie (tout, sauf les deux lots du A) :
+- Types du site et du mobile : aucune erreur.
+- Tests sans navigateur : 2 040 réussis, 0 échec, 2 sautés.
+- Tests avec navigateur : 394 réussis, 4 échecs. Les quatre sont corrigés et rejoués un par un avec succès : trois textes de test dépassés, et un vrai défaut (en-tête public trop haut à 320 px).
+- Revues SQL : 125 lancées, 7 échecs, tous rejoués seuls avec succès : cinq délais dépassés parce que le Mac était chargé, deux faux serveurs de test à aligner sur le code.
+- La suite entière n'a pas été relancée d'un bloc après ces dernières corrections.
 <!-- tests:fin -->
-- **Pas encore rejoué depuis la réunion des écrans :** les revues SQL (`tests/sql-*.mjs`), les huit fichiers de `br-app.txt` qui veulent leur propre copie du site, et les parcours réels.
+- **Pas encore rejoué depuis la réunion des écrans :** les parcours réels, et les huit fichiers de test qui veulent leur propre copie du site : `tests/ui/message-history.test.ts`, `tests/ui/finance-proofs.test.ts`, `tests/ui/recipient-quotes.test.ts`, `tests/ui/site-records.test.ts`, `tests/ui/enterprise-approvals.test.ts`, `tests/ui/missions-nearest-mounted.test.ts`, `tests/ui/document-history.test.ts`, `tests/ui/notification-center-pages.test.ts`.
+- Relancer après la réunion des deux lots. Revues SQL : trois à la fois au plus, et celles nommées `lot-a` une par une.
 - Sans `QA_CHROMIUM_PATH` et `QA_PLAYWRIGHT_PATH`, les tests avec navigateur sont **sautés** : une suite verte ne prouve alors rien sur les écrans.
 
 ### E. Mettre en ligne (§ 5)

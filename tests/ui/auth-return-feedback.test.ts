@@ -17,6 +17,9 @@ test("retour de confirmation : l’explication survit à la navigation et le par
   assert.doesNotMatch(await page.locator("body").innerText(),/Votre adresse est confirmée/);
   assert.equal(new URL(page.url()).hash,"#auth");
   await page.goto(base+'/?payment=pending&intervention=00000000-0000-4000-8000-000000000001');
+  // On a phone the payment usually comes from the native application: a neutral page first, no status claimed.
+  await page.getByText("Revenez dans l’application : l’état du règlement y est vérifié. Cette page ne confirme aucun paiement.",{exact:true}).waitFor({timeout:3000});
+  await page.getByRole("button",{name:"J’ai payé depuis le site : me connecter"}).click();
   await page.getByText("Connectez-vous pour relire l’état de votre retour Stripe. Aucun statut n’est déduit du lien.",{exact:true}).waitFor({timeout:3000});
   assert.equal(new URL(page.url()).hash,"#auth");
   assert.deepEqual(api.filter((call: string) => !call.startsWith("GET ")),[],"aucune création de demande ni action serveur au retour");

@@ -124,14 +124,14 @@ test("new report photos and the recipient's receipt are verified and tied to the
       assert.equal((await db.query("select count(*)::int n from public.intervention_report_receipts where intervention_id=$1", [id])).rows[0].n, 1);
     }, {}, {
       users: [actor, requester, assignee],
-      rpcAllowlist: new Set(["save_intervention_report", "sign_intervention_report", "intervention_action", "intervention_report_lock"]),
+      rpcAllowlist: new Set(["save_intervention_report", "sign_intervention_report", "intervention_action", "intervention_report_lock", "artisan_quote_approval_state"]),
       sqlMessageAllowlist: new Set(["report_photos_required", "report_photos_invalid", "report_revision_changed", "report_locked_signed"]),
       async handle(request, _response, { user, send }) {
         const url = new URL(request.url, "http://127.0.0.1");
         if (url.pathname === "/rest/v1/rpc/intervention_participants") { send(200, []); return true; }
         if (request.method !== "GET") return false;
         const queries = {
-          "/rest/v1/interventions": ["id", "id,travel_stage,report_evidence_required"],
+          "/rest/v1/interventions": ["id", "id,status,artisan_id,travel_stage,report_evidence_required"],
           "/rest/v1/intervention_appointments": ["intervention_id", "*"],
           "/rest/v1/intervention_reports": ["intervention_id", "*"],
           "/rest/v1/intervention_operation_events": ["intervention_id", "*"],
