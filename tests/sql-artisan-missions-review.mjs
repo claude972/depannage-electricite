@@ -85,8 +85,21 @@ async function counters(uid) {
   return (await db.query("select public.client_workspace_counters() v")).rows[0].v;
  } finally { await db.exec('reset role'); }
 }
-assert.deepEqual(await counters(client),{active_interventions:137,received_messages:501}); checks++;
-assert.deepEqual(await counters(foreignClient),{active_interventions:1,received_messages:1}); checks++;
+assert.deepEqual(await counters(client),{active_interventions:137,received_messages:501,unread_messages:501}); checks++;
+assert.deepEqual(await counters(foreignClient),{active_interventions:1,received_messages:1,unread_messages:1}); checks++;
+// 2026-12-26 (p2.1): reading messages lowers the unread count of the reader only, never the total.
+{
+ const some=(await db.query("select m.intervention_id,array_agg(m.id) ids from public.messages m join public.interventions i on i.id=m.intervention_id where i.client_id=$1 and m.author_id<>$1 group by 1 order by count(*) desc limit 1",[client])).rows[0];
+ await db.exec('set role authenticated');
+ try { await db.query("select set_config('request.jwt.claim.sub',$1,false)",[client]); await db.query("select public.message_read_state($1,$2,true)",[some.intervention_id,some.ids.slice(0,100)]); }
+ finally { await db.exec('reset role'); }
+ const read=Math.min(some.ids.length,100);
+ assert.deepEqual(await counters(client),{active_interventions:137,received_messages:501,unread_messages:501-read}); checks++;
+ assert.deepEqual(await counters(foreignClient),{active_interventions:1,received_messages:1,unread_messages:1}); checks++;
+ await db.exec('set role authenticated');
+ try { await db.query("select set_config('request.jwt.claim.sub',$1,false)",[client]); await assert.rejects(()=>db.query("select * from public.message_read_confirmations"),e=>e.code==='42501'); checks++; }
+ finally { await db.exec('reset role'); }
+}
 await assert.rejects(()=>counters(actor),e=>e.code==='42501'); checks++;
 ok(!(await db.query("select has_function_privilege('anon','public.client_workspace_counters()','execute') v")).rows[0].v,'no anonymous counter access');
 await db.close();console.log(JSON.stringify({sql:'PASS',checks,auth_storage_cron:'SIMULATED',offers:135,concurrency_cloud_proof:false}));

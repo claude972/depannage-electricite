@@ -49,7 +49,7 @@ test("offered artisan missions do not affect the readable dossier limit flag or 
 });
 
 test("workspace counters come from the exact private scope, and an unavailable counter leaves the workspace usable", async () => {
-  const counters = { active_interventions: 137, received_messages: 502 };
+  const counters = { active_interventions: 137, received_messages: 502, unread_messages: 3 };
   const h = routeHarness("workspace", { intercept: call => call.table === "client_workspace_counters" ? Response.json(counters) : undefined });
   const response = await h.get();
   assert.equal(response.status, 200);

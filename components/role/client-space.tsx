@@ -241,9 +241,10 @@ export function ClientSpace({ session }: { session: Session }) {
   const rows = mine(session);
   const activeCount = demo ? rows.filter((i) => isOpen(i.status)).length : session.data.client_counts?.active_interventions ?? 0;
   const demoIds = demo ? new Set(rows.map((i) => i.id)) : null;
+  // Messages received and not yet read (the server counts them); the demonstration has no read state.
   const received = demoIds
     ? session.data.messages.filter((m) => demoIds.has(m.intervention_id) && m.author_id !== session.profileId).length
-    : session.data.client_counts?.received_messages ?? 0;
+    : session.data.client_counts?.unread_messages ?? 0;
   const goMessages = () => session.go("messages");
   // « Modifier » on the booking confirmation opens the regular form prefilled with the same draft.
   const [editBooking, setEditBooking] = useState(false);
@@ -534,7 +535,7 @@ export function ClientSpace({ session }: { session: Session }) {
             <button
               type="button"
               className={styles.bellButton}
-              aria-label={received ? `Messages (${received} reçus)` : "Messages"}
+              aria-label={received ? `Messages (${received} ${demo ? "reçus" : received > 1 ? "non lus" : "non lu"})` : "Messages"}
               onClick={goMessages}
             >
               <Icon name="message" size={20} />

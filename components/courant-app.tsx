@@ -3012,6 +3012,28 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       active = false;
     };
   }, [mode, role, refreshedAt, activeSiteId, features]);
+  // The bell follows new notifications between two full reloads (an offer or a message can arrive
+  // while a list refreshes on its own): the unread count is read again every 30 seconds while the
+  // page is visible, and when it comes back to the foreground. A failed read keeps the last count.
+  const workspaceLoaded = Boolean(refreshedAt);
+  useEffect(() => {
+    if (mode !== "live" || !workspaceLoaded) return;
+    let active = true;
+    const read = () => {
+      if (document.visibilityState !== "visible") return;
+      void features.notifications
+        .summary()
+        .then((summary) => { if (active && summary) setUnreadNotifications(summary.unread_count); })
+        .catch(() => undefined);
+    };
+    const timer = window.setInterval(read, 30000);
+    document.addEventListener("visibilitychange", read);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", read);
+    };
+  }, [mode, workspaceLoaded, features]);
   useEffect(() => {
     if (mode !== "demo") return;
     setPlatformAccess(role === "admin" ? PLATFORM_DEMO.access : null);
