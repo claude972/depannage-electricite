@@ -178,3 +178,21 @@ test("FIN-03 : un retour de paiement lu hors session devient le lien profond du 
   assert.equal(paymentReturnLink(parseReturnParams("?connect=returned")), null);
   assert.equal(paymentReturnLink(null), null);
 });
+
+test("lien périmé ouvert avec une session : le bouton accompagne son message, et lui seul", async () => {
+  const { createElement } = await import("react");
+  const { renderToStaticMarkup } = await import("react-dom/server");
+  const { Alerts } = await import("../../components/app/ui");
+  const { readFileSync } = await import("node:fs");
+  const message = "Ce lien de réinitialisation est expiré ou déjà utilisé. Demandez-en un nouveau.";
+  const action = { message, label: "Recevoir un nouveau lien", run() {} };
+  const view = (error: string, notice = "") => renderToStaticMarkup(createElement(Alerts, { error, notice, action, onClearError() {}, onClearNotice() {} }));
+  assert.match(view(message), /role="alert"[\s\S]*Demandez-en un nouveau\.[\s\S]*<button type="button" class="text-button" data-alert-action="">Recevoir un nouveau lien<\/button>/);
+  assert.doesNotMatch(view("Autre erreur", "Autre information"), /data-alert-action/, "the button never joins another message");
+  // Wiring: password form when signed out; with a session, a button that mails the account's own address.
+  const app = readFileSync("components/courant-app.tsx", "utf8");
+  assert.ok(app.includes(`const RECOVERY_EXPIRED = "${message}";`));
+  assert.match(app, /returnContext\.state === "recovery_expired"\) \{\s*if \(mode === "public"\) \{\s*setAuthMode\("reset"\);\s*navigate\("auth"\);\s*\} else setFeedbackAction\(\{ message: RECOVERY_EXPIRED, label: "Recevoir un nouveau lien", run: \(\) => void sendOwnPasswordLink\(\) \}\);\s*setError\(RECOVERY_EXPIRED\);/);
+  assert.match(app, /resetPasswordForEmail\(current\.user\.email,/, "never an address taken from the page");
+  assert.doesNotMatch(app, /Vous êtes déjà connecté[^"]*ci-dessous/, "no « ci-dessous » without a form below");
+});
