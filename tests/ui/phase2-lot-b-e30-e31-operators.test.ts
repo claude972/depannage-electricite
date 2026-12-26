@@ -87,7 +87,7 @@ window.scenarios = {
     const writesAfterVerification = writes.length;
     await click("Révoquer");
     await click("Confirmer la révocation");
-    await until(() => txt(div).includes("Scope révoqué"));
+    await until(() => txt(div).includes("Droit retiré"));
     root.unmount();
     div.remove();
     return { ...window.mfa, focused, hasQr, invalid, success, writesAfterFailure, writesAfterVerification, writes };

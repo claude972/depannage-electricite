@@ -107,7 +107,7 @@ export function AppointmentEditor({ current, busy, save, viewer, viewerId, artis
     {current?.updated_at && !open && <Copy kind="muted">Mis à jour le {timestamp(current.updated_at)}</Copy>}
     {notice && !open && <View accessible accessibilityRole="alert" accessibilityLiveRegion="polite"><Copy>{notice}</Copy></View>}
     {open ? <>
-      <Copy kind="muted">Heure locale des Antilles. Choisissez un jour et une heure ci-dessous, ou saisissez-les (date AAAA-MM-JJ, heure HH:MM).</Copy>
+      <Copy kind="muted">Heure de Martinique. Choisissez un jour et une heure ci-dessous, ou saisissez-les (date AAAA-MM-JJ, heure HH:MM).</Copy>
       <Copy kind="label">Jour</Copy>
       <View accessibilityRole="radiogroup" accessibilityLabel="Jour du rendez-vous" style={styles.choices}>
         {days.map(day => <Action key={day.date} secondary selected={date === day.date} disabled={busy} label={day.label} onPress={() => { setDate(day.date); setEndDate(''); setError(null); }} />)}
@@ -139,7 +139,7 @@ export function AppointmentEditor({ current, busy, save, viewer, viewerId, artis
       {past && others.map((item, index) => <Copy key={item.id} kind="muted" selectable>
         {timestamp(item.created_at)} · {author(item.actor_id, viewerId, artisanId, clientId)} · {timestamp(item.slot.starts_at)} – {timestamp(item.slot.ends_at)}{index === 0 ? ' (créneau actuel)' : ''}{item.slot.note?.trim() ? ` · « ${item.slot.note.trim()} »` : ''}
       </Copy>)}
-      {past && <Copy kind="muted">Les créneaux remplacés sont conservés par le serveur ; les 100 derniers enregistrements du dossier sont consultables.</Copy>}
+      {past && <Copy kind="muted">Les créneaux remplacés sont conservés ; les 100 derniers enregistrements du dossier sont consultables.</Copy>}
     </>}
   </Card>;
 }

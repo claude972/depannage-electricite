@@ -286,6 +286,7 @@ export function ClientSpace({ session }: { session: Session }) {
               draft={session.pendingDraft}
               booking={session.booking}
               busy={session.busy}
+              uncertain={session.bookingUncertain}
               profileId={session.profileId}
               confirmBooking={session.confirmBooking}
               onEdit={() => setEditBooking(true)}

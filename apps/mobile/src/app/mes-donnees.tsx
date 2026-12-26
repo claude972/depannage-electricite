@@ -29,7 +29,7 @@ const erasureRow = z.object({ id: z.uuid(), ticket_id: z.uuid(), state: erasureS
 const erasurePage = z.object({ section: z.literal('erasure_requests'), rows: z.array(erasureRow).max(100), next_cursor: z.uuid().nullable() });
 const receipt = z.object({ ticket_id: z.uuid(), status: z.enum(['open', 'in_progress', 'awaiting_user', 'resolved']), replayed: z.boolean() });
 const stateLabels = { requested: 'Demande reçue', in_review: 'En cours d’examen', needs_information: 'Informations demandées', approved: 'Approuvée', rejected: 'Refusée' };
-const ticketLabels = { open: 'ouvert', in_progress: 'en cours de traitement', awaiting_user: 'en attente de votre réponse', resolved: 'résolu' };
+const ticketLabels = { open: 'ouverte', in_progress: 'en cours de traitement', awaiting_user: 'en attente de votre réponse', resolved: 'résolue' };
 const roleLabels: Record<string, string> = { client: 'Compte particulier', artisan: 'Compte électricien', manager: 'Compte entreprise', admin: 'Administration' };
 const reminderLabels: Record<string, string> = { scheduled: 'programmé', cancelled: 'annulé', sent: 'envoyé', invalidated: 'invalidé', muted: 'désactivé' };
 const supportLabels: Record<string, string> = { open: 'Ouverte', in_progress: 'En cours', awaiting_user: 'Réponse attendue', resolved: 'Résolue' };
@@ -93,11 +93,11 @@ function Data({ token, actor }: { token: string; actor: string }) {
         const rows: Row[] = [];
         let after: string | null = null;
         for (let pages = 0; ; pages++) {
-          if (pages >= 500) throw new ApiFailure('Réponse inattendue du serveur : la collecte est interrompue.', 502);
+          if (pages >= 500) throw new ApiFailure('Réponse inattendue : la collecte est interrompue.', 502);
           setCollecting(`${label}${pages ? ` · page ${pages + 1}` : ''}`);
           const result: z.infer<typeof page> = await api(`${PATH}?section=${section}${after ? `&after=${after}` : ''}`, page, { token: latestToken.current, signal: controller.signal });
           if (result.section !== section || (section === 'account') !== Boolean(result.data) || (section !== 'account' && !result.rows))
-            throw new ApiFailure('Réponse inattendue du serveur : la collecte est interrompue.', 502);
+            throw new ApiFailure('Réponse inattendue : la collecte est interrompue.', 502);
           if (result.data) rows.push(result.data); else rows.push(...result.rows!);
           if (!result.next_cursor || result.next_cursor === after) break;
           after = result.next_cursor;
@@ -134,7 +134,7 @@ function Data({ token, actor }: { token: string; actor: string }) {
       const status = issue instanceof ApiFailure ? issue.status : 0;
       // Réponse perdue ou service indisponible : l’identifiant est conservé pour renvoyer la même demande.
       if (status === 0 || status >= 500 || status === 429) setErasureError('La demande n’est pas confirmée. Réessayez : la même demande sera renvoyée, sans doublon.');
-      else { requestId.current = null; setErasureError(status === 401 ? 'Session expirée : reconnectez-vous. Rien n’a été enregistré.' : status === 409 ? 'La demande n’a pas pu être enregistrée en l’état : rien n’est renvoyé automatiquement. Consultez l’assistance avant de recommencer.' : 'Le serveur refuse cette demande : rien n’a été enregistré.'); }
+      else { requestId.current = null; setErasureError(status === 401 ? 'Session expirée : reconnectez-vous. Rien n’a été enregistré.' : status === 409 ? 'La demande n’a pas pu être enregistrée en l’état : rien n’est renvoyé automatiquement. Consultez l’assistance avant de recommencer.' : 'Cette demande n’a pas été acceptée : rien n’a été enregistré.'); }
     } finally { lock.current = false; if (alive.current) setSending(false); }
   }
   const ticket = (id: string) => router.push({ pathname: '/dossier/assistance-suivi', params: { ticket_id: id } });
@@ -155,7 +155,7 @@ function Data({ token, actor }: { token: string; actor: string }) {
       <Action label={collecting ? 'Collecte en cours…' : copy ? 'Actualiser la copie de mes données' : 'Afficher mes données'} disabled={Boolean(collecting)} onPress={() => void collect()} />
       {copy && <>
         <Copy kind="muted">Copie lue le {timestamp(copy.exported_at)}. Elle reste sur cet écran et n’est pas enregistrée sur l’appareil.</Copy>
-        <Action secondary label="Partager la copie (JSON)" onPress={share} />
+        <Action secondary label="Partager la copie" onPress={share} />
       </>}
     </Card>
     {copy && SECTIONS.map(([section, label]) => {
@@ -174,9 +174,9 @@ function Data({ token, actor }: { token: string; actor: string }) {
       <Copy kind="muted">Votre demande est examinée par l’assistance, où vous la suivez. Aucune donnée n’est effacée avant cet examen. Un dossier en cours ou non réglé doit d’abord être terminé ou annulé.</Copy>
       <Copy kind="muted">{ERASURE_PROFESSIONAL_TEXT}</Copy>
       {done && <>
-        <Copy>{done.replayed ? 'Demande déjà déposée : c’est le même ticket d’assistance. Aucune donnée n’a été effacée à ce stade.' : 'Demande d’effacement enregistrée : un ticket d’assistance est ouvert. Aucune donnée n’a été effacée à ce stade.'}</Copy>
-        <Copy kind="muted">Ticket {ticketLabels[done.status]}.</Copy>
-        <Action secondary label="Voir le ticket d’assistance" onPress={() => ticket(done.ticket_id)} />
+        <Copy>{done.replayed ? 'Demande déjà déposée et transmise à l’assistance. Aucune donnée n’a été effacée à ce stade.' : 'Demande d’effacement enregistrée et transmise à l’assistance. Aucune donnée n’a été effacée à ce stade.'}</Copy>
+        <Copy kind="muted">État de la demande d’assistance : {ticketLabels[done.status]}.</Copy>
+        <Action secondary label="Voir la demande d’assistance" onPress={() => ticket(done.ticket_id)} />
       </>}
       <LabeledSwitch label="Je demande la suppression de mon compte et de mes données personnelles" value={confirmed} disabled={sending} onValueChange={setConfirmed} />
       {erasureError && <Copy kind="error">{erasureError}</Copy>}

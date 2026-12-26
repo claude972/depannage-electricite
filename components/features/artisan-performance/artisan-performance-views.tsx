@@ -60,9 +60,9 @@ function Basis({ report, measuredPunctuality = false }: { report: ArtisanPerform
         <p>
           Période : {periodLabel(report.period.current_start)}, comparée à{" "}
           {periodLabel(report.period.previous_start)} (mois calendaires de votre appareil, début
-          inclus, fin exclue). Chiffres calculés par le serveur sur l’ensemble de vos dossiers.
+          inclus, fin exclue). Chiffres calculés sur l’ensemble de vos dossiers.
         </p>
-        {report.limited && <p>Résultat partiel signalé par le serveur.</p>}
+        {report.limited && <p>Résultat partiel : certains dossiers ne sont pas comptés.</p>}
         <ul className={styles.formulaList}>
           {b.revenue && <li>Montant payé : {b.revenue}</li>}
           {b.completed && <li>Interventions terminées : {b.completed}</li>}
@@ -201,7 +201,7 @@ export function LivePerformanceGrid({ perf, since, punctuality }: { perf: Perfor
           <div className={styles.perfTile}>
             <Unavailable
               title="Ponctualité"
-              reason={report.basis.punctuality || "Non calculée par le serveur."}
+              reason={report.basis.punctuality || "Non calculée pour le moment."}
               blocker="mesure de ponctualité non prévue"
             />
           </div>
@@ -215,8 +215,8 @@ export function LivePerformanceGrid({ perf, since, punctuality }: { perf: Perfor
 /** Subtitle of the Performance page, live: server period, never a loaded-cache wording. */
 export function livePerformanceSubtitle(perf: PerformanceHandle): string {
   return perf.phase === "ready" || perf.phase === "empty"
-    ? `Période : ${periodLabel(perf.report.period.current_start)} — chiffres calculés par le serveur.`
-    : "Indicateurs calculés par le serveur sur l’ensemble de vos dossiers.";
+    ? `Période : ${periodLabel(perf.report.period.current_start)}. Chiffres calculés sur l’ensemble de vos dossiers.`
+    : "Indicateurs calculés sur l’ensemble de vos dossiers.";
 }
 
 /** Rating line of the Profile header, live: server rating only. */

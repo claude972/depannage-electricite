@@ -70,7 +70,7 @@ export function retrievedLabel(at: string): string {
 }
 export const COPY = {
   title: "Rayon des offres de missions",
-  intro: "Choisissez une commune de référence et un rayon : le serveur ne vous propose alors que les offres dans ce rayon. Rien n’est filtré dans votre navigateur.",
+  intro: "Choisissez une commune de référence et un rayon : seules les offres situées dans ce rayon vous sont proposées.",
   basis: "Rayon indicatif entre centres de communes : une approximation entre centres de communes, pas une distance de trajet ni une mesure depuis votre position. Votre position n’est jamais utilisée ici.",
   unknownPostal: "Les offres dont le code postal ne permet pas d’identifier une commune unique restent soumises à vos zones postales (rapprochement par code postal uniquement).",
   none: "Aucun rayon enregistré : les offres ne sont pas limitées par distance.",
@@ -78,18 +78,18 @@ export const COPY = {
   noOptions: "Aucune commune de référence n’est disponible pour le moment : le rayon ne peut pas être choisi.",
   loading: "Lecture de votre rayon…",
   loadFailed: "Le rayon n’a pas pu être lu. Réessayez.",
-  forbidden: "Réservé aux comptes artisans : vos droits, vérifiés par le serveur, ne couvrent pas ce réglage.",
+  forbidden: "Réservé aux comptes artisans : votre compte ne donne pas accès à ce réglage.",
   session: "Session expirée : reconnectez-vous.",
   demo: "En démonstration, aucun rayon n’est lu ni enregistré : aucun appel n’est fait, et les offres de démonstration ne sont pas filtrées par distance.",
   pickCommune: "Choisissez une commune de référence dans la liste.",
   bounds: `Le rayon doit être un nombre entier de ${RADIUS_MIN} à ${RADIUS_MAX} km.`,
-  serverBounds: `Le serveur refuse ce réglage : un rayon de ${RADIUS_MIN} à ${RADIUS_MAX} km avec une commune de la liste, ou les deux effacés.`,
+  serverBounds: `Ce réglage n’est pas accepté : il faut un rayon de ${RADIUS_MIN} à ${RADIUS_MAX} km avec une commune de la liste, ou les deux effacés.`,
   conflict: "Votre rayon a changé entre-temps (autre onglet ou appareil) : rien n’est renvoyé automatiquement. Le réglage actuel a été relu.",
-  retry: "L’enregistrement n’est pas confirmé. Réessayez : la même commande sera renvoyée.",
-  restored: "Un réglage envoyé depuis cet onglet n’a pas été confirmé : renvoyez-le (même commande) ou abandonnez-le.",
+  retry: "L’enregistrement n’est pas confirmé. Réessayez : la même demande sera renvoyée.",
+  restored: "Un réglage envoyé depuis cet onglet n’a pas été confirmé : renvoyez-le ou abandonnez-le.",
   storage: "Le stockage de cet onglet est indisponible : rien n’a été envoyé. Sans lui, une réponse perdue ne pourrait pas être renvoyée à l’identique.",
   saved: "Rayon enregistré. Les offres repartent de la première page.",
-  reread: "Réglage relu : voici l’état enregistré par le serveur. L’envoi précédent a pu être pris en compte ou non ; les offres suivent ce réglage.",
+  reread: "Voici le réglage enregistré actuellement. L’envoi précédent a pu être pris en compte ou non ; les offres suivent ce réglage.",
   cleared: "Rayon effacé. Les offres repartent de la première page.",
 } as const;
 export function statusError(status: number, retryAfterS: number | null): string {

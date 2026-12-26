@@ -148,7 +148,7 @@ export default function Dossier() {
     {job&&<>
       <Copy kind="label">{jobStatus(job.status, role)}</Copy>
       <Copy kind="title">{categories[job.category]}</Copy>
-      {owner && <Copy kind="muted" selectable>Numéro de commande · {orderReference(job.id)}</Copy>}
+      {owner && <Copy kind="muted" selectable>Numéro de dossier · {orderReference(job.id)}</Copy>}
       {dossierStep(job.status) >= 0 && <BookingProgress labels={DOSSIER_STEPS} index={dossierStep(job.status)} />}
       {manager && job.site_id && token && <EnterpriseSlaCard id={job.id} siteId={job.site_id} openedAt={job.created_at} token={token} />}
       {amount && <Card><Copy kind="label">{artisan && amount.label === 'À régler' ? 'Règlement attendu' : artisan && amount.label === 'Devis reçu' ? 'Devis envoyé' : amount.label}</Copy><Copy kind="subtitle" selectable>{amount.value}</Copy>
@@ -187,7 +187,7 @@ export default function Dossier() {
         <Copy selectable>{counterpart.full_name?.trim()||'Nom non communiqué'}</Copy>
         {counterpart.phone?.trim()?<Action secondary label={(owner?'Appeler l’artisan · ':'Appeler le client · ')+counterpart.phone.trim()} onPress={()=>call(counterpart.phone!.trim())}/>:<Copy kind="muted">Téléphone non communiqué.</Copy>}
       </Card>}
-      {admin&&<Copy kind="muted" selectable>Numéro de commande · {orderReference(job.id)}</Copy>}
+      {admin&&<Copy kind="muted" selectable>Numéro de dossier · {orderReference(job.id)}</Copy>}
       <Copy kind="subtitle">Détails de l’intervention</Copy>
       <Copy>{job.description}</Copy>
       <Copy kind="muted">Estimation initiale indicative · {euros(job.estimate_min_cents)} à {euros(job.estimate_max_cents)}{job.urgency==='urgent'?', hors majoration d’urgence':''}</Copy>
@@ -201,7 +201,7 @@ export default function Dossier() {
       <Action secondary label="Ouvrir la conversation" onPress={()=>router.push({pathname:'/dossier/messages',params:{id}})}/>
       {!admin&&<Action secondary label="Écrire à l’assistance" onPress={()=>router.push({pathname:'/dossier/assistance',params:{id}})}/>}
       {owner&&['requested','assigned','quoted'].includes(job.status)&&
-        <Action secondary label="Annuler ma demande" disabled={busy} onPress={()=>confirm('Annuler la demande ?', 'Le serveur vérifiera que le dossier peut être annulé.',()=>action({action:'cancel'}))}/>}
+        <Action secondary label="Annuler ma demande" disabled={busy} onPress={()=>confirm('Annuler la demande ?', 'Le dossier sera annulé si son état le permet encore.',()=>action({action:'cancel'}))}/>}
 
       <ReadState loading={ops.loading} error={ops.error} onRetry={ops.reload}/>
       {(artisan || owner) && auth && ops.data && ['assigned','quoted','accepted'].includes(job.status) ? <AppointmentEditor key={'rdv:'+auth.user.id+id} current={ops.data.appointment} busy={busy} save={saveAppointment} viewer={artisan?'artisan':'client'} viewerId={auth.user.id} artisanId={job.artisan_id} clientId={job.client_id} history={ops.data.history} /> : ops.data?.appointment ? <Card><Copy kind="subtitle">Rendez-vous</Copy><Copy selectable>{timestamp(ops.data.appointment.starts_at)} – {timestamp(ops.data.appointment.ends_at)}</Copy>
@@ -258,7 +258,7 @@ export default function Dossier() {
       {!owner && !artisan && token && auth && <AdminDossierPanel id={id} token={token} actor={auth.user.id} status={job.status} artisanId={job.artisan_id ?? null} clientId={job.client_id ?? null} onChanged={data.reload} />}
       {owner && job.status==='requested' && token && data.data?.documents.status==='ok' && <OfferPhotoConsent id={id} token={token} documents={data.data.documents.items} onUploaded={data.reload} />}
       {data.data?.documents.status==='ok'&&data.data.documents.items.length>0&&<Card><Copy kind="subtitle">Pièces du dossier</Copy>
-        <Copy kind="muted">Pièces privées : chaque ouverture demande au serveur un lien signé temporaire, réservé aux participants autorisés. Une pièce déposée n’est jamais remplacée : une nouvelle version apparaît comme une nouvelle pièce datée.</Copy>
+        <Copy kind="muted">Pièces privées : seules les personnes autorisées sur ce dossier peuvent les ouvrir. Une pièce déposée n’est jamais remplacée : une nouvelle version apparaît comme une nouvelle pièce datée.</Copy>
         {data.data.documents.items.map(item=><View key={item.id} style={{gap:4}}>
           <Copy selectable>{item.name}</Copy>
           <Copy kind="muted">{item.mime_type==='application/pdf'?'Document PDF':item.mime_type.startsWith('image/')?'Photo':'Fichier'}{item.created_at?' · ajouté le '+timestamp(item.created_at):''}{item.owner_id?' · par '+(item.owner_id===auth?.user.id?'vous':item.owner_id===job.artisan_id?'l’artisan':item.owner_id===job.client_id?'le client':'un autre participant'):''}</Copy>

@@ -231,6 +231,8 @@ export interface Session {
   /** « Modifier » on a kept booking: replaces the in-memory photos (nothing sent). */
   /** Service booking: POST /api/bookings (idempotent key), never the legacy route. */
   confirmBooking(): Promise<boolean>;
+  /** The kept booking was sent without a usable answer: it may already be recorded. */
+  bookingUncertain: boolean;
   /** Cancels the current card-hold attempt on the server (releases it); the draft stays. */
   cancelBooking(requestId?: string): Promise<boolean>;
   /** Card hold: server finalize for this key (never inferred from a return URL). */

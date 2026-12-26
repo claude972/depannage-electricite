@@ -73,7 +73,7 @@ function Live({ interventionId, role, photos, context, api, store = tabStore, ne
           <p className={styles.error}>{state.error}</p>
           {state.pending && (
             <button type="button" className={styles.button} disabled={state.busy} onClick={() => void ctrl.current?.retry()} data-photo-review-retry="">
-              {state.busy ? "Envoi…" : "Réessayer la même commande"}
+              {state.busy ? "Envoi…" : "Réessayer la même demande"}
             </button>
           )}
         </div>

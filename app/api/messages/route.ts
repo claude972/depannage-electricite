@@ -7,6 +7,7 @@ import {
   dbError,
 } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
+import { refuseBlockedAuthor } from "@/lib/features/messages/safety";
 import { MessageHistoryError, messageHistoryQuery, readMessageHistory } from "@/lib/features/messages/history";
 export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -35,6 +36,7 @@ export async function POST(request: Request) {
       p_body: data.body,
       p_command_id: data.command_id,
     });
+    refuseBlockedAuthor(error);
     dbError(error);
     return Response.json({ message: result }, { status: 201 });
   } catch (error) {

@@ -1,0 +1,86 @@
+.menu {
+  margin-top: 4px;
+}
+.panel {
+  display: grid;
+  gap: 14px;
+  max-width: 420px;
+  margin-top: 6px;
+  padding: 15px;
+  border: 1px solid var(--ui-border, var(--line));
+  border-radius: 7px;
+  background: var(--ui-card, white);
+  color: var(--ui-text, var(--text));
+}
+.panel h3 {
+  margin: 0;
+  font-size: 15px;
+}
+.panel form {
+  display: grid;
+  gap: 12px;
+}
+.panel p {
+  margin: 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.panel select,
+.panel textarea {
+  width: 100%;
+  min-height: 44px;
+  font-size: 16px;
+}
+.actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 9px;
+}
+.done {
+  margin: 6px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.blocked {
+  margin: 12px 25px 0;
+  padding: 12px 15px;
+  color: var(--ui-text, var(--text));
+  border: 1px solid var(--ui-border, var(--line));
+  border-radius: 7px;
+}
+.blocked h3 {
+  margin: 0;
+  font-size: 14px;
+}
+.blocked p {
+  margin: 4px 0 0;
+  font-size: 13px;
+  line-height: 1.6;
+}
+.blocked ul {
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.blocked li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 4px 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+/* Notes under the thread, aligned with the message field. */
+.note.note {
+  margin: 0;
+  padding: 0 17px 12px;
+}
+.refused.refused {
+  margin: 12px 17px 17px;
+}
+@media (max-width: 760px) {
+  .blocked {
+    margin-inline: 18px;
+  }
+}

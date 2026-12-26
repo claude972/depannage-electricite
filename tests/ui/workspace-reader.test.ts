@@ -1,7 +1,8 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { ApiRequestError, parseApiBody } from "../../components/app/api";
-import { createWorkspaceReader, INVALID_WORKSPACE_MESSAGE, loadInitialWorkspace, validateWorkspace } from "../../components/app/workspace-reader";
+import { readFileSync } from "node:fs";
+import { ApiRequestError, outcomeUnknown, parseApiBody } from "../../components/app/api";
+import { createWorkspaceReader, INVALID_WORKSPACE_MESSAGE, loadInitialWorkspace, shownError, validateWorkspace } from "../../components/app/workspace-reader";
 import { createRefreshCoordinator } from "../../components/app/workspace-refresh";
 import { decideDetail } from "../../components/app/detail-resolution";
 import type { Workspace } from "../../components/app/types";
@@ -214,4 +215,32 @@ test("artisan workspace with REDACTED offers (available_missions: no client, add
 
 test("an intervention with an unknown status is rejected (status set = DB check constraint)", () => {
   assert.equal(validateWorkspace(valid({ interventions: [{ id: "i1", status: "teleported" }] })).ok, false);
+});
+
+test("p8.1 : l’erreur d’une action survit à une relecture réussie ; seule l’erreur de lecture est effacée", async () => {
+  const lost = new ApiRequestError(0, "La connexion a été interrompue avant la réponse.");
+  const screen = { action: lost.message, read: "ancienne erreur de lecture" };
+  let seq = 0;
+  const read = createWorkspaceReader({
+    api: () => Promise.resolve(valid()),
+    nextSeq: () => ++seq,
+    currentSeq: () => seq,
+    expectedUser: () => USER,
+    apply: () => {},
+    signOut: () => {},
+    setError: (m) => { screen.read = m; },
+  });
+  assert.deepEqual(await read(), { kind: "loaded" });
+  assert.equal(shownError(screen.action, screen.read), lost.message);
+  assert.equal(shownError("Action.", "Lecture."), "Action. Lecture.");
+  assert.equal(shownError("Même texte.", "Même texte."), "Même texte.");
+  assert.equal(shownError("", ""), "");
+  // The shell gives the reader its own state, never the one of the actions.
+  assert.match(readFileSync("components/courant-app.tsx", "utf8"), /setError: setReadError,\s*\}\)\(\)/);
+});
+
+test("issue inconnue : réponse perdue ou panne du service, jamais un refus explicite", () => {
+  for (const status of [0, 500, 502, 503]) assert.equal(outcomeUnknown(new ApiRequestError(status, "x")), true, String(status));
+  for (const status of [400, 401, 403, 409, 422, 429]) assert.equal(outcomeUnknown(new ApiRequestError(status, "x")), false, String(status));
+  assert.equal(outcomeUnknown(new Error("refus local")), false);
 });

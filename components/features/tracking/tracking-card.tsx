@@ -167,7 +167,7 @@ function CardBody({ state, unavailableMessage, scope, client, demo, onNavigate, 
             <span>Arrivée estimée</span>
             <strong>vers {hm(eta.arrivalAt)}</strong>
             <small>
-              Durée {eta.durationMin} min · {eta.distanceKm} km par la route · calculée à {hm(eta.calculatedAt)} · hors trafic temps réel, sans
+              Durée {eta.durationMin} min · {eta.distanceKm} km par la route · calculée à {hm(eta.calculatedAt)} · sans tenir compte de la circulation, sans
               garantie
             </small>
             <small>Source : {shownRoute!.source}</small>

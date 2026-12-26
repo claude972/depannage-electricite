@@ -23,6 +23,8 @@ export class ApiRequestError extends Error {
     if (details?.json) this.json = true;
   }
 }
+/** No usable answer to a command: it may have been recorded or not, only a re-read tells. */
+export const outcomeUnknown = (error: unknown): boolean => error instanceof ApiRequestError && (error.status === 0 || error.status >= 500);
 type Fetcher = (input: string, init: RequestInit) => Promise<Response>;
 // Interprets a server response. A 2xx with a body that is not a JSON object is NOT a success
 // (proxy pages, HTML errors, truncated bodies): the caller must re-read before assuming anything.
@@ -90,7 +92,7 @@ export async function api<T>(
       0,
       verb === "GET"
         ? "Connexion indisponible. Vérifiez votre réseau puis rechargez les données."
-        : "La connexion a été interrompue avant la réponse du serveur. L’action a pu être enregistrée : rechargez le dossier pour vérifier son état avant de réessayer.",
+        : "La connexion a été interrompue avant la réponse. L’action a pu être enregistrée : rechargez le dossier pour vérifier son état avant de réessayer.",
     );
   }
   const text = await response.text().catch(() => "");

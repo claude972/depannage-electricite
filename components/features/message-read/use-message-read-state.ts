@@ -2,13 +2,16 @@
 // SYS-04 / M62 — read state of ONE thread for the current account. Reads in batches of 100 on open,
 // on window focus and on demand (never polling); guarded on account (uid + generation) + thread:
 // a change aborts the in-flight reads and late replies are dropped. Never any call in demo.
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, type RefObject } from "react";
 import { MESSAGES_READ_EVENT, chunks, postReadState, statusFor, threadIds, type Context, type ReadMessage, type ReadStatus } from "./model";
 
 export type MessageReadState = {
   statusOf: (messageId: string) => ReadStatus;
   canMarkRead: boolean;
-  markRead: () => Promise<void>;
+  /** Received messages the server says are not read, in the order of the thread. */
+  unread: string[];
+  /** `only`: restricts the confirmation to these messages (those really on screen). */
+  markRead: (only?: readonly string[]) => Promise<void>;
   refresh: () => void;
   error: string | null;
   loading: boolean;
@@ -90,13 +93,14 @@ export function useMessageReadState({ context, interventionId, messages, demo, f
     return m && uid && m.author_id.toLowerCase() !== uid.toLowerCase() && map.get(id) === false;
   });
 
-  const markRead = async () => {
+  const markRead = async (only?: readonly string[]) => {
     const at = scope, thread = interventionId;
-    if (!at || !thread || marking.current || !unread.length) return;
+    const chosen = only ? unread.filter((id) => only.includes(id)) : unread;
+    if (!at || !thread || marking.current || !chosen.length) return;
     marking.current = true;
     setStatus((s) => ({ ...s, scope: at, marking: true, error: null }));
     try {
-      for (const batch of chunks(unread)) {
+      for (const batch of chunks(chosen)) {
         const rows = await postReadState(f(), "mark_read", thread, batch);
         if (currentScope() !== at) return;
         if (rows === "unavailable") {
@@ -123,6 +127,7 @@ export function useMessageReadState({ context, interventionId, messages, demo, f
   return {
     statusOf,
     canMarkRead: Boolean(scope) && !st.unavailable && unread.length > 0 && !st.marking,
+    unread,
     markRead,
     refresh,
     error: st.error,
@@ -130,4 +135,45 @@ export function useMessageReadState({ context, interventionId, messages, demo, f
     marking: st.marking,
     unavailable: Boolean(st.unavailable),
   };
+}
+
+/** p2.1 — « Lu » is shown to the other person: a received message is confirmed only once its end
+ *  ([data-message-end]) has really been on screen, in a visible tab, for a moment. A thread opened
+ *  below the fold, an older message above the visible part or a background tab confirms nothing;
+ *  « Marquer comme lus » stays available for those. A failure waits for an explicit retry. */
+export function useReadWhenShown(list: RefObject<HTMLElement | null>, state: MessageReadState, dwellMs = 500) {
+  const latest = useRef(state);
+  latest.current = state;
+  const waiting = state.unread.join(",");
+  const paused = Boolean(state.error) || state.unavailable;
+  useEffect(() => {
+    if (!waiting || paused || !list.current || typeof IntersectionObserver !== "function") return;
+    const unread = new Set(waiting.split(","));
+    const shown = new Set<string>();
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const settle = () => {
+      clearTimeout(timer);
+      if (document.visibilityState !== "visible" || !shown.size) return;
+      timer = setTimeout(() => {
+        if (document.visibilityState === "visible" && shown.size) void latest.current.markRead([...shown]);
+      }, dwellMs);
+    };
+    const observer = new IntersectionObserver((entries) => {
+      for (const entry of entries) {
+        const id = (entry.target as HTMLElement).dataset.messageEnd ?? "";
+        if (entry.isIntersecting) shown.add(id);
+        else shown.delete(id);
+      }
+      settle();
+      // The floating navigation of the phone covers the bottom of the screen.
+    }, { rootMargin: "0px 0px -80px 0px" });
+    for (const end of list.current.querySelectorAll<HTMLElement>("[data-message-end]"))
+      if (unread.has(end.dataset.messageEnd ?? "")) observer.observe(end);
+    document.addEventListener("visibilitychange", settle);
+    return () => {
+      clearTimeout(timer);
+      observer.disconnect();
+      document.removeEventListener("visibilitychange", settle);
+    };
+  }, [waiting, paused, list, dwellMs]);
 }

@@ -198,7 +198,7 @@ function CenterBody({ state, unavailableMessage, scope, client, demo, onNavigate
           {!demo && <button type="button" className="button outline" aria-label="Recharger les notifications" onClick={reload}><Icon name="refresh" size={18} /></button>}
         </div>
       </div>
-      <p className={styles.summary}>Les notifications de vos dossiers se consultent dans cet espace. Les canaux externes et leur état figurent dans les préférences.</p>
+      <p className={styles.summary}>Les notifications de vos dossiers se lisent ici. Les autres moyens de vous prévenir sont indiqués dans « Préférences ».</p>
       {showPreferences && <PreferencesPanel client={client} demo={demo?.preferences} writable={writable} context={context} onClose={() => setShowPreferences(false)} />}
       {list.status === "loading" && list.items.length === 0 && <Loader label="Chargement des notifications…" />}
       {list.status === "error" && (

@@ -45,10 +45,10 @@ function Inner({ scope, client, demo, onNavigate }: PlatformOperatorsViewProps) 
   }, [busy, mfaRequired, demo, list, me]);
   if (me.loading && !me.data) return <Loading label="Chargement des droits…" />;
   if (me.error && !me.data) return <ErrorBox message={me.error} onRetry={me.reload} />;
-  if (!me.data?.super_admin) return <div className="forbidden"><strong>Gestion des opérateurs réservée aux super administrateurs.</strong><p>Vos droits actuels : {me.data?.scopes.length ? me.data.scopes.map((s) => SCOPE_LABELS[s]).join(", ") : "aucun scope plateforme"}.</p></div>;
+  if (!me.data?.super_admin) return <div className="forbidden"><strong>Gestion des opérateurs réservée aux super administrateurs.</strong><p>Vos droits actuels : {me.data?.scopes.length ? me.data.scopes.map((s) => SCOPE_LABELS[s]).join(", ") : "aucun droit sur la plateforme"}.</p></div>;
   return (
     <div className={styles.view} data-module="platform-operations" data-platform-view="operators">
-      <div className={styles.head}><div><h2>Opérateurs de plateforme</h2><p>Chaque droit est un scope explicite accordé côté serveur, distinct du rôle super administrateur et des organisations clientes. La visibilité d’un menu ne confère aucun droit.</p></div></div>
+      <div className={styles.head}><div><h2>Opérateurs de plateforme</h2><p>Chaque droit est accordé un par un. Il est distinct du rôle de super administrateur et des organisations clientes. Voir un menu ne donne aucun droit.</p></div></div>
       {!scope.authority.canWrite && <ReadOnly reason={scope.authority.reason} />}
       {demo && <p className={styles.alert}>{DEMO_NOTE}</p>}
       {message && <p className={message.kind === "ok" ? styles.success : styles.error} role={message.kind === "ok" ? "status" : "alert"}>{message.text}</p>}
@@ -56,13 +56,13 @@ function Inner({ scope, client, demo, onNavigate }: PlatformOperatorsViewProps) 
         setMfaRequired(false);
         setMessage({ kind: "ok", text: "Identité vérifiée. Vous pouvez confirmer à nouveau l’action." });
       }} />}
-      <Panel title="Scopes accordés" intro={`Super administrateurs actifs : ${me.data.super_admin_count ?? "—"}. Un super administrateur détient tout implicitement et ne reçoit aucun scope.`}
+      <Panel title="Droits accordés" intro={`Super administrateurs actifs : ${me.data.super_admin_count ?? "—"}. Un super administrateur a déjà tous les droits : il n’en reçoit aucun ici.`}
         action={<div className={styles.toolbar}><label>Statut<select value={status} onChange={(e) => { setStatus(e.target.value as typeof status); setCursors([null]); }}><option value="">Tous</option><option value="active">Actifs</option><option value="revoked">Révoqués</option></select></label></div>}>
-        <GrantTable list={list} canWrite={canWrite} busy={busy || mfaRequired} onNavigate={onNavigate} onRevoke={(grant) => act(() => client.command.revoke({ grant_id: grant.id, note: "" }), "Scope révoqué ; l’historique est conservé.")} />
+        <GrantTable list={list} canWrite={canWrite} busy={busy || mfaRequired} onNavigate={onNavigate} onRevoke={(grant) => act(() => client.command.revoke({ grant_id: grant.id, note: "" }), "Droit retiré ; l’historique est conservé.")} />
         {list.data && <Pager page={list.data.page} canPrev={cursors.length > 1} onPrev={() => setCursors((c) => c.slice(0, -1))} onNext={() => list.data?.page.next_cursor && setCursors((c) => [...c, list.data!.page.next_cursor])} />}
       </Panel>
-      {canWrite && <GrantForm busy={busy || mfaRequired} grants={list.data?.grants ?? []} onSubmit={(input) => act(() => client.command.grant(input), "Scope accordé et audité.")} />}
-      {canWrite && <SuperAdminForm busy={busy || mfaRequired} selfId={scope.userId} onSubmit={(input) => act(() => client.command.setSuperAdmin(input), input.enabled ? "Compte promu super administrateur ; ses scopes ont été révoqués." : "Statut super administrateur retiré.")} />}
+      {canWrite && <GrantForm busy={busy || mfaRequired} grants={list.data?.grants ?? []} onSubmit={(input) => act(() => client.command.grant(input), "Droit accordé et inscrit au journal.")} />}
+      {canWrite && <SuperAdminForm busy={busy || mfaRequired} selfId={scope.userId} onSubmit={(input) => act(() => client.command.setSuperAdmin(input), input.enabled ? "Compte promu super administrateur ; ses droits accordés un par un ont été retirés." : "Statut super administrateur retiré.")} />}
     </div>
   );
 }
@@ -89,9 +89,9 @@ function GrantTable({ list, canWrite, busy, onRevoke, onNavigate }: { onNavigate
   const [confirm, setConfirm] = useState<string | null>(null);
   if (list.loading && !list.data) return <Loading />;
   if (list.error && !list.data) return <ErrorBox message={list.error} onRetry={list.reload} />;
-  if (!list.data?.grants.length) return <EmptyState title="Aucun scope pour ce filtre">Accordez un scope ci-dessous pour habiliter un opérateur sans lui donner le rôle super administrateur.</EmptyState>;
+  if (!list.data?.grants.length) return <EmptyState title="Aucun droit pour ce filtre">Accordez un droit ci-dessous pour habiliter un opérateur sans lui donner le rôle super administrateur.</EmptyState>;
   return (
-    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.srOnly}>Scopes des opérateurs</caption>
+    <div className={styles.tableWrap}><table className={styles.table}><caption className={styles.srOnly}>Droits des opérateurs</caption>
       <thead><tr><th>Compte</th><th>Scope</th><th>Statut</th><th>Accordé</th><th>Révoqué</th>{canWrite && <th>Action</th>}</tr></thead>
       <tbody>{list.data.grants.map((g) => (
         <tr key={g.id}>
@@ -111,10 +111,10 @@ function GrantForm({ busy, grants, onSubmit }: { busy: boolean; grants: Operator
   // Information only, from the grants the server already listed; the database decides what a combination allows.
   const writeWithoutRead = UUID_RE.test(userId.trim()) && writeScopeWithoutRead(grants, userId, scopeKey_);
   return (
-    <Panel title="Accorder un scope" intro="Le compte reste dans son rôle actuel ; seul le scope choisi est ajouté. Un super administrateur ne peut pas recevoir de scope.">
+    <Panel title="Accorder un droit" intro="Le compte reste dans son rôle actuel ; seul le droit choisi est ajouté. Un super administrateur a déjà tous les droits.">
       <form className={styles.form} noValidate onSubmit={(e) => { e.preventDefault(); const next: Record<string, string> = {}; if (!UUID_RE.test(userId.trim())) next.userId = "Identifiant de compte invalide."; if (note.length > 500) next.note = "500 caractères au plus."; setErrors(next); if (!Object.keys(next).length) onSubmit({ user_id: userId.trim().toLowerCase(), scope: scopeKey_, note: note.trim() }); }}>
         <Field label="Identifiant du compte" hint="UUID du profil, tel qu’affiché dans l’annuaire." error={errors.userId}><input value={userId} onChange={(e) => setUserId(e.target.value)} autoComplete="off" aria-invalid={Boolean(errors.userId)} /></Field>
-        <Field label="Scope" hint={SCOPE_DESCRIPTIONS[scopeKey_]}><select value={scopeKey_} onChange={(e) => setScope(e.target.value as PlatformScopeKey)}>{PLATFORM_SCOPES.map((s) => <option key={s} value={s}>{SCOPE_LABELS[s]}</option>)}</select></Field>
+        <Field label="Droit" hint={SCOPE_DESCRIPTIONS[scopeKey_]}><select value={scopeKey_} onChange={(e) => setScope(e.target.value as PlatformScopeKey)}>{PLATFORM_SCOPES.map((s) => <option key={s} value={s}>{SCOPE_LABELS[s]}</option>)}</select></Field>
         {writeWithoutRead && <p className={`${styles.alert} ${styles.full}`} role="note">{WRITE_WITHOUT_READ_WARNING}</p>}
         <Field label="Note (facultative)" error={errors.note} full><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
         <div className={`${styles.actions} ${styles.full}`}><button type="submit" className={`${styles.button} ${styles.primary}`} disabled={busy}>Accorder</button></div>
@@ -132,7 +132,7 @@ function SuperAdminForm({ busy, selfId, onSubmit }: { busy: boolean; selfId: str
         <Field label="Décision"><select value={enabled ? "grant" : "revoke"} onChange={(e) => { setEnabled(e.target.value === "grant"); setConfirm(false); }}><option value="grant">Promouvoir super administrateur</option><option value="revoke">Retirer le statut</option></select></Field>
         {!enabled && <Field label="Rôle restitué"><select value={restore} onChange={(e) => setRestore(e.target.value as "client" | "manager")}><option value="client">Particulier</option><option value="manager">Gestionnaire</option></select></Field>}
         <Field label="Note (facultative)" full><input value={note} onChange={(e) => setNote(e.target.value)} maxLength={500} /></Field>
-        {confirm && <p className={`${styles.alert} ${styles.full}`} role="status">Confirmez : {enabled ? "ce compte obtiendra tous les droits de la plateforme et ses scopes seront révoqués." : "ce compte perdra tous les droits de super administrateur."}</p>}
+        {confirm && <p className={`${styles.alert} ${styles.full}`} role="status">Confirmez : {enabled ? "ce compte obtiendra tous les droits de la plateforme et ses droits accordés un par un seront retirés." : "ce compte perdra tous les droits de super administrateur."}</p>}
         <div className={`${styles.actions} ${styles.full}`}><button type="submit" className={`${styles.button} ${confirm ? styles.destructive : ""}`} disabled={busy}>{confirm ? "Confirmer" : "Continuer"}</button>{confirm && <button type="button" className={styles.button} onClick={() => setConfirm(false)}>Annuler</button>}</div>
       </form>
     </Panel>

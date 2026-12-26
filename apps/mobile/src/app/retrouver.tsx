@@ -9,7 +9,7 @@ export default function FindRequests() {
   const router = useRouter();
   return <Screen top footer={<PublicTabs />}>
     <Copy kind="title">Activité</Copy>
-    <Copy>Connectez-vous à votre compte par e-mail pour retrouver une intervention avec son numéro de commande.</Copy>
+    <Copy>Connectez-vous à votre compte par e-mail pour retrouver une intervention avec son numéro de dossier.</Copy>
     {session?.user.email_confirmed_at
       ? <Action label="Voir mes interventions" onPress={() => router.push('/interventions')} />
       : session

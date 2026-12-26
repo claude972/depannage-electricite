@@ -161,7 +161,7 @@ function ClientRequest({ actor, token, profile }: { actor: string; token: string
     const id = draft.value.confirmedId;
     return <Screen>
       <Copy kind="title">Votre demande est transmise</Copy>
-      <Copy>Numéro de commande</Copy>
+      <Copy>Numéro de dossier</Copy>
       <Copy kind="label" selectable>{orderReference(id)}</Copy>
       {draft.error && <ReadState loading={false} error={draft.error} onRetry={draft.retry} />}
       {draft.value.confirmedPhoto && <BookingPhotoReceipt id={id} token={token} photo={draft.value.confirmedPhoto} onSent={() => draft.update(() => ({ intent: null, confirmedId: id }))} />}

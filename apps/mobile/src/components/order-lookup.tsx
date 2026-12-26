@@ -20,7 +20,7 @@ export function OrderLookup() {
     if (active.current) return;
     const reference = parseOrderReference(input);
     if (!reference) {
-      setError('Saisissez un numéro de commande, par exemple INT-1A2B3C.');
+      setError('Saisissez un numéro de dossier, par exemple INT-1A2B3C.');
       return;
     }
     const controller = new AbortController();
@@ -51,8 +51,8 @@ export function OrderLookup() {
   }
 
   return <Card>
-    <Copy kind="subtitle">Retrouver une commande</Copy>
-    <Field label="Numéro de commande" placeholder="INT-1A2B3C" value={input} onChangeText={value => {
+    <Copy kind="subtitle">Retrouver un dossier</Copy>
+    <Field label="Numéro de dossier" placeholder="INT-1A2B3C" value={input} onChangeText={value => {
       active.current?.abort();
       active.current = null;
       setBusy(false);
@@ -62,11 +62,11 @@ export function OrderLookup() {
     }} autoCapitalize="characters" autoCorrect={false} maxLength={20} returnKeyType="search" onSubmitEditing={() => void search()} />
     <Action secondary disabled={busy} label={busy ? 'Recherche…' : 'Rechercher'} onPress={() => void search()} />
     {error && <Copy kind="error">{error}</Copy>}
-    {orders?.length === 0 && <Copy kind="muted">Aucune commande de ce numéro dans votre compte.</Copy>}
+    {orders?.length === 0 && <Copy kind="muted">Aucun dossier avec ce numéro dans votre compte.</Copy>}
     {orders?.map(order => <Card key={order.id}>
       <Copy kind="label">{orderReference(order.id)}</Copy>
       <Copy>{categories[order.category]} · {order.city} · {jobStatus(order.status, 'client')}</Copy>
-      <Action label="Ouvrir la commande" onPress={() => router.push({ pathname: '/dossier/[id]', params: { id: order.id } })} />
+      <Action label="Ouvrir le dossier" onPress={() => router.push({ pathname: '/dossier/[id]', params: { id: order.id } })} />
     </Card>)}
   </Card>;
 }

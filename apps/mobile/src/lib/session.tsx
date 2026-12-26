@@ -70,7 +70,7 @@ async function signOutOthers() {
 
 export async function findMyOrders(input: string, signal: AbortSignal) {
   const reference = parseOrderReference(input);
-  if (!reference) throw new Error('Saisissez un numéro de commande, par exemple INT-1A2B3C.');
+  if (!reference) throw new Error('Saisissez un numéro de dossier, par exemple INT-1A2B3C.');
   if (!supabase) throw new Error('L’environnement mobile n’est pas configuré.');
   // The same invoker RPC as the Web search limits results to auth.uid() and the client role.
   const { data, error } = await supabase.rpc('client_intervention_search', {

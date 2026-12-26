@@ -44,8 +44,12 @@ import { PHOTO_CAPTION_MAX, PHOTO_COPY, newSendId, openPhoto, sendPhotoMessage, 
 import { TAX_RATE_HINT, TAX_RATE_OPTIONS, TAX_RATE_PLACEHOLDER, TAX_RATE_REQUIRED, parseTaxRateInput, type TaxRate } from "./tax-rate";
 import { Empty, Field, ConfirmAction, Unavailable } from "./ui";
 import { ReviewEstimate } from "../features/indicative-prices/indicative-range";
-import { useMessageReadState } from "../features/message-read/use-message-read-state";
+import { useMessageReadState, useReadWhenShown } from "../features/message-read/use-message-read-state";
 import { MessageReadBadge, MessageReadControl } from "../features/message-read/message-read-control";
+import { BlockedPeople, MessageSafetyMenu } from "../features/message-safety/message-safety";
+import safetyStyles from "../features/message-safety/message-safety.module.css";
+import { useMessageSafety } from "../features/message-safety/use-message-safety";
+import { SAFETY_COPY, USAGE_RULES_PATH } from "../../shared/message-safety";
 import { useWarrantyHistory } from "../features/warranty-corrective/use-warranty-history";
 import { siteAddressParts } from "./site-address";
 import { RecordedTerms } from "../features/warranty-policy/recorded-terms";
@@ -960,7 +964,9 @@ export function MessageCenter({
   // The compose draft belongs to ONE identity + dossier: switching never carries A's text to B.
   const threadKey = historyKey(profileId, id);
   const [draft, setDraft] = useState<ComposeDraft>({ key: threadKey, text: "" });
-  const sendIntent = useRef<{ thread: string; text: string; id: string } | null>(null);
+  /** `draft`: the text exactly as typed, to clear it once the thread shows the message (p8.o2). */
+  const sendIntent = useRef<{ thread: string; text: string; id: string; draft: string } | null>(null);
+  const [confirmedLate, setConfirmedLate] = useState("");
   const body = draftText(draft, threadKey);
   const setBody = (text: string) => setDraft({ key: threadKey, text });
   const history = useMessageHistory(live, profileId, id, fetchHistory);
@@ -993,6 +999,31 @@ export function MessageCenter({
   // disabled and makes no call. Labels come from the server state only.
   const readActive = live && Boolean(context) && Boolean(id) && Boolean(target) && !unavailable;
   const readState = useMessageReadState({ context: context ?? NO_READ_CONTEXT, interventionId: readActive ? id : null, messages: rows, demo: !readActive });
+  const listRef = useRef<HTMLDivElement>(null);
+  useReadWhenShown(listRef, readState);
+  // Report a message, block a person: same conditions as the read state (live, authorised thread).
+  const safety = useMessageSafety({ context: context ?? NO_READ_CONTEXT, threadId: readActive ? id : null, lastMessageId: rows.at(-1)?.id ?? null, fetcher: photoFetch });
+  const writingBlocked = safety.safety?.writing_blocked === true;
+  // The conversation opens on its latest message and follows arrivals, unless the person scrolled up.
+  const pinned = useRef(true);
+  useEffect(() => {
+    pinned.current = true;
+  }, [threadKey]);
+  // Keyed on the LATEST message: older messages loaded on request must stay where they appear.
+  const latestId = rows.at(-1)?.id ?? null;
+  useEffect(() => {
+    const list = listRef.current;
+    if (list && pinned.current) list.scrollTop = list.scrollHeight;
+  }, [threadKey, latestId]);
+  // p8.o2: the reply of a send was lost, but the thread now shows that very message (its id is the
+  // intention key): it did leave, so the draft must not invite to send it again.
+  const arrived = rows.some((m) => m.id === sendIntent.current?.id) ? sendIntent.current : null;
+  useEffect(() => {
+    if (!arrived || busy || sendIntent.current !== arrived) return;
+    sendIntent.current = null;
+    setDraft((d) => clearSentDraft(d, arrived.thread, arrived.draft));
+    setConfirmedLate(arrived.thread);
+  }, [arrived, busy]);
   const threadsRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const list = threadsRef.current;
@@ -1048,7 +1079,14 @@ export function MessageCenter({
                 load={loadOperations}
               />
             )}
-            <div className="message-history" aria-live="polite" aria-busy={h.status === "loading"}>
+            {readActive && <BlockedPeople control={safety} />}
+            <div
+              className="message-history"
+              ref={listRef}
+              onScroll={(e) => { const el = e.currentTarget; pinned.current = el.scrollHeight - el.scrollTop - el.clientHeight < 80; }}
+              aria-live="polite"
+              aria-busy={h.status === "loading"}
+            >
               {history.enabled && offersOlder(h) && (
                 <button
                   type="button"
@@ -1100,8 +1138,11 @@ export function MessageCenter({
                     </span>
                     {m.body && <p>{m.body}</p>}
                     {m.attachment_id && (photos && context ? <PhotoView key={`${threadKey}|${m.id}`} messageId={m.id} context={context} fetchImpl={photoFetch} /> : <p className="form-note">Photo jointe</p>)}
-                    <small>{date(m.created_at)}</small>
+                    <small data-message-end={m.id.toLowerCase()}>{dateTime(m.created_at)}</small>
                     <MessageReadBadge status={readState.statusOf(m.id)} own={m.author_id === profileId} />
+                    {readActive && m.author_id !== profileId && (
+                      <MessageSafetyMenu control={safety} message={m} label={`message du ${dateTime(m.created_at)}`} />
+                    )}
                   </div>
                 ))
               ) : firstLoad ? null : (
@@ -1115,7 +1156,13 @@ export function MessageCenter({
                 {readOnlyReason || "Lecture seule : vos droits sur ce dossier ne permettent pas d’envoyer de message."}
               </p>
             )}
-            {!unavailable && writable && !(history.enabled && !listed && !h.loaded) && (
+            {!unavailable && writable && writingBlocked && (
+              <p className={`inline-note ${safetyStyles.refused}`} role="status" data-message-writing-blocked>{SAFETY_COPY.writingBlocked}</p>
+            )}
+            {!unavailable && confirmedLate === threadKey && (
+              <p className={`form-note ${safetyStyles.note}`} role="status" data-message-confirmed>Votre message est bien parti.</p>
+            )}
+            {!unavailable && writable && !writingBlocked && !(history.enabled && !listed && !h.loaded) && (
             <form
               className="message-compose"
               onSubmit={(e) => {
@@ -1128,14 +1175,15 @@ export function MessageCenter({
                   const known = sendIntent.current;
                   const commandId = known && known.thread === sentKey && known.text === text ? known.id : typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "";
                   if (!commandId) return;
-                  sendIntent.current = { thread: sentKey, text, id: commandId };
+                  sendIntent.current = { thread: sentKey, text, id: commandId, draft: sentText };
+                  setConfirmedLate("");
                   void onSubmit(id, text, commandId).then((saved) => {
                     // Clear only the draft that was sent (same thread, unchanged since); text typed
                     // during the request is kept; on failure the draft stays as is.
                     if (saved) {
                       if (sendIntent.current?.id === commandId) sendIntent.current = null;
                       setDraft((d) => clearSentDraft(d, sentKey, sentText));
-                    }
+                    } else safety.reload(); // refused: perhaps blocked meanwhile
                   });
                 }
               }}
@@ -1162,7 +1210,12 @@ export function MessageCenter({
               </button>
             </form>
             )}
-            {!unavailable && writable && photos && context && (
+            {readActive && writable && !writingBlocked && (
+              <p className={`form-note ${safetyStyles.note}`} data-message-rule="">
+                {SAFETY_COPY.rule} <a href={USAGE_RULES_PATH} target="_blank" rel="noreferrer">{SAFETY_COPY.ruleLink}</a>
+              </p>
+            )}
+            {!unavailable && writable && !writingBlocked && photos && context && (
               <PhotoCompose
                 key={`${threadKey}|${context.generation()}`}
                 interventionId={id}
@@ -1765,7 +1818,7 @@ export function ProfileForm({
         />
       </Field>
       <p className="form-note">
-        Ce formulaire modifie vos coordonnées. Vos droits d’accès restent inchangés.
+        Ce formulaire modifie seulement vos coordonnées.
       </p>
       <button className="button primary" disabled={busy} type="submit">
         {busy ? "Enregistrement…" : "Enregistrer les informations"}

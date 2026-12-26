@@ -5,7 +5,9 @@ import { Action, Card, Copy, ReadState, Screen, usePalette } from '@/components/
 import { api, ApiFailure } from '@/lib/api';
 import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
 import { useSession } from '@/lib/session';
-import { mergeNotificationPage, notificationDestination, notificationMarkSchema, notificationPageSchema, type NativeNotification, type NativeNotificationPage } from '@/lib/notification-contract';
+import { mergeNotificationPage, notificationComplete, notificationDestination, notificationMarkSchema, notificationOpenLabel, notificationPageSchema, type NativeNotification, type NativeNotificationPage } from '@/lib/notification-contract';
+import { timestamp } from '@/lib/contracts';
+import { notificationLabel } from '../../../../shared/notification-labels';
 
 export default function Notifications() {
   const { session } = useSession();
@@ -92,11 +94,12 @@ function NotificationList({ token }: { token: string }) {
     {rows.map(item => {
       const destination = notificationDestination(item);
       return <Card key={item.id}>
+        <Copy kind="label">{notificationLabel(item)}</Copy>
         <Text style={[styles.itemTitle, { color: palette.text }]}>{item.title}{!item.read_at ? ' · Non lue' : ''}</Text>
         <Copy>{item.body}</Copy>
-        <Copy kind="muted">{new Intl.DateTimeFormat('fr-FR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(item.created_at))}</Copy>
-        {destination ? <Action secondary label={destination.pathname === '/dossier/assistance-suivi' ? 'Voir la demande d’assistance' : item.kind === 'message_received' ? 'Voir la conversation' : destination.pathname === '/offre/[id]' ? 'Voir l’offre' : 'Voir le dossier'} onPress={() => router.push(destination)} />
-          : <>
+        <Copy kind="muted">{timestamp(item.created_at)}</Copy>
+        {destination ? <Action secondary label={notificationOpenLabel(destination)} onPress={() => router.push(destination)} />
+          : !notificationComplete(item) && <>
             <Copy kind="muted">Les détails de cette notification sont sur le site.</Copy>
             <PublicLink label="Ouvrir mon espace sur le site" onPress={() => openPortal('/')} />
           </>}

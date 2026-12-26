@@ -423,7 +423,7 @@ function ConfirmBooking({ actor, identity, token, service, addressFirst, initial
   }} /></Screen>;
   if (!request && receipt && !newRequest) return <Screen>
     <Copy kind="title">Votre demande est transmise</Copy>
-    <Copy>Numéro de commande</Copy>
+    <Copy>Numéro de dossier</Copy>
     <Copy kind="label" selectable>{orderReference(receipt.interventionId)}</Copy>
     {draft.error && <ReadState loading={false} error={draft.error} onRetry={draft.retry} />}
     {receipt.photo && !draft.error && <BookingPhotoReceipt id={receipt.interventionId} token={token} photo={receipt.photo} onSent={() => draft.update(value => ({ ...value, receipt: { requestId: receipt.requestId, interventionId: receipt.interventionId } }))} />}

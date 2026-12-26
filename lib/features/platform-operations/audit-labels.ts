@@ -46,10 +46,14 @@ const LABELS: Record<string, string> = {
   review_restored: "Avis rétabli",
   review_contested: "Avis contesté",
   contestation_decided: "Contestation d’avis tranchée",
-  support_triage_changed: "Tri d’un ticket d’assistance modifié",
+  support_triage_changed: "Tri d’une demande d’assistance modifié",
   callback_closed: "Demande de rappel clôturée",
   // --- platform_audit: accounts and personal data (written by the application server)
   account_erasure_executed: "Effacement des données d’un compte exécuté",
+  // --- platform_audit: conversations
+  message_reported: "Message signalé",
+  user_blocked: "Personne bloquée dans les messages",
+  user_unblocked: "Personne débloquée dans les messages",
   // --- audit_log: dossier
   create: "Demande créée",
   created: "Demande créée",
@@ -150,7 +154,7 @@ const TARGET_LABELS: Record<string, string> = {
   dispute: "Litige",
   review: "Avis",
   public_callback: "Demande de rappel",
-  support_ticket: "Ticket d’assistance",
+  support_ticket: "Demande d’assistance",
   intervention: "Dossier",
   artisan: "Artisan",
 };

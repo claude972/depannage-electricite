@@ -16,7 +16,7 @@ import { PublicHome } from "./public-home";
 import { requestPrefill } from "./public-request-prefill";
 import { PublicChrome, serviceChromeHandlers, serviceChromeHref, type HomeHandlers, type HomeTargetView } from "./public-chrome";
 import formStyles from "./public-forms.module.css";
-import { ABOUT_VALUES, CONTACT_CHANNELS, FAQ, HELP_PROCESS, JOIN_FACTS, JOIN_REVIEW, JOIN_STEPS, JOIN_TILES, LEGAL_SECTIONS, OPERATOR_FIELDS, PENDING, PRIVACY_CONTROLS, PRIVACY_DATA, PRIVACY_THIRD_PARTIES, numbered, pricingRows } from "./public-lists";
+import { ABOUT_VALUES, CONTACT_CHANNELS, FAQ, HELP_PROCESS, JOIN_FACTS, JOIN_REVIEW, JOIN_STEPS, JOIN_TILES, LEGAL_SECTIONS, OPERATOR_FIELDS, PENDING, PRIVACY_CONTROLS, PRIVACY_DATA, PRIVACY_THIRD_PARTIES, USAGE_RULES, numbered, pricingRows } from "./public-lists";
 import styles from "./public.module.css";
 import { paragraphs, publishedStamp, publishedValue, type PublicProfileState } from "../features/public-operator-profile/model";
 import { usePublishedOperatorProfile } from "../features/public-operator-profile/use-published-profile";
@@ -822,6 +822,10 @@ function LegalView({ onHome }: { onHome: () => void }) {
           <PendingFields fields={rows(section.fields)} label={section.title} sources={LEGAL_SOURCES[section.title]} />
         </section>
       ))}
+      <section id={USAGE_RULES.id} className={styles.docSection} aria-labelledby="legal-usage-rules">
+        <h2 id="legal-usage-rules">{numbered(LEGAL_SECTIONS.length, USAGE_RULES.title)}</h2>
+        {USAGE_RULES.text.map((text) => <p key={text}>{text}</p>)}
+      </section>
       <PublishedStamp />
       <p className={styles.footnote} data-app-version="">{releaseLabel()}</p>
     </div>

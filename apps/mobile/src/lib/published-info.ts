@@ -54,7 +54,7 @@ export function publishedState<T>(read: { data: { published: T | null } | null; 
   return read.loading && !read.error ? { phase: 'loading' } : { phase: 'error' };
 }
 export function publishedStamp(publication: { version: number; published_at: string }) {
-  const day = new Date(publication.published_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' });
+  const day = new Date(publication.published_at).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric', timeZone: 'America/Martinique' });
   return `Publié par l’exploitant le ${day} (version ${publication.version}).`;
 }
 

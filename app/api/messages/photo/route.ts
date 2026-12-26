@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { ApiError, assertOrigin, authenticatedClient, dbError } from "@/lib/supabase/server";
 import { logUnexpected } from "@/lib/server-log";
+import { refuseBlockedAuthor } from "@/lib/features/messages/safety";
 import { validated } from "@/lib/supabase/validation";
 import { signPrivateDocument } from "@/lib/features/documents/signed-url";
 
@@ -48,6 +49,7 @@ export async function POST(request: Request) {
       p_document_id: command.document_id,
       p_body: command.body,
     });
+    refuseBlockedAuthor(result.error);
     dbError(result.error);
     const message = receipt.parse(result.data);
     if (message.id !== command.id || message.intervention_id !== command.intervention_id

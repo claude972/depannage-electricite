@@ -76,7 +76,7 @@ test("aucune affirmation globale « Aucun … n’est envoyé » dans le centre"
   const scope = { userId: "client-a", role: "client", authority: { canWrite: true } };
   const client = { list: async () => null, summary: async () => null, mark: async () => null, loadPreferences: async () => null, savePreferences: async () => null };
   const html = m.renderCenter({ state: "available", unavailableMessage: "", scope, client, demo: { page: m.demoNotificationPage({}), preferences: m.demoPreferences() } });
-  assert.match(html, /se consultent dans cet espace/);
+  assert.match(html, /Les notifications de vos dossiers se lisent ici/);
   assert.doesNotMatch(html, /Aucun e-mail|n’est envoyé|est envoyé/);
   const empty = m.renderCenter({ state: "available", unavailableMessage: "", scope, client, demo: { page: { notifications: [], page: { limit: 25, total: 0, has_more: false, next_cursor: null }, unread_count: 0, filters: { unread: false } }, preferences: m.demoPreferences() } });
   assert.doesNotMatch(empty, /n’est envoyé/);

@@ -47,6 +47,7 @@ export function BookingConfirm({
   lostPhotos = 0,
   onPhotosChange,
   demo = false,
+  uncertain = false,
 }: {
   draft: RequestValues;
   booking: BookingDraft;
@@ -73,6 +74,8 @@ export function BookingConfirm({
   onPhotosChange?(photos: File[]): void;
   /** Demo: local estimate only, zero price reads. */
   demo?: boolean;
+  /** An earlier send got no usable answer: the request may already be recorded. */
+  uncertain?: boolean;
 }) {
   const [sending, setSending] = useState(false);
   const [problem, setProblem] = useState("");
@@ -166,7 +169,11 @@ export function BookingConfirm({
       {/* Same names as the form just completed; a service page has its own steps, then the account. */}
       <RequestProgress step={3} labels={[...(booking.slug === signedSlug(draft.category) ? ["Le problème", "Le lieu et le besoin"] : ["Votre demande", "Votre compte"]), "Règlement et confirmation"]} />
       <h1 id="booking-confirm-title" ref={title} tabIndex={-1} style={TITLE_STYLE}>Confirmez l’envoi de votre demande</h1>
-      <p>Rien n’a encore été envoyé. Vérifiez votre demande : elle sera transmise aux artisans disponibles après votre confirmation.</p>
+      {uncertain && !sending && !busy ? (
+        <p className="alert warning" role="status" data-booking-uncertain="">Votre demande a peut-être été enregistrée : vérifiez « Mes demandes » avant de la renvoyer. Si elle y figure déjà, ne la renvoyez pas.</p>
+      ) : (
+        <p>{sending ? "" : "Rien n’a encore été envoyé. "}Vérifiez votre demande : elle sera transmise aux artisans disponibles après votre confirmation.</p>
+      )}
       {!demo && booking.estimate_review_required && (
         <p className="alert" role="alert" data-estimate-review-required="">{REVIEW_COPY.conflict}</p>
       )}

@@ -27,7 +27,7 @@ function Workflow({quoteId,token,actor}:{quoteId:string;token:string;actor:strin
    if(controller.signal.aborted)return;
    const receipt=await api(path,workflowReceipt,{token,method:'POST',signal:controller.signal,body:command});
    const allowed=command.action==='approve'?['pending','approved']:[command.action==='reject'?'rejected':command.action==='request_information'?'changes_requested':'pending'];
-   if(receipt.quote_id!==quoteId||receipt.version!==(command.expected_version??0)+1||!allowed.includes(receipt.state))throw Error('La décision doit être vérifiée. Réessayez avec la même commande.');
+   if(receipt.quote_id!==quoteId||receipt.version!==(command.expected_version??0)+1||!allowed.includes(receipt.state))throw Error('La décision doit être vérifiée. Réessayez.');
    if(!controller.signal.aborted){await deviceDrafts.clear(draftKey);if(controller.signal.aborted)return;setPending(null);setSelected(null);setNote('');setNotice('L’action a été enregistrée. Le circuit est actualisé.');setAfter([]);state.reload();}
   }catch(issue){if(!controller.signal.aborted){setError(issue instanceof Error?issue.message:'L’action n’a pas pu être confirmée.');if(issue instanceof ApiFailure&&[401,403,409,422].includes(issue.status)){await deviceDrafts.clear(draftKey).catch(()=>{});setPending(null);setSelected(null);state.reload();}}}
   finally{if(lock.current===controller){lock.current=null;setBusy(false);}}
@@ -46,6 +46,6 @@ function Workflow({quoteId,token,actor}:{quoteId:string;token:string;actor:strin
  {after.length>0&&<Action secondary label="Historique précédent" disabled={busy||!!pending} onPress={()=>setAfter(v=>v.slice(0,-1))}/>}{current.next_after!==null&&<Action secondary label="Historique suivant" disabled={busy||!!pending} onPress={()=>setAfter(v=>[...v,current.next_after!])}/>}
  </>}
  {busy&&<Copy>Enregistrement de l’action…</Copy>}
- {pending&&!busy&&<><Copy kind="muted">La réponse n’a pas été confirmée. Une nouvelle tentative reprend exactement la même commande.</Copy><Action label="Vérifier cette commande" onPress={()=>void execute(pending)}/></>}
+ {pending&&!busy&&<><Copy kind="muted">La réponse n’a pas été confirmée. Une nouvelle tentative renvoie exactement la même action.</Copy><Action label="Vérifier cette action" onPress={()=>void execute(pending)}/></>}
  </Card>;
 }

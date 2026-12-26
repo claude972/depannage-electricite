@@ -101,7 +101,7 @@ function Editor({ actor, token, site }: { actor: string; token: string; site: z.
     } finally { lock.current = false; if (alive.current) setBusy(false); }
   }
   if (!draft.value) return <Screen><ReadState loading={!draft.error} error={draft.error} onRetry={draft.retry} /></Screen>;
-  if (draft.value.confirmedId) return <Screen><Copy kind="title">Demande transmise</Copy><Copy>{site.name}</Copy><Copy>Numéro de commande</Copy><Copy kind="label" selectable>{orderReference(draft.value.confirmedId)}</Copy>{draft.error && <ReadState loading={false} error={draft.error} onRetry={draft.retry} />}<Action label="Ouvrir le dossier" onPress={() => router.replace({ pathname: '/dossier/[id]', params: { id: draft.value!.confirmedId! } })} /><Action secondary label="Créer une autre demande pour ce site" disabled={draft.pending || Boolean(draft.error)} onPress={() => draft.edit(() => ({ intent: null, confirmedId: null }))} /></Screen>;
+  if (draft.value.confirmedId) return <Screen><Copy kind="title">Demande transmise</Copy><Copy>{site.name}</Copy><Copy>Numéro de dossier</Copy><Copy kind="label" selectable>{orderReference(draft.value.confirmedId)}</Copy>{draft.error && <ReadState loading={false} error={draft.error} onRetry={draft.retry} />}<Action label="Ouvrir le dossier" onPress={() => router.replace({ pathname: '/dossier/[id]', params: { id: draft.value!.confirmedId! } })} /><Action secondary label="Créer une autre demande pour ce site" disabled={draft.pending || Boolean(draft.error)} onPress={() => draft.edit(() => ({ intent: null, confirmedId: null }))} /></Screen>;
   return <Screen key={progress}>
     <Copy kind="muted">Site : {site.name}</Copy>
     <Copy kind="title">Créons votre demande.</Copy>

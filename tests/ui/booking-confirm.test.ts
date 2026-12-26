@@ -133,3 +133,11 @@ test("photo : jointe, perdue ou absente, c’est dit avant l’envoi, avec un bo
   assert.ok(lost.indexOf("data-booking-photo") < lost.indexOf("data-booking-send"));
   assert.match(view({}), /Aucune photo jointe/);
 });
+
+test("p8.1 : après un envoi sans réponse, l’écran ne dit plus « Rien n’a encore été envoyé »", () => {
+  const render = (uncertain: boolean) => renderToStaticMarkup(createElement(BookingConfirm, { draft, booking, busy: false, uncertain, profileId: "u1", confirmBooking: async () => true, onEdit() {}, onContactChange() {} }));
+  const html = render(true);
+  assert.match(html, /Votre demande a peut-être été enregistrée : vérifiez « Mes demandes » avant de la renvoyer/);
+  assert.doesNotMatch(html, /Rien n’a encore été envoyé/);
+  assert.doesNotMatch(render(false), /peut-être été enregistrée/);
+});

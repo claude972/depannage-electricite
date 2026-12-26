@@ -78,7 +78,7 @@ export const PRIVACY_DATA: { label: string; text: string }[] = [
   { label: "Demandes", text: "type de panne, description, adresse, code postal, ville, niveau d’urgence et état de la demande." },
   { label: "Lieu d’intervention", text: "le formulaire permet de confirmer un point sur la carte et de fournir un complément d’accès, par exemple un repère ou un portail. Ces renseignements sont facultatifs. La position de l’appareil est demandée si vous utilisez « Ma position » et dépend de votre autorisation. Le point confirmé et le complément sont visibles dans le détail du dossier par le compte client et l’électricien qui lui est actuellement affecté." },
   { label: "Devis", text: "lignes de prestation, montants, taux de TVA, état et date d’acceptation." },
-  { label: "Messages", text: "les échanges liés à une intervention entre le client et l’artisan affecté." },
+  { label: "Messages", text: "les échanges liés à une intervention entre le client et l’artisan affecté, les messages que vous signalez et les personnes que vous bloquez." },
   { label: "Demande de rappel", text: "si le formulaire est ouvert, le numéro saisi, le motif choisi et votre accord au rappel sont enregistrés pour l’assistance habilitée." },
   { label: "Documents", text: "les fichiers déposés (justificatifs, pièces liées à une intervention) sont conservés dans un stockage privé, accessible uniquement aux rôles autorisés." },
   { label: "Paiements", text: "l’application conserve l’état du paiement et son montant ; elle ne stocke aucun numéro de carte. Lorsque le paiement en ligne est ouvert, il est traité avec Stripe." },
@@ -88,7 +88,7 @@ export const PRIVACY_DATA: { label: string; text: string }[] = [
   { label: "Notifications du navigateur", text: "si vous les activez, l’adresse technique et les clés de l’abonnement de ce navigateur servent à lui envoyer une notification chiffrée. Vous pouvez désactiver cet abonnement." },
   { label: "Notifications du téléphone", text: "si vous les activez dans l’application mobile, l’identifiant technique de notification de ce téléphone est enregistré pour lui envoyer un message générique, sans détail du dossier. Vous pouvez les désactiver dans vos préférences." },
   { label: "Préanalyse d’une photo", text: "lorsque ce service est disponible, la photo choisie est envoyée avec votre accord. L’artisan attribué vérifie le résultat avant qu’il vous soit présenté." },
-  { label: "Position pendant le déplacement", text: "seulement si l’artisan accepte de la partager : dernière position, précision et heure de mesure. Elle n’est plus lisible 60 secondes après sa mesure, puis elle est supprimée par une purge automatique du serveur, qui peut intervenir un peu plus tard ; l’artisan peut arrêter le partage à tout moment." },
+  { label: "Position pendant le déplacement", text: "seulement si l’artisan accepte de la partager : dernière position, précision et heure de mesure. Elle n’est plus lisible 60 secondes après sa mesure, puis elle est supprimée automatiquement un peu plus tard ; l’artisan peut arrêter le partage à tout moment." },
   { label: "Dans votre navigateur", text: "un brouillon de demande non envoyé, le thème clair ou sombre choisi et, en démonstration, les exemples modifiés. La recherche d’adresse et le chargement des fonds de carte utilisent les services indiqués ci-dessous." },
 ];
 /** Third parties the code really calls today (no analytics, no advertising tracker). */
@@ -100,7 +100,7 @@ export const PRIVACY_THIRD_PARTIES: { name: string; text: string }[] = [
   { name: "Expo, puis Apple ou Google (notifications du téléphone)", text: "si les notifications de l’application mobile sont ouvertes et que vous les activez, ces services reçoivent l’identifiant technique du téléphone et un message générique, sans détail du dossier." },
   { name: "OpenAI", text: "si la préanalyse est ouverte et que vous la demandez, ce service traite la photo choisie pour proposer une catégorie et une indication de lisibilité." },
   { name: "OpenStreetMap (fonds de carte)", text: "pour choisir le lieu d’intervention et suivre le déplacement, votre navigateur charge le fond de carte depuis tile.openstreetmap.org. Le service de tuiles reçoit l’adresse IP de votre connexion et les références des tuiles, qui correspondent à la zone affichée." },
-  { name: "IGN Géoplateforme", text: "le serveur transmet le texte de la recherche ou les coordonnées du point à situer pour proposer une adresse, avec la Base Adresse Nationale. Il utilise aussi la position partagée par l’artisan et la destination confirmée pour calculer un itinéraire de suivi." },
+  { name: "IGN Géoplateforme", text: "la plateforme transmet le texte de la recherche ou les coordonnées du point à situer pour proposer une adresse, avec la Base Adresse Nationale. Elle utilise aussi la position partagée par l’artisan et la destination confirmée pour calculer un itinéraire de suivi." },
 ];
 /** Real controls available in the signed-in space. */
 export const PRIVACY_CONTROLS: string[] = [
@@ -108,7 +108,7 @@ export const PRIVACY_CONTROLS: string[] = [
   "Profil → préférences de notification.",
   "Profil → adresses enregistrées (modifier, choisir l’adresse préférée, archiver).",
   "Profil → Mes données (télécharger ses données personnelles et déposer une demande d’effacement auprès de l’assistance).",
-  "Le dépôt d’une demande d’effacement ouvre un ticket. Vous pouvez suivre son examen depuis votre espace. L’effacement effectif est une étape distincte.",
+  "Une demande d’effacement est transmise à l’assistance. Vous pouvez suivre son examen depuis votre espace. L’effacement effectif est une étape distincte.",
   "Application mobile : Profil → Supprimer mon compte.",
   "Artisan : arrêter le partage de position à tout moment depuis le dossier.",
   "Démonstration : bouton « Réinitialiser » du bandeau pour effacer les exemples de ce navigateur.",
@@ -127,6 +127,15 @@ export const LEGAL_SECTIONS: { title: string; fields: string[] }[] = [
   { title: "Propriété intellectuelle", fields: ["Titulaire des droits sur le nom, le logo et les contenus"] },
   { title: "Données personnelles", fields: ["Responsable du traitement", "Contact pour l’exercice des droits"] },
 ];
+/** Rules for messages, photos and reviews (Apple 1.2, Google Play): same reasons as the report form. */
+export const USAGE_RULES: { title: string; id: string; text: string[] } = {
+  title: "Règles d’utilisation",
+  id: "regles-utilisation",
+  text: [
+    "Les messages, les photos et les avis doivent rester respectueux et concerner l’intervention. Sont interdits : les insultes et les menaces, le harcèlement, les propos haineux ou discriminatoires, les contenus sexuels ou choquants, les arnaques et les demandes d’argent suspectes.",
+    "Sur le site, dans la conversation d’un dossier, vous pouvez signaler un message reçu et bloquer la personne qui l’a écrit. Le signalement est transmis à l’équipe de la plateforme. Une personne bloquée ne peut plus vous écrire de message ; le dossier continue.",
+  ],
+};
 export const PENDING = "Informations en cours de publication";
 
 /** "1. Éditeur" — numbering used by the legal and privacy documents (M63, V8-C05). */
@@ -172,7 +181,7 @@ export function publicStrings(): string[] {
   for (const item of PRIVACY_DATA) out.push(item.label, item.text);
   for (const item of PRIVACY_THIRD_PARTIES) out.push(item.name, item.text);
   for (const item of CONTACT_CHANNELS) out.push(item.label, item.text);
-  out.push(...PRIVACY_CONTROLS, ...OPERATOR_FIELDS);
+  out.push(...PRIVACY_CONTROLS, ...OPERATOR_FIELDS, USAGE_RULES.title, ...USAGE_RULES.text);
   for (const section of LEGAL_SECTIONS) out.push(section.title, ...section.fields);
   out.push(...JOIN_REVIEW, PENDING);
   return out;

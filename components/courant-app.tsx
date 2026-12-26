@@ -9,7 +9,7 @@ import { showsMobileAppReturn } from "./app/mobile-return";
 import { syncBootWait } from "./app/boot-cover";
 import { viewTitle } from "./app/view-titles";
 import { UNVERIFIED_RECEIPT, validSupportReceipt } from "./app/support-receipt";
-import { api, ApiRequestError, contractStateFromError, uploadDocument } from "./app/api";
+import { api, ApiRequestError, contractStateFromError, outcomeUnknown, uploadDocument } from "./app/api";
 import { createGuard, createRunner, runForResult, type RunContext, type Runner } from "./app/guard";
 import { adoptIdentity } from "./app/identity";
 import { demoTicketPermissions } from "./role/support-lists";
@@ -21,7 +21,7 @@ import { createRevalidationScheduler, startAccessRevalidation } from "./app/reva
 import { createRefreshCoordinator, refreshContextKey, type ReadResult, type RefreshCoordinator } from "./app/workspace-refresh";
 import { cancelHoldNotice, safeCheckoutUrl } from "./app/booking-status";
 import { CARD_RETURN_COPY, PENDING_COPY, cancelCardReturn, cardAction, lookupPending, sameReturn, verifyCardReturn, type CardReturn } from "./app/card-return";
-import { createWorkspaceReader, loadInitialWorkspace } from "./app/workspace-reader";
+import { createWorkspaceReader, loadInitialWorkspace, shownError } from "./app/workspace-reader";
 import {
   acknowledgeUpload,
   allUploaded,
@@ -222,7 +222,18 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
   const [busy, setBusy] = useState(false);
   const [loading, setLoading] = useState(true);
   const [booting, setBooting] = useState(true);
-  const [error, setError] = useState("");
+  const [actionError, setActionError] = useState("");
+  /** Failure of the last workspace read, apart from the result of an action: a re-read triggered by
+   *  a realtime event must never remove the outcome of what the person has just done (p8.1). */
+  const [readError, setReadError] = useState("");
+  const error = shownError(actionError, readError);
+  /** Closing the message or starting something new clears both. */
+  const setError = useCallback((message: string) => {
+    setActionError(message);
+    if (!message) setReadError("");
+  }, []);
+  /** Message whose reply was lost: once the re-read shows it, the warning gives way to the fact. */
+  const uncertainMessage = useRef<{ id: string; warning: string } | null>(null);
   const [notice, setNotice] = useState("");
   /** Button of ONE error/notice text; it disappears with that text. */
   const [feedbackAction, setFeedbackAction] = useState<FeedbackAction | null>(null);
@@ -236,6 +247,8 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
   // Service booking extras (FASTSPLIT-SERVICE-BOOKING-FLOW-001): kept with the draft across login
   // by the SAME identity chain only, consumed after POST 201, dropped on any identity reset.
   const [booking, setBooking] = useState<BookingDraft | null>(null);
+  /** Key of the booking the server has explicitly refused: nothing was recorded for it. */
+  const [refusedBooking, setRefusedBooking] = useState("");
   const bookingCarry = useRef<BookingDraft | null>(null);
   const anonymousPhotos = useRef<File[]>([]);
   /** Read by the auth listener: the anonymous request of THIS tab when another tab signs in. */
@@ -383,7 +396,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
           setMode("public");
           if (message) setError(message);
         },
-        setError,
+        setError: setReadError,
       })(),
     [clearSessionState],
   );
@@ -424,7 +437,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         return;
       }
       setCapabilities((c) => ({ ...c, professional: contractStateFromError(e) }));
-      setError((e as Error).message);
+      setReadError((e as Error).message);
     }
   }, []);
 
@@ -1448,6 +1461,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
           throw new Error(
             "Cette demande a peut-être déjà été enregistrée avec un contenu différent. Vérifiez « Mes demandes » avant toute nouvelle demande.",
           );
+        if (ctx.alive()) setRefusedBooking(e instanceof ApiRequestError && !outcomeUnknown(e) ? bookingRef.current?.request_id ?? "" : "");
         throw e; // draft, booking, key and version kept: the next attempt replays the SAME key
       }
       if (result === undefined) return; // identity changed during the review: nothing sent
@@ -1795,6 +1809,14 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       else ctx.error(uploadSummary(finished));
     });
   }
+  useEffect(() => {
+    const sent = uncertainMessage.current;
+    if (!sent || !actionError || !data.messages.some((m) => m.id === sent.id)) return;
+    uncertainMessage.current = null;
+    if (actionError !== sent.warning) return; // another result is on screen: it stays
+    setActionError("");
+    setNotice("Message envoyé.");
+  }, [data.messages, actionError]);
   async function sendMessage(interventionId: string, body: string, commandId?: string) {
     return run(async (ctx) => {
       if (modeRef.current === "demo") {
@@ -1817,7 +1839,13 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       // Contract A (E41): command_id is mandatory and stable per intention; the caller owns it.
       const command_id = commandId ?? (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : "");
       if (!command_id) throw new Error("Ce navigateur ne permet pas de créer un identifiant sécurisé : envoi impossible ici.");
-      await api("/api/messages", { intervention_id: interventionId, body, command_id });
+      uncertainMessage.current = null;
+      try {
+        await api("/api/messages", { intervention_id: interventionId, body, command_id });
+      } catch (e) {
+        if (ctx.alive() && outcomeUnknown(e)) uncertainMessage.current = { id: command_id, warning: (e as Error).message };
+        throw e;
+      }
       if (ctx.alive()) await refresh();
       ctx.notice("Message envoyé.");
     });
@@ -2046,7 +2074,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     } catch (e) {
       if (my !== seq.current) return null;
       if (e instanceof ApiRequestError && e.status === 422) {
-        setError(e.message);
+        setReadError(e.message);
         return null;
       }
       if (e instanceof ApiRequestError && e.status === 403) {
@@ -2128,7 +2156,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     } catch (e) {
       if (my !== seq.current) return null;
       if (e instanceof ApiRequestError && e.status === 422) {
-        setError(e.message);
+        setReadError(e.message);
         return null;
       }
       if (e instanceof ApiRequestError && e.status === 403) {
@@ -2373,7 +2401,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     } catch (e) {
       if (my !== seq.current) return null;
       if (e instanceof ApiRequestError && e.status === 422) {
-        setError(e.message);
+        setReadError(e.message);
         return null;
       }
       setCapabilities((c) => ({ ...c, support: contractStateFromError(e) }));
@@ -2957,7 +2985,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       setAuthMode("login");
       navigate("auth");
       setNotice(
-        "Connectez-vous avec l’adresse email qui a reçu l’invitation ; elle sera acceptée juste après la connexion.",
+        "Connectez-vous avec l’adresse e-mail qui a reçu l’invitation ; elle sera acceptée juste après la connexion.",
       );
     },
     go: navigate,
@@ -2984,7 +3012,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         const result = await client.auth.signInWithPassword({ email, password });
         if (result.error)
           throw new Error(
-            "Connexion impossible. Vérifiez votre email, votre mot de passe et la confirmation de votre compte.",
+            "Connexion impossible. Vérifiez votre adresse e-mail, votre mot de passe et la confirmation de votre compte.",
           );
         bookingCarry.current = pendingDraft ? booking : null;
         const outcome = await adoptIdentity(ctx, result.data.user?.id ?? null, pendingDraft, identityDeps);
@@ -3205,6 +3233,8 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       saveBooking(getDraftStorage(), next);
     },
     booking: mode === "live" ? (pendingDraft ? liveBooking : null) : demoBooking?.booking ?? null,
+    // A key exists since a POST was attempted: unless the server refused it, it may have been recorded.
+    bookingUncertain: mode === "live" && booking?.payment === "on_site" && Boolean(booking.request_id) && !booking.estimate_review_required && booking.request_id !== refusedBooking,
     cardReturn: mode === "live" ? cardReturn : null,
     mutationContext: cardContext,
     pendingLookupFailed: mode === "live" && pendingLookup === "error",
@@ -3346,7 +3376,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
     role === "admin" ? <AdminSpace key={sessionKey} session={session} /> : <ClientSpace key={sessionKey} session={session} />;
   if (mobileReturnOnly && mobileReturnId) return <main role="region" aria-label="Retour du paiement" style={{ maxWidth: 480, margin: "0 auto", padding: "48px 20px", display: "grid", gap: 16, textAlign: "center" }}>
     <h1 style={{ fontSize: "1.4rem", margin: 0 }}>Paiement transmis</h1>
-    <p style={{ margin: 0 }}>Revenez dans l’application : l’état du règlement y est relu auprès du serveur. Cette page ne confirme aucun paiement.</p>
+    <p style={{ margin: 0 }}>Revenez dans l’application : l’état du règlement y est vérifié. Cette page ne confirme aucun paiement.</p>
     <a className="button primary" href={`depannageelectrique://dossier/${mobileReturnId}?retourPaiement=1`}>Revenir à mon dossier dans l’application</a>
     <p style={{ margin: 0 }}>Si rien ne se passe, fermez cette page avec le bouton en haut de l’écran : votre dossier vous attend dans l’application.</p>
     <button type="button" className="button" onClick={() => { setMobileReturnOnly(false); setError("Connectez-vous pour relire l’état de votre retour Stripe. Aucun statut n’est déduit du lien."); }}>J’ai payé depuis le site : me connecter</button>
