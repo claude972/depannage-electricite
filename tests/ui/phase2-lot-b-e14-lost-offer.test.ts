@@ -30,11 +30,15 @@ window.scenarios = {
     await until(() => div.querySelector("[data-available-accept]"));
     taken = true; // the other artisan won
     const pointsBefore = calls.point;
+    // p4.4: accepting is confirmed first; nothing is sent by the first tap.
     div.querySelector("[data-available-accept]").click();
+    await until(() => div.querySelector("[data-available-accept-confirm]"));
+    const sentBeforeConfirm = calls.accept;
+    div.querySelector("[data-available-accept-confirm]").click();
     await tick(300);
-    const again = div.querySelector("[data-available-accept]");
+    const again = div.querySelector("[data-available-accept], [data-available-accept-confirm]");
     if (again && !again.disabled) { again.click(); await tick(300); }
-    return { reread: calls.point - pointsBefore, accepts: calls.accept, acceptVisible: !!div.querySelector("[data-available-accept]"), rows: div.querySelectorAll("[data-available-offer]").length };
+    return { sentBeforeConfirm, reread: calls.point - pointsBefore, accepts: calls.accept, acceptVisible: !!div.querySelector("[data-available-accept], [data-available-accept-confirm]"), rows: div.querySelectorAll("[data-available-offer]").length };
   },
 };
 `;
@@ -42,6 +46,7 @@ window.scenarios = {
 test("E14 · refus d’acceptation ⇒ relecture de l’offre, 404 ⇒ retirée, aucun second POST", { skip }, async () => {
   await withScenarios(ENTRY, async (run, { errors, requests }) => {
     const r = await run("e14");
+    assert.equal(r.sentBeforeConfirm, 0, "rien n’est envoyé avant la confirmation");
     assert.ok(r.reread >= 1, `relecture ponctuelle après le refus (GET : ${r.reread})`);
     assert.equal(r.acceptVisible, false, "plus de bouton d’acceptation");
     assert.equal(r.rows, 0, "offre retirée de la liste");
