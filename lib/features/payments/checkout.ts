@@ -77,7 +77,15 @@ type CheckoutStripe=ReturnType<typeof stripeClient>;
 async function transfersActive(stripe:CheckoutStripe,accountId:string){
  return recipientTransfersActive(await stripe.v2.core.accounts.retrieve(accountId,{include:["configuration.recipient"]}),accountId);
 }
-async function reconcile(admin:Db,l:CheckoutLedger,state:"expired"|"awaiting_bank"|"needs_review"){const r=await admin.rpc("reconcile_platform_checkout",{p_id:l.id,p_actor:l.actor_id,p_session:l.session_id,p_state:state});dbError(r.error)}
+async function reconcile(admin:Db,l:Pick<CheckoutLedger,"id"|"actor_id"|"session_id">,state:"expired"|"awaiting_bank"|"needs_review"){const r=await admin.rpc("reconcile_platform_checkout",{p_id:l.id,p_actor:l.actor_id,p_session:l.session_id,p_state:state});dbError(r.error)}
+/** The quote is held by an attempt that is not this payer's (the organization named another payer since).
+ * That payer may never come back: without a session, it follows the same delay as one's own attempt. */
+async function releaseOtherSessionless(admin:Db,quote:string):Promise<boolean>{
+ const r=await admin.from("platform_checkouts").select("id,actor_id,status,created_at").eq("quote_id",quote).is("session_id",null).in("status",["preparing","needs_review"]).maybeSingle();dbError(r.error);
+ const p=z.object({id:uuid,actor_id:uuid,status:z.enum(["preparing","needs_review"]),created_at:date}).safeParse(r.data);if(!p.success)return false;
+ if(sessionlessCheckoutStep(p.data.status,Date.parse(p.data.created_at),Date.now())!=="release")throw closing(p.data);
+ await reconcile(admin,{...p.data,session_id:null},"expired");return true;
+}
 function checkSession(s:any,l:CheckoutContext,live:boolean){
  if(!s||s.object!=="checkout.session"||s.mode!=="payment"||s.livemode!==live||s.client_reference_id!==l.quote_id||s.metadata?.quote_id!==l.quote_id||s.metadata?.platform_checkout_id!==l.id||s.currency!==l.currency||s.amount_total!==l.amount_cents||typeof s.id!=="string"||!/^cs_[A-Za-z0-9_]{1,240}$/.test(s.id)||(l.session_id!==null&&s.id!==l.session_id)||!Number.isSafeInteger(s.expires_at)||s.expires_at*1000<=Date.parse(l.created_at)||s.expires_at*1000>Date.parse(l.created_at)+25*3600000)throw unavailable();
  if(!["open","complete","expired"].includes(s.status)||!["unpaid","paid","no_payment_required"].includes(s.payment_status)||s.payment_status==="no_payment_required")throw unavailable();
@@ -107,7 +115,9 @@ export async function createQuoteCheckout(request:Request){
   if(planned.data.job_status==="completed"&&!await transfersActive(stripe,planned.data.account_id))await recipientNotReady(admin,quote_id);
   // At most one verified expiry followed by one new attempt per HTTP request.
   for(let cycle=0;cycle<2;cycle++){
-   const begun=await db.rpc("begin_platform_checkout_with_saved_customer",{p_quote_id:quote_id,p_live:live});checkoutDbError(begun.error);if(!uuid.safeParse(begun.data).success)throw unavailable();
+   const begun=await db.rpc("begin_platform_checkout_with_saved_customer",{p_quote_id:quote_id,p_live:live});
+   if(begun.error?.code==="P0001"&&begun.error.message==="Checkout snapshot changed"&&await releaseOtherSessionless(admin,quote_id))continue;
+   checkoutDbError(begun.error);if(!uuid.safeParse(begun.data).success)throw unavailable();
    let l=await read(admin,user.id,begun.data,quote_id,live);
    if(l.status==="paid")throw new ApiError(409,CHECKOUT_ALREADY_SETTLED);
    if(["awaiting_bank","expired"].includes(l.status)||(l.status==="needs_review"&&l.session_id))throw conflict();

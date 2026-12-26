@@ -4,15 +4,17 @@ import assert from "node:assert/strict";
 import { fakeServerHelpers, loadModule, ApiError } from "./documents/harness";
 
 const L = "60000000-0000-4000-8000-000000000001", Q = "50000000-0000-4000-8000-000000000001", A = "30000000-0000-4000-8000-000000000001";
-function fixture(o: { session?: Record<string, unknown>; events?: Record<string, unknown>[]; authorize?: { code: string; message?: string }; scope?: boolean } = {}) {
+function fixture(o: { session?: Record<string, unknown>; events?: Record<string, unknown>[]; authorize?: { code: string; message?: string }; scope?: boolean; linkFails?: boolean; confirmFails?: boolean } = {}) {
   const calls: { name: string; args?: Record<string, unknown> }[] = [];
   const session = { object: "checkout.session", id: "cs_test_QA", mode: "payment", livemode: false, client_reference_id: Q, metadata: { quote_id: Q, platform_checkout_id: L }, currency: "eur", amount_total: 12000, created: 1798000000, status: "complete", payment_status: "paid", ...o.session };
   const paidEvent = { id: "evt_REAL", type: "checkout.session.completed", livemode: false, data: { object: session } };
-  const db = { rpc: async (name: string, args: Record<string, unknown>) => {
+  const q = { select: () => q, eq: () => q, maybeSingle: async () => ({ data: { status: o.confirmFails ? "open" : "paid" }, error: null }) };
+  const db = { from: () => q, rpc: async (name: string, args: Record<string, unknown>) => {
     calls.push({ name, args });
     if (name === "authorize_checkout_recheck") return o.authorize ? { data: null, error: o.authorize } : { data: { id: L, quote_id: Q, actor_id: A, session_id: "cs_test_QA", amount_cents: 12000, currency: "eur", status: "open", created_at: "2026-12-26T10:00:00Z" }, error: null };
     if (name === "finance_waiting_checkouts") return o.scope === false ? { data: null, error: { code: "42501" } } : { data: [{ id: L, intervention_id: Q, status: "open", amount_cents: 12000, currency: "eur", created_at: "2026-12-26T10:00:00Z", expires_at: null }], error: null };
-    if (name === "stripe_checkout_link_context") return { data: null, error: null };
+    if (name === "stripe_checkout_link_context") return o.linkFails ? { data: null, error: { code: "57014" } } : { data: null, error: null };
+    if (name === "confirm_stripe_payment" && o.confirmFails) return { data: null, error: { code: "57014" } };
     return { data: true, error: null };
   } };
   const stripe = {
@@ -76,4 +78,11 @@ test("paiement.8 : Finance liste les paiements sans confirmation depuis plus de 
   assert.equal(r.status, 200);
   assert.deepEqual((await r.json()).checkouts.map((c: { id: string; status: string }) => [c.id, c.status]), [[L, "open"]]);
   assert.equal((await fixture({ scope: false }).list()).status, 403);
+});
+
+test("paiement.8 : paiement enregistré mais rattachement incomplet ⇒ « réglé » ; paiement non enregistré ⇒ jamais « réglé »", async () => {
+  const linked = await fixture({ linkFails: true }).post();
+  assert.equal(linked.status, 200); assert.equal((await linked.json()).outcome, "paid");
+  const refused = await fixture({ confirmFails: true }).post();
+  assert.equal(refused.status, 503); assert.equal((await refused.json()).outcome, undefined);
 });

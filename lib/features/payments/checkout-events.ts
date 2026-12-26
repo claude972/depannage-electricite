@@ -34,6 +34,12 @@ export async function applyCheckoutSessionEvent(
   if (checkoutId !== undefined) {
     if (!uuid.safeParse(checkoutId).success) throw new ApiError(400, "La référence du paiement ne correspond pas.");
     const match = await admin.rpc("assert_platform_checkout_event", { p_id: checkoutId, p_quote: quoteId, p_session: session.id, p_amount: session.amount_total });
+    // The provider ends a page whose address was never received here (its creation answer was lost):
+    // nobody could pay on it, and the ledger is released by its own delay. Nothing to write.
+    if (match.error && event.type === "checkout.session.expired") {
+      const lost = await admin.from("platform_checkouts").select("quote_id,session_id").eq("id", checkoutId).maybeSingle();
+      if (!lost.error && lost.data?.quote_id === quoteId && lost.data.session_id === null) return "ignored";
+    }
     dbError(match.error);
   }
   const { error } = await admin.rpc(outcome === "paid" ? "confirm_stripe_payment" : "record_stripe_payment_failure", {

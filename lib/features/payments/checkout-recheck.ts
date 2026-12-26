@@ -80,7 +80,15 @@ export async function recheckCheckout(request: Request, context: { params: Promi
         if (++scanned >= 1000) break;
       }
       if (!found) throw new ApiError(409, "Stripe confirme le paiement, mais sa confirmation n’est plus disponible à la relecture. Dans Stripe, ouvrez l’événement « checkout.session.completed » de ce paiement et renvoyez-le. Rien n’a été modifié ici.");
-      if (await applyCheckoutSessionEvent(found, () => admin, stripe, live) !== "paid") throw unavailable();
+      try {
+        if (await applyCheckoutSessionEvent(found, () => admin, stripe, live) !== "paid") throw unavailable();
+      } catch (error) {
+        // The payment is written before its transfer and commission are attached. When only that second
+        // step failed, the dossier IS settled: say so (Finance can attach the payment again).
+        const after = await admin.from("platform_checkouts").select("status").eq("id", l.id).maybeSingle();
+        if (after.error || after.data?.status !== "paid") throw error;
+        console.warn("Checkout rechecked: paid, provider link still to complete", { checkout: l.id });
+      }
       outcome = "paid";
     } else throw unavailable();
     return Response.json({ outcome, message: RECHECK_MESSAGES[outcome] }, { headers: HEADERS });
