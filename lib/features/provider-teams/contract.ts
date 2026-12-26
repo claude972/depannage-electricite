@@ -205,8 +205,18 @@ export const mission = z
         address: z.string().min(5).max(500),
         postal_code: z.string().regex(/^\d{5}$/),
         city: z.string().min(2).max(120),
+        // Access details given with the request (gate, code, floor); absent for a request without them.
+        access_details: z.string().max(1000).nullable().optional(),
       })
       .strict(),
+    // Holder of the mission (the artisan who owns the team): the contact of every member.
+    holder: z
+      .object({ full_name: z.string().nullable(), phone: z.string().nullable() })
+      .strict()
+      .nullable()
+      .optional(),
+    // Given by the server to the assigned technician only, while the mission is under way.
+    client_phone: z.string().nullable().optional(),
     appointment: z
       .object({ starts_at: instant, ends_at: instant })
       .strict()

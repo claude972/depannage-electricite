@@ -238,6 +238,23 @@ try {
     )) === 0,
     "global dossier RLS not widened",
   );
+  // 2026-12-26 (p4.3, p4.o1): in-app notices of the team, and what the assigned technician reads.
+  const notices = async (who) => (await db.query("select title,body,intervention_id,payload from public.notifications where recipient_id=$1 and kind='team_updated' order by created_at,id", [ids[who]])).rows;
+  let seen = await notices("tech");
+  ok(seen.some((n) => n.title === "Invitation à rejoindre une équipe" && n.payload.subject === "team_invitation" && /Équipe QA/.test(n.body)), "invited account is told in the application");
+  ok(seen.filter((n) => n.title === "Mission affectée").length === 1, "assignment told once, replay included");
+  const assignedNotice = seen.find((n) => n.title === "Mission affectée");
+  ok(assignedNotice.intervention_id === null && assignedNotice.payload.intervention_id === j && assignedNotice.payload.team_id === team && !/€|cents|devis/i.test(assignedNotice.body), "no dossier link and no price for a technician");
+  ok((await notices("unverified")).length === 0 && (await notices("coord")).every((n) => n.title !== "Mission affectée"), "nobody else is told of the assignment");
+  await db.query("update public.profiles set phone='+596696000001' where id=$1", [ids.owner]);
+  await db.query("update public.profiles set phone='+596696000002' where id=$1", [ids.foreign]);
+  const request = crypto.randomUUID();
+  await db.query("insert into public.phone_booking_requests(actor_id,request_id,payload,contact,method,expected_min_cents,expected_max_cents,indicative_price_version,phone_verified,status,intervention_id) values($1,$2,'{}','{}','on_site',1000,2000,1,false,'confirmed',$3)", [ids.foreign, request, j]);
+  await db.query("insert into public.booking_locations(actor_id,request_id,latitude,longitude,access_details) values($1,$2,null,null,'Portail bleu, code 12')", [ids.foreign, request]);
+  let view = await detail("tech", j);
+  ok(view.intervention.access_details === "Portail bleu, code 12" && view.holder.phone === "+596696000001" && view.client_phone === "+596696000002", "assigned technician reads access details, holder phone and client phone while in charge");
+  view = await detail("coord", j);
+  ok(view.intervention.access_details === "Portail bleu, code 12" && view.client_phone === null, "client phone is not given to another member through this reading");
   await denied(
     () => as("tech", "select public.intervention_action($1,'start')v", [j]),
     "42501",
@@ -633,10 +650,13 @@ try {
     intervention_id: mission51, technician_id: target.id, expected_version: null,
   }, pageAssignKey)).replayed, "same dispatch command replays exactly");
   const own = await detail(technician, mission51);
-  assert.deepEqual(Object.keys(own).sort(), ["team_id", "intervention", "appointment", "assignment", "permissions"].sort()); checks++;
-  assert.deepEqual(Object.keys(own.intervention).sort(), ["id", "category", "status", "description", "address", "postal_code", "city"].sort()); checks++;
+  assert.deepEqual(Object.keys(own).sort(), ["team_id", "intervention", "holder", "client_phone", "appointment", "assignment", "permissions"].sort()); checks++;
+  assert.deepEqual(Object.keys(own.intervention).sort(), ["id", "category", "status", "description", "address", "postal_code", "city", "access_details"].sort()); checks++;
+  // 2026-12-26: contacts needed on site, never an amount, a document or the client's identity.
+  assert.deepEqual(Object.keys(own.holder).sort(), ["full_name", "phone"]); checks++;
+  ok(!/cents|quote|total|client_id|full_name"\s*:\s*"QA foreign/.test(JSON.stringify({ ...own, holder: null })), "no price and no client identity in the technician reading");
   ok(own.assignment.technician_id === target.id && own.permissions.can_acknowledge === true,
-    "assigned technician gets operational facts but no price, document or participant identity");
+    "assigned technician gets operational facts but no price, document or client identity");
   ok((await list(technician, team, "missions")).records.map(row => row.id).join() === mission51,
     "technician page exposes only the exact assigned mission");
   await denied(() => detail("foreign", mission51), "P0002");
@@ -648,7 +668,9 @@ try {
   await write(technician, team, "progress", {
     intervention_id: mission51, expected_version: 2, state: "done", note: "Suivi interne QA pagination",
   });
-  ok((await detail(technician, mission51)).assignment.state === "done", "real technician completion readback");
+  await db.query("update public.profiles set phone='+596696000003' where id=(select client_id from public.interventions where id=$1)", [mission51]);
+  const finished = await detail(technician, mission51);
+  ok(finished.assignment.state === "done" && finished.client_phone === null, "real technician completion readback; the client phone is no longer given once the task is done");
   ok((await db.query("select status from public.interventions where id=$1", [mission51])).rows[0].status === "in_progress",
     "internal completion does not complete or pay the commercial dossier");
   await write("owner", team, "remove_member", {
@@ -656,6 +678,7 @@ try {
   });
   await denied(() => detail(technician, mission51), "P0002");
   await denied(() => list(technician, team, "missions"), "P0002");
+  ok((await db.query("select count(*)::int n from public.notifications where recipient_id=$1 and kind='team_updated' and title='Mission retirée' and payload->>'intervention_id'=$2", [target.id, mission51])).rows[0].n === 1, "a technician whose mission is withdrawn is told once");
   await denied(() => write(technician, team, "progress", {
     intervention_id: mission51, expected_version: 3, state: "done", note: "Unauthorized retry",
   }), "P0002");
