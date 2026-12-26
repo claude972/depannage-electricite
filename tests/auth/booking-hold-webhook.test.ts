@@ -18,7 +18,7 @@ test("hold classification requires a bound booking actor/request and never masks
     { metadata: { ...hold.metadata, quote_id: QUOTE } }, { metadata: null },
   ]) assert.equal(isBookingHoldSession({ ...hold, ...changed }), false);
 });
-function fixture(object: Record<string, unknown>, type = "checkout.session.expired", signed = true) {
+function fixture(object: Record<string, unknown>, type = "checkout.session.expired", signed = true, holdFails = false) {
   const calls: string[] = [];
   const helpers = fakeServerHelpers({ db: {} });
   const route = loadModule("app/api/payments/webhook/route.ts", {
@@ -28,6 +28,7 @@ function fixture(object: Record<string, unknown>, type = "checkout.session.expir
       if (!signed) throw Error("Bad signature");
       return { id: "evt_FAKE_LOCAL_ONLY", livemode: false, type, data: { object } };
     } } }) },
+    "@/lib/features/guest/card-hold": { confirmHoldFromProvider: async (actor: string, request: string) => { calls.push(`confirm_hold:${actor}:${request}`); if (holdFails) throw new helpers.ApiError(503, "indisponible"); return "confirmed"; } },
     "@/lib/supabase/server": { ...helpers, adminClient: () => {
       calls.push("admin");
       return { rpc: async (name: string) => { calls.push(name); return { error: null }; } };
@@ -37,14 +38,18 @@ function fixture(object: Record<string, unknown>, type = "checkout.session.expir
     method: "POST", headers: { "stripe-signature": "FAKE_LOCAL_ONLY" }, body: "{}",
   })) };
 }
-test("signed hold completed/expired is acknowledged without writing legacy payments or declaring it paid", async () => {
-  for (const type of ["checkout.session.completed", "checkout.session.expired"]) {
+test("paiement.3 : signed hold completed confirms the booking at the provider reader; expired is transport only; never a legacy payment", async () => {
+  for (const type of ["checkout.session.completed", "checkout.session.expired", "checkout.session.async_payment_succeeded"]) {
     const f = fixture({ ...hold, id: "cs_test_fake", payment_status: "unpaid", status: type.endsWith("expired") ? "expired" : "complete" }, type);
     const r = await f.send();
     assert.equal(r.status, 200);
     assert.deepEqual(await r.json(), { received: true });
-    assert.deepEqual(f.calls, ["signature"]);
+    assert.deepEqual(f.calls, type === "checkout.session.completed" ? ["signature", `confirm_hold:${ACTOR}:${REQUEST}`] : ["signature"]);
   }
+  // A temporary failure is not acknowledged: the provider delivers the event again.
+  const failing = fixture({ ...hold, id: "cs_test_fake", payment_status: "unpaid", status: "complete" }, "checkout.session.completed", true, true);
+  const r = await failing.send();
+  assert.equal(r.status, 503); assert.equal(r.headers.get("Retry-After"), "2");
 });
 test("a hold label cannot bypass signature verification", async () => {
   const f = fixture(hold, "checkout.session.completed", false);

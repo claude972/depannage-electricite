@@ -118,6 +118,42 @@ try {
   await reconcile(waitingId, "cs_test_QAWaiting", "expired");
   await denied(asUser(db, operator, "select public.authorize_checkout_recheck($1) v", [waitingId]), "P0001");
 
+  // ---- paiement.3 : the server confirms an authorized hold booking without the customer's session ----
+  const version = (await one("select version from indicative_price_private.versions order by version desc limit 1"))?.version;
+  assert.ok(version, "a published indicative price version exists"); checks++;
+  const category = (await one("select k from indicative_price_private.versions v, jsonb_object_keys(v.ranges) k where v.version=$1 limit 1", [version])).k;
+  const booking = async () => {
+    const key = randomUUID();
+    await db.query("insert into public.phone_booking_requests(actor_id,request_id,payload,contact,method,expected_max_cents,phone_verified,expected_min_cents,indicative_price_version) values($1,$2,$3,$4,'card_hold',18000,false,9000,$5)",
+      [other.id, key, JSON.stringify({ category, description: "Les prises du salon ne fonctionnent plus.", address: "1 rue Victor Hugo", postal_code: "97215", city: "Rivière-Salée", urgency: "scheduled" }),
+       JSON.stringify({ first_name: "Essai", last_name: "Client", email: "essai@example.test", phone: "+596696000001" }), version]);
+    await service("select public.record_phone_booking_provider($1,$2,$3,$4,'session')", [other.id, key, "cs_test_QAHold" + key.slice(0, 8), "pi_QAHold" + key.slice(0, 8)]);
+    return { key, authorize: () => service("select public.record_phone_booking_provider($1,$2,$3,$4,'authorize',18000,'eur','requires_capture')", [other.id, key, "cs_test_QAHold" + key.slice(0, 8), "pi_QAHold" + key.slice(0, 8)]) };
+  };
+  const confirmHold = key => service("select public.confirm_authorized_phone_booking($1,$2) v", [other.id, key]);
+  const jobsOf = async () => Number((await one("select count(*) n from public.interventions where client_id=$1", [other.id])).n);
+  const hb = await booking();
+  await denied(confirmHold(hb.key), "42501"); // no authorization read at the provider yet
+  eq(await jobsOf(), 0);
+  await hb.authorize();
+  await denied(asUser(db, other, "select public.confirm_authorized_phone_booking($1,$2) v", [other.id, hb.key]), "42501"); // service only
+  eq(await confirmHold(hb.key), "confirmed");
+  const made = await one("select b.status,i.client_id,i.status job from public.phone_booking_requests b join public.interventions i on i.id=b.intervention_id where b.request_id=$1", [hb.key]);
+  eq(made, { status: "confirmed", client_id: other.id, job: "requested" });
+  eq(await confirmHold(hb.key), "confirmed"); // replay, or browser return first: one dossier only
+  eq(await jobsOf(), 1);
+  eq((await one("select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),'none') v")).v, "none"); // no identity left behind
+  eq(await service("select public.begin_phone_booking_release($1,$2) v", [other.id, hb.key]), "confirmed"); // never frees a created dossier
+  // A booking that can no longer be created is blocked before the server frees the authorization.
+  await db.exec("delete from public.action_limits");
+  const rb = await booking();
+  await rb.authorize();
+  await denied(asUser(db, other, "select public.begin_phone_booking_release($1,$2) v", [other.id, rb.key]), "42501");
+  eq(await service("select public.begin_phone_booking_release($1,$2) v", [other.id, rb.key]), "cancelling");
+  eq(await confirmHold(rb.key), "cancelled");
+  await service("select public.record_phone_booking_provider($1,$2,$3,$4,'release',null,null,'canceled')", [other.id, rb.key, "cs_test_QAHold" + rb.key.slice(0, 8), "pi_QAHold" + rb.key.slice(0, 8)]);
+  eq(await jobsOf(), 1);
+
   // ---- paiement.9 / paiement.o1 : the mode is recorded by the script only; test -> real releases test references ----
   const state = () => service("select public.stripe_operations_state() v");
   for (const who of [client, admin]) await denied(asUser(db, who, "select public.set_stripe_mode(false)"), "42501");

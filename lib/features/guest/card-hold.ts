@@ -151,3 +151,35 @@ export async function releaseCancelledDossierHold(actor: string, interventionId:
     return "release_failed";
   }
 }
+
+/**
+ * paiement.3 — the provider reports a completed hold page (signed event). The authorization is read
+ * again at the provider, then the booking is confirmed by the same writer as the browser return.
+ *   "confirmed" — the dossier exists (created now, or already created by the browser return);
+ *   "cancelled" — the customer cancelled meanwhile: nothing to create;
+ *   "unknown"   — no such booking here (another environment on the same provider account);
+ *   "released"  — the booking can no longer be created: the authorization was freed at the provider.
+ * A temporary failure throws: the provider delivers the event again.
+ */
+export async function confirmHoldFromProvider(actor: string, request: string): Promise<"confirmed" | "cancelled" | "unknown" | "released"> {
+  const context = cardHoldContext();
+  try {
+    await authorizeCardHold(actor, request, context);
+  } catch (error) {
+    if (error instanceof ApiError && error.status === 404) return "unknown";
+    // 409: cancelled meanwhile, or the authorization is no longer capturable — nothing to confirm.
+    if (error instanceof ApiError && error.status === 409) return "cancelled";
+    throw error;
+  }
+  const admin = adminClient();
+  const confirmed = await admin.rpc("confirm_authorized_phone_booking", { p_actor: actor, p_request_id: request });
+  if (!confirmed.error) return confirmed.data === "cancelled" ? "cancelled" : "confirmed";
+  // A definitive refusal (the request can no longer become a dossier): free the customer's card.
+  if (confirmed.error.code !== "P0001" && confirmed.error.code !== "42501") throw unavailable();
+  const begun = await admin.rpc("begin_phone_booking_release", { p_actor: actor, p_request_id: request });
+  dbError(begun.error);
+  if (begun.data === "confirmed") return "confirmed";
+  if (begun.data === "cancelled") return "cancelled";
+  await releaseCardHold(actor, request, context);
+  return "released";
+}
