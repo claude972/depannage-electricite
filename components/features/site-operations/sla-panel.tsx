@@ -279,7 +279,7 @@ export function SlaPanel({ context }: { context: PanelContext }) {
           <div className={styles.grid2}>
             <Field label="Règle appliquée" error={form.errors.policy_id}>{(a) => <select {...a} value={caseDraft.policy_id} onChange={(e) => setCaseDraft((d) => ({ ...d, policy_id: e.target.value }))}>{policies.map((p) => (<option key={p.id} value={p.id}>{p.name}</option>))}</select>}</Field>
             <Field label="Référence (facultatif)" error={form.errors.reference}>{(a) => <input {...a} value={caseDraft.reference} maxLength={160} onChange={(e) => setCaseDraft((d) => ({ ...d, reference: e.target.value }))} />}</Field>
-            <Field label="Ouverture" hint="Heure locale de votre appareil ; convertie en temps universel." error={form.errors.opened_at}>{(a) => <input {...a} type="datetime-local" value={caseDraft.opened_at} onChange={(e) => setCaseDraft((d) => ({ ...d, opened_at: e.target.value }))} />}</Field>
+            <Field label="Ouverture" hint="Heure de Martinique." error={form.errors.opened_at}>{(a) => <input {...a} type="datetime-local" value={caseDraft.opened_at} onChange={(e) => setCaseDraft((d) => ({ ...d, opened_at: e.target.value }))} />}</Field>
             <Field label="Réponse constatée (facultatif)" error={form.errors.responded_at}>{(a) => <input {...a} type="datetime-local" value={caseDraft.responded_at} onChange={(e) => setCaseDraft((d) => ({ ...d, responded_at: e.target.value }))} />}</Field>
             <Field label="Résolution constatée (facultatif)" error={form.errors.resolved_at}>{(a) => <input {...a} type="datetime-local" value={caseDraft.resolved_at} onChange={(e) => setCaseDraft((d) => ({ ...d, resolved_at: e.target.value }))} />}</Field>
           </div>
