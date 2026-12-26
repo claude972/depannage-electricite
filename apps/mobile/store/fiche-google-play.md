@@ -52,7 +52,7 @@ VOS DONNÉES
 - Consultez une copie de vos données et demandez la suppression de votre compte depuis l’application.
 
 BON À SAVOIR
-- Les services et les conseils se consultent sans compte. Un compte est nécessaire pour envoyer une demande.
+- Les services et les conseils se consultent sans compte. Pour envoyer une demande, il faut un compte ou, quand ce service est ouvert, un code reçu par SMS.
 - La disponibilité d’un artisan et le délai d’intervention ne sont pas garantis.
 - L’application n’est pas un service d’urgence. En cas de danger immédiat, appelez les secours.
 ```
@@ -93,7 +93,7 @@ Google demande des instructions en anglais et des identifiants qui n’expirent 
 ```text
 The interface is in French. Services, price estimates and advice are open without an account.
 
-Customer account: tap the "Compte" tab, then "Se connecter", and sign in. The "Demandes" tab lists the files; open the one marked "Devis à valider" to accept or refuse the quote. To send a new request, tap "Nouvelle demande" and use the test address 1 rue de l'Essai, 97133 Saint-Barthélemy, so that no real electrician is contacted.
+Customer account: tap the "Compte" tab, then "Se connecter", and sign in. The "Demandes" tab lists the files; open the one marked "Devis à valider" to accept or refuse the quote. To send a new request, tap "Nouvelle demande" and use the test address 1 rue de l'Essai, 97133 Saint-Barthélemy, so that no real electrician is contacted. Type it in the fields "Adresse d'intervention", "Code postal" and "Commune".
 
 Electrician account: same sign-in. Open the "Missions" tab and scroll down to the offers. Tap "Voir l'offre", accept it, then prepare a quote.
 

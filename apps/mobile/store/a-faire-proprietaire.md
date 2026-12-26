@@ -4,7 +4,7 @@ Tout le reste est préparé. Dans cet ordre :
 
 1. **Demander un numéro D-U-N-S** pour votre société. Il est exigé par Apple et par Google pour un compte de société. Sa demande est gratuite et peut prendre jusqu’à 30 jours : commencez par là.
 2. **Choisir le nom de domaine** du site. Apple veut un site public dont le domaine appartient à la société.
-3. **Choisir une adresse e-mail et un numéro de téléphone publics.** Ils seront visibles sur les stores.
+3. **Choisir une adresse e-mail et un numéro de téléphone publics.** Ils seront visibles sur les stores. Pour l’inscription chez Apple, votre adresse e-mail de travail doit être sur le domaine de la société.
 4. **Ouvrir le compte Apple Developer** au nom de la société, avec la validation en deux étapes. Apple annonce 99 dollars par an.
 5. **Ouvrir le compte Google Play Console** en choisissant « organisation ». Google demande des frais d’inscription une seule fois ; le montant s’affiche à l’inscription.
 6. **Confirmer quatre points** : le nom « DomDépannage », l’application gratuite, le public de 18 ans et plus, et que le logo et les photos vous appartiennent.

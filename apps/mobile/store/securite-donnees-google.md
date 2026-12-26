@@ -8,7 +8,7 @@ Réponses au formulaire « Sécurité des données » de la Play Console, tirée
 |---|---|
 | L’application collecte ou partage-t-elle des données ? | Oui |
 | Toutes les données sont-elles chiffrées pendant l’envoi ? | Oui : l’application refuse toute adresse qui n’est pas en HTTPS |
-| Comment crée-t-on un compte ? | Identifiant (adresse e-mail) et mot de passe |
+| Comment crée-t-on un compte ? | Deux façons, à cocher toutes les deux : adresse e-mail et mot de passe ; numéro de téléphone et code reçu par SMS (proposé pour envoyer une demande quand l’exploitant a ouvert ce service) |
 | Adresse pour supprimer un compte | `https://<domaine définitif>/suppression-compte` |
 | Peut-on demander la suppression de données sans supprimer le compte ? | Non : aucun parcours dédié n’existe |
 | Validation indépendante de la sécurité | Non |

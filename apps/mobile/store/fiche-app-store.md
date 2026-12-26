@@ -56,7 +56,7 @@ VOS DONNÉES
 - Consultez une copie de vos données et demandez la suppression de votre compte depuis l’application.
 
 BON À SAVOIR
-- Les services et les conseils se consultent sans compte. Un compte est nécessaire pour envoyer une demande.
+- Les services et les conseils se consultent sans compte. Pour envoyer une demande, il faut un compte ou, quand ce service est ouvert, un code reçu par SMS.
 - La disponibilité d’un artisan et le délai d’intervention ne sont pas garantis.
 - L’application n’est pas un service d’urgence. En cas de danger immédiat, appelez les secours.
 ```
@@ -100,13 +100,13 @@ La page d’assistance doit montrer un vrai moyen de contact : l’e-mail et le 
 DomDépannage connects people in Martinique (France) with independent electricians. The interface is in French. All accounts below contain fictional data.
 
 WITHOUT AN ACCOUNT
-Services, price estimates and advice can be browsed freely. An account is only needed to send a request.
+Services, price estimates and advice can be browsed freely. To send a request, the user signs in or, when our SMS service is open, confirms a phone number with a code.
 
 CUSTOMER ACCOUNT (credentials in the sign-in fields)
 1. Tap the "Compte" tab, then "Se connecter", and sign in.
 2. Open the "Demandes" tab. Open the file marked "Devis à valider" to read the itemised quote, then accept it ("Accepter ce devis") or refuse it.
 3. In the same file: appointment, "Ouvrir la conversation" (messages with the electrician), report and documents.
-4. To send a new request, tap "Nouvelle demande" in the "Demandes" tab. Please use the test address 1 rue de l'Essai, 97133 Saint-Barthélemy: it is outside our service area, so no real electrician is contacted.
+4. To send a new request, tap "Nouvelle demande" in the "Demandes" tab. Please use the test address 1 rue de l'Essai, 97133 Saint-Barthélemy: it is outside our service area, so no real electrician is contacted. Type it in the fields "Adresse d'intervention", "Code postal" and "Commune".
 
 ELECTRICIAN ACCOUNT (credentials provided in the attachment)
 1. Sign out, then sign in with the electrician account.
@@ -134,4 +134,4 @@ The app also has a space for business customers (sites, contracts, approvals) an
 
 ### Ce que disent ces notes, en français
 
-L’application est en français ; tout ce qui concerne les services se consulte sans compte. Le compte client de démonstration sert à lire et accepter un devis, ouvrir la conversation et déposer une demande. Le compte artisan sert à accepter une offre et préparer un devis. Le paiement passe par Stripe, hors achats intégrés, et ne doit pas être mené au bout car il est réel. La position, l’appareil photo et les notifications ne servent qu’après un geste de l’utilisateur. La suppression de compte se demande dans l’application.
+L’application est en français ; tout ce qui concerne les services se consulte sans compte. Une demande s’envoie avec un compte ou, quand le service est ouvert, avec un code reçu par SMS. Le compte client de démonstration sert à lire et accepter un devis, ouvrir la conversation et déposer une demande. Le compte artisan sert à accepter une offre et préparer un devis. Le paiement passe par Stripe, hors achats intégrés, et ne doit pas être mené au bout car il est réel. La position, l’appareil photo et les notifications ne servent qu’après un geste de l’utilisateur. La suppression de compte se demande dans l’application.

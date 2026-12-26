@@ -61,8 +61,40 @@ test("confidentialité Apple : la fiche et le manifeste de l’application décl
   assert.equal(manifest.NSPrivacyTracking, false);
 });
 
-test("images Google Play : icône 512 × 512", () => {
+test("images Google Play : icône 512 × 512, image de présentation 1024 × 500 en JPEG", () => {
   const icon = readFileSync(`${STORE}/icone-google-play.png`);
   assert.deepEqual([icon.readUInt32BE(16), icon.readUInt32BE(20)], [512, 512]);
   assert.ok(icon.length <= 1024 * 1024);
+  const banner = readFileSync(`${STORE}/banniere-google-play.jpg`);
+  // Marqueur SOF0 ou SOF2 d’un JPEG : hauteur puis largeur, sur deux octets chacune.
+  const frame = banner.findIndex((byte, index) => byte === 0xff && [0xc0, 0xc2].includes(banner[index + 1]));
+  assert.ok(frame > 0);
+  assert.deepEqual([banner.readUInt16BE(frame + 7), banner.readUInt16BE(frame + 5)], [1024, 500]);
+});
+
+/** Fichiers .ts et .tsx d’un dossier, réunis en un seul texte. */
+function sources(folder: string): string {
+  return readdirSync(folder, { recursive: true, encoding: "utf8" }).filter((name) => /\.tsx?$/.test(name))
+    .map((name) => readFileSync(`${folder}/${name}`, "utf8")).join("\n");
+}
+
+test("notes de revue : chaque libellé cité existe dans l’application", () => {
+  const code = sources("apps/mobile/src") + readFileSync("shared/booking-address.ts", "utf8");
+  const notes = block(apple, "Notes pour la revue") + block(google, "Accès pour les examinateurs");
+  const labels = new Set([...notes.matchAll(/"([^"]+)"/g)].map((match) => match[1].replaceAll("'", "’")));
+  assert.ok(labels.size >= 15);
+  // Le libellé doit être une chaîne ou un texte entier de l’écran, pas un morceau de phrase.
+  for (const label of labels) assert.ok(["'", '"', "`", ">"].some((open) => code.includes(open + label + (open === ">" ? "<" : open))), label);
+});
+
+test("adresses déclarées aux stores : les pages existent sur le site", () => {
+  const paths = new Set([...(apple + google + read("securite-donnees-google.md")).matchAll(/<domaine définitif>\/([a-z-]+)/g)].map((match) => match[1]));
+  assert.deepEqual([...paths].sort(), ["confidentialite", "suppression-compte"]);
+  for (const path of paths) assert.ok(readdirSync(`app/${path}`).includes("page.tsx"), path);
+});
+
+test("demande sans compte : la fiche annonce le code par SMS tant que l’application le propose", () => {
+  assert.match(readFileSync("apps/mobile/src/components/phone-challenge.tsx", "utf8"), /requestPhoneCode/);
+  assert.match(block(apple, "Description"), /un compte ou, quand ce service est ouvert, un code reçu par SMS/);
+  assert.match(read("securite-donnees-google.md"), /Comment crée-t-on un compte[^\n]*mot de passe[^\n]*code reçu par SMS/);
 });
