@@ -165,14 +165,27 @@ export function PageTitle({
     </>
   );
 }
+function AlertAction({ action }: { action: { label: string; run(): void } }) {
+  return (
+    <>
+      {" "}
+      <button type="button" className="text-button" onClick={action.run} data-alert-action="">
+        {action.label}
+      </button>
+    </>
+  );
+}
 export function Alerts({
   error,
   notice,
   onClearError,
   onClearNotice,
+  action,
 }: {
   error: string;
   notice: string;
+  /** Button shown with the message it belongs to. */
+  action?: { message: string; label: string; run(): void } | null;
   onClearError: () => void;
   onClearNotice: () => void;
 }) {
@@ -187,7 +200,7 @@ export function Alerts({
       {error && (
         <div ref={errorRef} className="alert error" role="alert">
           <Icon name="warning" />
-          <span>{error}</span>
+          <span>{error}{action?.message === error && <AlertAction action={action} />}</span>
           <button
             type="button"
             onClick={onClearError}
@@ -200,7 +213,7 @@ export function Alerts({
       {notice && (
         <div ref={noticeRef} className="alert success" role="status">
           <Icon name="check" />
-          <span>{notice}</span>
+          <span>{notice}{action?.message === notice && <AlertAction action={action} />}</span>
           <button
             type="button"
             onClick={onClearNotice}

@@ -182,7 +182,7 @@ export function parseReturnParams(search: string): ReturnContext | null {
   if ((bookingReturn === "success" || bookingReturn === "cancel") && /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(bookingId))
     return { kind: "booking", state: bookingReturn, requestId: bookingId.toLowerCase() };
   const auth = q.get("auth");
-  if (auth === "confirmed" || auth === "expired")
+  if (auth === "confirmed" || auth === "expired" || auth === "recovery_expired")
     return { kind: "auth", state: auth };
   return null;
 }

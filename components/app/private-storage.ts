@@ -5,7 +5,7 @@
 // it, so an uncertain command can still be resumed by its author.
 // Prefixes are the exact keys used in the sources (grep « sessionStorage » / pendingKey):
 export const PRIVATE_STORAGE_PREFIXES = [
-  "courant-private-", // convention for new leaves
+  "courant-private-", // convention for new leaves (request being typed: components/app/request-draft-boot.ts)
   "courant-support-pending-", // components/role/support-tickets.tsx
   "courant-request-key-v1", // components/app/request-key.ts (manager request payload + key)
   "courant-booking-photos-v1", // components/app/signed-booking.ts (photo count)

@@ -76,6 +76,11 @@ export const parseAvailability = (body: unknown): "available" | "none" | null =>
 };
 export const noArtisanNotice = (code: string) =>
   `Aucun artisan disponible dans votre zone pour le moment (code postal ${code}). Votre demande reste enregistrée et sera proposée dès qu’un artisan desservira ce secteur ; aucun délai n’est garanti.`;
+/** Same facts while the request is still being prepared: nothing is recorded yet. */
+export const notCoveredBeforeSend = (code: string) =>
+  `Le code postal ${code} ne figure pas dans la zone publiée par l’exploitant : il est possible qu’aucun artisan ne puisse prendre votre demande. Vous pouvez tout de même l’envoyer ; aucun délai n’est garanti.`;
+export const noArtisanBeforeSend = (code: string) =>
+  `Aucun artisan disponible dans votre zone pour le moment (code postal ${code}). Vous pouvez tout de même envoyer votre demande : elle sera proposée dès qu’un artisan desservira ce secteur ; aucun délai n’est garanti.`;
 export type CoverageSignal = "not_covered" | "no_artisan" | null;
 /** Recap / dossier still searching: outside the published zone, else no artisan today, else silent.
  *  Errors, timeouts, « unknown » and out-of-contract bodies never produce a notice. */

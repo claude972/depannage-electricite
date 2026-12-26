@@ -5,5 +5,6 @@ export function createClient() {
   const key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key)
     throw new Error("La connexion aux comptes est en cours de configuration.");
-  return createBrowserClient(url, key);
+  // Session cookie over https only; plain http stays possible in local development.
+  return createBrowserClient(url, key, { cookieOptions: { secure: process.env.NODE_ENV === "production" } });
 }

@@ -370,3 +370,25 @@ test("partial progress preserves incomplete step 2 and 3, expires and rejects ma
   assert.equal(booking.finishBooking({ storage: storage as unknown as Storage, service, state: filled({step: 5}), now: now+2000 }).ok, true);
   assert.equal(storage.getItem(booking.BOOKING_PROGRESS_KEY), null);
 });
+
+test("adresse : chaque champ manquant est signalé et un champ corrigé perd son message", () => {
+  const field = loadModule("components/app/address-field.tsx") as { AddressField: unknown };
+  const empty = { address: "", postal_code: "", city: "" };
+  const errors = booking.addressErrors(empty);
+  const out = render(createElement(field.AddressField as never, { value: empty, errors, onChange() {} } as never));
+  assert.match(out, /Indiquez l’adresse \(5 caractères minimum\)\./);
+  assert.match(out, /Indiquez un code postal à 5 chiffres\./);
+  assert.match(out, /Indiquez la commune\./);
+  assert.equal(out.match(/aria-invalid="true"/g)?.length, 3);
+  const after = booking.errorsAfterEdit(errors, empty, { ...empty, address: "2 rue Test" });
+  assert.deepEqual(Object.keys(after), ["postal_code", "city"]);
+  assert.deepEqual(Object.keys(errors).length, 3, "the input is never mutated");
+});
+
+test("zone et photo : avis dès l’étape Adresse et au récapitulatif, jamais le champ natif « Aucun fichier choisi »", () => {
+  const src = readFileSync("components/role/public-booking.tsx", "utf8");
+  assert.equal(src.match(/<CoverageNotice beforeSend postalCode=\{state\.address\.postal_code\} \/>/g)?.length, 2);
+  const step1 = wizard({ step: 1 });
+  assert.match(step1, /<button type="button"[^>]*>Ajouter une photo \(facultatif\)<\/button>/);
+  assert.match(step1, /<input(?=[^>]*type="file")(?=[^>]*hidden="")[^>]*>/);
+});

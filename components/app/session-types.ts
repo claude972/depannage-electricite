@@ -49,6 +49,7 @@ import type {
   Workspace,
 } from "./types";
 
+export type FeedbackAction = { message: string; label: string; run(): void };
 export type AuthMode = "login" | "signup" | "reset" | "confirm";
 /** Unauthenticated shell (landing, help, legal pages, account entry, request draft). */
 export interface PublicSession {
@@ -111,6 +112,13 @@ export interface Session {
   /** Booking confirmation « Modifier »: replace the kept request draft / private contact (no send). */
   updatePendingDraft(values: RequestValues, photos: File[]): void;
   updateBookingContact(contact: BookingDraft["contact"]): void;
+  /** Request being typed by THIS account, kept 30 min in this tab (reload); null when none / demo. */
+  keptRequest: RequestValues | null;
+  keepRequest(values: RequestValues): void;
+  /** Voluntary « Retour »: the typed request is forgotten. */
+  dropKeptRequest(): void;
+  /** Replaces the photos of the kept booking (memory only, nothing sent). */
+  updateBookingPhotos(photos: File[]): void;
   updateBookingPayment(payment: NonNullable<BookingDraft["payment"]>): void;
   data: Workspace;
   professional: ProfessionalData;
@@ -127,6 +135,8 @@ export interface Session {
   connection: string;
   error: string;
   notice: string;
+  /** Button shown inside the error or notice whose text is exactly `message`. */
+  feedbackAction: FeedbackAction | null;
   /** Enterprise context chosen explicitly by the user; empty = not chosen. */
   activeOrganizationId: string;
   activeSiteId: string;
@@ -216,6 +226,8 @@ export interface Session {
   startBooking(values: RequestValues, photos?: File[]): boolean;
   /** Photos kept in memory for the pending booking (never stored; lost on reload). */
   bookingPhotos(): File[];
+  /** Photos chosen for the kept booking but lost by a reload; 0 when none is missing. */
+  lostBookingPhotos(): number;
   /** « Modifier » on a kept booking: replaces the in-memory photos (nothing sent). */
   /** Service booking: POST /api/bookings (idempotent key), never the legacy route. */
   confirmBooking(): Promise<boolean>;
@@ -237,7 +249,7 @@ export interface Session {
   /** `commandId`: intention key of this message (E41), reused by the caller until confirmed. */
   sendMessage(interventionId: string, body: string, commandId?: string): Promise<boolean>;
   submitReview(interventionId: string, values: { rating: number; body: string }): Promise<boolean>;
-  createSite(values: { name: string; type: string; address: string; budget_cents: number; organization_id?: string }): Promise<boolean>;
+  createSite(values: { name: string; type: string; address: string; budget_cents: number; organization_id?: string; /** First site only: names the organisation it creates. */ organization_name?: string }): Promise<boolean>;
   updateProfile(values: { full_name: string; phone: string; first_name?: string; last_name?: string }): Promise<boolean>;
   /** Existing POST /api/professional actions (set_approval_rule, decide_approval, save_contract, save_compliance, set_site_budget). */
   professionalCommand(values: Record<string, unknown>): Promise<boolean>;

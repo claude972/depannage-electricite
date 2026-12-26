@@ -20,6 +20,7 @@ import {
   geoErrorMessage,
   GEO_TIMEOUT_MS,
   newForm,
+  order,
   parseAddressList,
   type AddressApi,
   type AddressContext,
@@ -28,6 +29,7 @@ import {
   type ClientAddress,
   type FormErrors,
 } from "./client-addresses-model";
+import type { SavedAddress } from "../../app/forms";
 import styles from "./client-addresses.module.css";
 
 /** A stable id is mandatory for idempotent writes: no constant fallback, null when unavailable. */
@@ -255,12 +257,11 @@ function LivePanel({ api, context = DEFAULT_ADDRESS_CONTEXT, initial, newId = ad
             <input
               type="checkbox"
               checked={form.is_preferred}
-              disabled={Boolean(preferred && preferred.id !== form.id && !form.is_preferred)}
               onChange={(e) => setForm({ ...form, is_preferred: e.target.checked })}
             />
             Adresse préférée
           </label>
-          {preferred && preferred.id !== form.id && <p className={styles.hint}>{ADDRESS_COPY.otherPreferred(preferred.label)}</p>}
+          {preferred && preferred.id !== form.id && form.is_preferred && <p className={styles.hint}>{ADDRESS_COPY.replacesPreferred(preferred.label)}</p>}
           {formConflict && <p className={styles.error} role="alert" data-address-conflict="">Cette adresse a été modifiée entre-temps : sa version actuelle est rechargée ; vos modifications sont conservées. Vérifiez avant d’enregistrer.</p>}
           {state.writeError && (
             <p className={styles.error} role="alert" data-address-write-error="">
@@ -317,8 +318,7 @@ function LivePanel({ api, context = DEFAULT_ADDRESS_CONTEXT, initial, newId = ad
                       <button
                         type="button"
                         className={styles.secondary}
-                        disabled={state.busy || Boolean(form) || Boolean(preferred)}
-                        title={preferred ? ADDRESS_COPY.otherPreferred(preferred.label) : undefined}
+                        disabled={state.busy || Boolean(form)}
                         onClick={() => quick((c) => ctrl.setPreferred(r, true, c))}
                         data-address-prefer=""
                       >
@@ -333,7 +333,6 @@ function LivePanel({ api, context = DEFAULT_ADDRESS_CONTEXT, initial, newId = ad
         </ul>
       )}
       {state.phase === "ready" && preferred === null && state.records.length > 0 && <p className={styles.hint}>Aucune adresse préférée : choisissez-en une pour la retrouver en premier.</p>}
-      {state.phase === "ready" && preferred && state.records.some((r) => !r.is_preferred) && state.canWrite && <p className={styles.hint}>{ADDRESS_COPY.otherPreferred(preferred.label)}</p>}
     </section>
   );
 }
@@ -349,10 +348,11 @@ function Field({ label, hint, error, children }: { label: string; hint?: string;
   );
 }
 
-/** Preferred saved address for the request form's explicit preselection (live only, once per
- *  identity). Any failure or off-contract reply ⇒ null: the form simply starts empty. */
-export function usePreferredAddress({ enabled, context, api }: { enabled: boolean; context: AddressContext; api?: AddressApi }): PreferredAddressValue | null {
-  const [value, setValue] = useState<{ key: string; address: PreferredAddressValue | null } | null>(null);
+const NO_ADDRESSES: SavedAddress[] = [];
+/** Active saved addresses for the request form, preferred first (live only, once per identity).
+ *  Any failure or off-contract reply ⇒ none: the form simply starts empty. */
+export function useSavedAddresses({ enabled, context, api }: { enabled: boolean; context: AddressContext; api?: AddressApi }): SavedAddress[] {
+  const [value, setValue] = useState<{ key: string; addresses: SavedAddress[] } | null>(null);
   const uid = context.userId();
   const gen = context.generation();
   const key = `${uid ?? ""}:${gen}`;
@@ -367,8 +367,7 @@ export function usePreferredAddress({ enabled, context, api }: { enabled: boolea
       .then((r) => {
         if (!alive || context.userId() !== uid || context.generation() !== gen) return;
         const list = r.status === 200 ? parseAddressList(r.body, uid) : null;
-        const p = list?.records.find((x) => x.is_preferred) ?? null;
-        setValue({ key, address: p ? { label: p.label, address: p.address, postal_code: p.postal_code, city: p.city } : null });
+        setValue({ key, addresses: order(list?.records ?? []).map(({ id, label, address, postal_code, city, is_preferred }) => ({ id, label, address, postal_code, city, is_preferred })) });
       })
       .catch(() => {});
     return () => {
@@ -376,6 +375,5 @@ export function usePreferredAddress({ enabled, context, api }: { enabled: boolea
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [enabled, key]);
-  return enabled && value?.key === key ? value.address : null;
+  return enabled && value?.key === key ? value.addresses : NO_ADDRESSES;
 }
-export type PreferredAddressValue = { label: string; address: string; postal_code: string; city: string };

@@ -94,7 +94,7 @@ import { AccountDataPanel } from "../features/account-data/account-data-panel";
 import { AccountSessionsPanel } from "../features/account-sessions/account-sessions-panel";
 import { SEARCH_COPY, rowsSignal, toListRows, useRequestsSearch } from "../features/requests-search/use-requests-search";
 import { QUOTES_COPY, useRecipientQuote, useRecipientQuotes, type QuoteFilter } from "../features/recipient-quotes/use-recipient-quotes";
-import { ClientAddressesPanel, usePreferredAddress } from "../features/client-addresses/client-addresses-panel";
+import { ClientAddressesPanel, useSavedAddresses } from "../features/client-addresses/client-addresses-panel";
 import { CustomerInvoicesPanel } from "../features/customer-invoices/customer-invoices-panel";
 import { useDossierPoll } from "../app/dossier-poll";
 import { CoverageNotice } from "../features/coverage/coverage-notice";
@@ -237,8 +237,8 @@ export function ClientSpace({ session }: { session: Session }) {
   const view = session.view === "overview" ? "profile" : session.view;
   const inSpace = CLIENT_VIEWS.includes(view);
   const demo = session.mode === "demo";
-  // CLI-09: the preferred saved address is only read for the request form (explicit preselection).
-  const preferredAddress = usePreferredAddress({ enabled: !demo && view === "new", context: session.mutationContext });
+  // CLI-09: the saved addresses are only read for the request form (choice list, preferred one preselected).
+  const savedAddresses = useSavedAddresses({ enabled: !demo && view === "new", context: session.mutationContext });
   const rows = mine(session);
   const activeCount = demo ? rows.filter((i) => isOpen(i.status)).length : session.data.client_counts?.active_interventions ?? 0;
   const demoIds = demo ? new Set(rows.map((i) => i.id)) : null;
@@ -291,20 +291,28 @@ export function ClientSpace({ session }: { session: Session }) {
               onEdit={() => setEditBooking(true)}
               onContactChange={session.updateBookingContact}
               onPaymentChange={session.updateBookingPayment}
+              photos={session.bookingPhotos()}
+              lostPhotos={session.lostBookingPhotos()}
+              onPhotosChange={session.updateBookingPhotos}
               cardAvailable={cardAvailable}
               verifyCardHold={session.finalizeBooking}
               cancelCardHold={session.cancelBooking}
               demo={session.mode === "demo"}
             />
           );
+        // What this account was typing before a reload; while a prepared booking is edited, the booking
+        // alone counts (an unfinished edit must never reach the confirmation).
+        const editing = editBooking && Boolean(session.booking);
+        const restored = (editing ? null : session.keptRequest) ?? session.pendingDraft;
         return (
           <RequestForm
             key={session.param}
-            initialCategory={session.pendingDraft?.category ?? (isCategory(session.param) ? session.param : "panel")}
-            categoryPreselected={Boolean(session.pendingDraft) || isCategory(session.param)}
-            initialValues={session.pendingDraft}
-            preferredAddress={preferredAddress}
-            contactPhone={session.booking?.contact.phone ?? session.pendingDraft?.contact_phone ?? session.profile?.phone ?? ""}
+            initialCategory={restored?.category ?? (isCategory(session.param) ? session.param : "panel")}
+            categoryPreselected={Boolean(restored) || isCategory(session.param)}
+            initialValues={restored}
+            onRecapDraft={editing ? undefined : session.keepRequest}
+            savedAddresses={savedAddresses}
+            contactPhone={session.booking?.contact.phone ?? restored?.contact_phone ?? session.profile?.phone ?? ""}
             initialPhotos={session.pendingDraft ? session.bookingPhotos() : undefined}
             finalStep={
               editBooking && session.booking
@@ -314,7 +322,10 @@ export function ClientSpace({ session }: { session: Session }) {
             sites={[]}
             mode={session.mode}
             busy={session.busy}
-            onBack={() => session.go("requests")}
+            onBack={() => {
+              if (!editing) session.dropKeptRequest();
+              session.go("requests");
+            }}
             onSubmit={async (values, photos) => {
               if (editBooking && session.booking) {
                 // Editing a booking: replace the kept draft AND its in-memory photos, then return to
@@ -596,6 +607,7 @@ export function ClientSpace({ session }: { session: Session }) {
             notice={session.notice}
             onClearError={() => session.setError("")}
             onClearNotice={() => session.setNotice("")}
+            action={session.feedbackAction}
           />
           {session.mode === "live" && (
             <CardReturnPanel

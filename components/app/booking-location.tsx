@@ -1,7 +1,7 @@
 "use client";
 import dynamic from "next/dynamic";
 import { useEffect, useId, useState } from "react";
-import { AddressField, createAddressApi, type AddressValue } from "./address-field";
+import { AddressField, createAddressApi, type AddressErrors, type AddressValue } from "./address-field";
 import { BOOKING_ADDRESS_COPY as copy, type BookingPoint } from "../../shared/booking-address";
 import type { BookingLocation } from "../../shared/booking-location";
 import { useBookingAddress } from "../../shared/use-booking-address";
@@ -17,7 +17,7 @@ const lookup = {
   },
 };
 
-export function BookingLocationField({ value, location, onChange, error, geolocation }: { value: AddressValue; location?: BookingLocation; onChange(address: AddressValue, location: BookingLocation): void; error?: string; geolocation?: Pick<Geolocation, "getCurrentPosition"> | null }) {
+export function BookingLocationField({ value, location, onChange, errors, geolocation }: { value: AddressValue; location?: BookingLocation; onChange(address: AddressValue, location: BookingLocation): void; errors?: AddressErrors; geolocation?: Pick<Geolocation, "getCurrentPosition"> | null }) {
   const id = useId();
   const [online, setOnline] = useState(true);
   useEffect(() => {
@@ -60,7 +60,7 @@ export function BookingLocationField({ value, location, onChange, error, geoloca
     {(address.pendingPoint || address.current.latitude === null) && <p className={styles.help} data-booking-point-unconfirmed="">{address.current.latitude === null ? "Repère non confirmé : le point affiché sur la carte ne sera pas utilisé. Seule l’adresse renseignée ci-dessous sera transmise tant que vous ne confirmez pas un repère." : "Ce nouveau repère n’est pas confirmé. L’adresse et le dernier repère validés restent utilisés tant que vous ne confirmez pas ce changement."}</p>}
     {address.candidate && <p className={styles.help}>Adresse proposée pour le repère : {address.candidate.address}, {address.candidate.postal_code} {address.candidate.city}</p>}
     {address.pendingPoint && <button type="button" disabled={Boolean(address.busy)} onClick={address.confirmPoint}>{copy.confirmPoint}</button>}
-    <AddressField value={value} error={error} cityLabel={copy.city} onChange={address.edit} />
+    <AddressField value={value} errors={errors} cityLabel={copy.city} onChange={address.edit} />
     <div className={styles.access}>
       <label htmlFor={`${id}-access`}>{copy.access}</label>
       <textarea id={`${id}-access`} rows={3} maxLength={1000} value={address.current.access_details} placeholder={copy.accessPlaceholder} onChange={event => address.editAccess(event.target.value)} />

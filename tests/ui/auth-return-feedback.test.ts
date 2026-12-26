@@ -7,8 +7,11 @@ test("retour de confirmation : l’explication survit à la navigation et le par
   const {page,errors,api}=await open("client-home",390);
   const base=new URL(page.url()).origin;
   await page.goto(base+'/?auth=expired');
-  await page.getByText("Ce lien de confirmation est expiré ou déjà utilisé. Demandez un nouveau lien depuis la connexion.",{exact:true}).waitFor({timeout:3000});
+  await page.getByText("Ce lien de confirmation est expiré ou déjà utilisé. Si votre compte est confirmé, connectez-vous ; sinon, demandez un nouveau lien ci-dessous.",{exact:true}).waitFor({timeout:3000});
   assert.equal(new URL(page.url()).hash,"#auth");
+  await page.goto(base+'/?auth=recovery_expired');
+  await page.getByText("Ce lien de réinitialisation est expiré ou déjà utilisé. Demandez-en un nouveau.",{exact:true}).waitFor({timeout:3000});
+  await page.getByRole("heading",{name:/mot de passe/i}).first().waitFor({timeout:3000});
   await page.goto(base+'/?auth=confirmed');
   await page.getByText("Connectez-vous pour vérifier votre compte et ouvrir votre espace.",{exact:true}).waitFor({timeout:3000});
   assert.doesNotMatch(await page.locator("body").innerText(),/Votre adresse est confirmée/);

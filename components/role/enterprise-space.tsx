@@ -694,6 +694,7 @@ export function EnterpriseSpace({ session }: { session: Session }) {
             notice={session.notice}
             onClearError={() => session.setError("")}
             onClearNotice={() => session.setNotice("")}
+            action={session.feedbackAction}
           />
           {helpOpen && (
             <section id={helpId} className={styles.helpPanel} aria-label="Aide de l’espace entreprise">
@@ -1641,6 +1642,7 @@ function NewRequestView({ c, siteId: routeSiteId, initialCategory = "panel" }: {
       />
     );
   const writableSites = c.orgSites.filter((s) => !s.archived_at && c.authority.canWriteSite(s.id));
+  const kept = c.session.keptRequest;
   const allowed = siteId ? writableSites.some((s) => s.id === siteId) : c.canCreateRequest;
   if (!allowed)
     return (
@@ -1666,8 +1668,12 @@ function NewRequestView({ c, siteId: routeSiteId, initialCategory = "panel" }: {
       )}
       <RequestForm
         initialCategory={initialCategory}
+        onRecapDraft={c.session.keepRequest}
         initialValues={
-          site
+          kept && (!site || kept.site_id === site.id)
+            ? // Typed before a reload: the exact site only, or a site still authorised here.
+              { ...kept, site_id: writableSites.some((s) => s.id === kept.site_id) ? kept.site_id : undefined }
+            : site
             ? {
                 category: "panel",
                 description: "",
@@ -1687,7 +1693,7 @@ function NewRequestView({ c, siteId: routeSiteId, initialCategory = "panel" }: {
         siteRequired
         mode={c.session.mode}
         busy={c.session.busy}
-        onBack={() => c.go("requests")}
+        onBack={() => { c.session.dropKeptRequest(); c.go("requests"); }}
         onSubmit={async (values, photos) => {
           await c.session.createIntervention(values, photos);
         }}
@@ -1741,12 +1747,13 @@ function DirectNewRequest({ c, siteId, initialCategory }: { c: Ctx; siteId: stri
             </p>
             <RequestForm
               initialCategory={initialCategory}
-              initialValues={{ category: initialCategory, description: "", address: site.address, postal_code: "", city: "", urgency: "scheduled", site_id: site.id }}
+              initialValues={session.keptRequest?.site_id === site.id ? session.keptRequest : { category: initialCategory, description: "", address: site.address, postal_code: "", city: "", urgency: "scheduled", site_id: site.id }}
+              onRecapDraft={session.keepRequest}
               sites={[only]}
               siteRequired
               mode={session.mode}
               busy={session.busy}
-              onBack={() => c.go("requests")}
+              onBack={() => { session.dropKeptRequest(); c.go("requests"); }}
               onSubmit={async (values, photos) => {
                 // Only this exact site can be sent (the form offers no other).
                 if (values.site_id !== site.id) return;
@@ -2836,6 +2843,7 @@ function SitesView({ c }: { c: Ctx }) {
       {c.authority.canWriteOrganization || noOrganization ? (
         <SiteForm
           busy={session.busy}
+          firstSite={noOrganization}
           onSubmit={async (values) => {
             await session.createSite({
               ...values,

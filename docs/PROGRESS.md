@@ -107,3 +107,10 @@ Lecture intégrale et comparaison SHA-256 de la cinquième archive : 17 membres,
 - Joué sur la copie locale avec la boîte de test : invitation d'entreprise, invitation d'équipe (une relance n'envoie rien de plus), mot de passe oublié.
 - Version `5551f02` en ligne sur le VPS le 25 décembre, après sauvegarde. Aucun vrai e-mail n’est encore parti : il manque l'adresse d'envoi et son mot de passe, à saisir par le propriétaire avec `serveur/courriels.sh`.
 - Notifications de dossier par e-mail : elles partent par le même compte d’envoi, sans Resend ni nom de domaine (26 décembre). Fermées tant que `serveur/courriels.sh` n’a pas été lancé ; `serveur/notifications.sh` les ouvre après un essai réel. Aucun vrai envoi encore constaté.
+
+## Demande et compte (26 décembre 2026, branche `finition/compte`)
+
+- Une demande en cours de saisie par un client ou une entreprise connectés survit au rechargement : brouillon propre au compte, 30 minutes, effacé à l'envoi, au retour et à la déconnexion. Le lien de confirmation ouvert dans un nouvel onglet du même navigateur reprend la demande (même adresse e-mail seulement).
+- Lien de mot de passe périmé, photo perdue, zone sans artisan et champs d'adresse manquants sont annoncés au bon endroit, avant l'envoi. « Se déconnecter » ne ferme que l'appareil utilisé.
+- Migrations `20261226113700` (changer d'adresse préférée en une commande) et `20261226113800` (nom de l'organisation demandé avec le premier site), à appliquer avant le code web. Essais navigateur et téléphone réel à rejouer ; la photo reste perdue au rechargement, mais c'est dit avant l'envoi.
+- Relecture du lot : la copie de la demande partagée entre onglets est effacée du navigateur dès qu'elle n'est plus utilisable (30 minutes) ou dès le retour de confirmation ; une demande d'entreprise sans site encore choisi est bien conservée. Parcours à rejouer sur un vrai téléphone : commencer une demande avec photo, créer le compte, ouvrir le lien de l'e-mail depuis l'application de courrier (nouvel onglet, puis autre navigateur), vérifier la reprise de la demande et l'annonce de la photo à remettre.
