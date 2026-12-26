@@ -4,9 +4,9 @@ import { refundPolicy } from '../refund-execution/policy';
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { ApiError, apiError, authenticatedClient, dbError } from "@/lib/supabase/server";
-import { platformMfaRefusal } from "./mfa";
+import { platformMfaRefusal, platformMfaRequiredError } from "./mfa";
 import { uuid } from "@/lib/supabase/validation";
-import type { PlatformAccess, PlatformScopeKey } from "./types";
+import type { PlatformAccess, PlatformMfaState, PlatformScopeKey } from "./types";
 import { INVOICE_RENDERING_AVAILABLE, financeConfig } from "./config";
 
 export const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -26,17 +26,22 @@ export function count(value: number | null, label = "Le comptage"): number { if 
 export function ok(data: unknown, status = 200) { return Response.json(data, { status, headers: privateHeaders }); }
 
 /** Reads the caller's own server-side access; the only source of truth for scopes. */
-export async function platformAccess(db: Database): Promise<{ super_admin: boolean; scopes: PlatformScopeKey[]; super_admin_count: number | null }> {
+export async function platformAccess(db: Database): Promise<{ super_admin: boolean; scopes: PlatformScopeKey[]; super_admin_count: number | null; mfa: PlatformMfaState }> {
   const result = await db.rpc("platform_access");
   dbError(result.error);
-  const data = result.data as { super_admin?: unknown; scopes?: unknown; super_admin_count?: unknown } | null;
+  const data = result.data as { super_admin?: unknown; scopes?: unknown; super_admin_count?: unknown; mfa?: { enrolled?: unknown; verified?: unknown; step_up_required?: unknown } | null } | null;
   if (!data || typeof data !== "object" || typeof data.super_admin !== "boolean" || !Array.isArray(data.scopes)) throw new ApiError(503, "Les droits de l’espace plateforme sont indisponibles.");
-  return { super_admin: data.super_admin, scopes: data.scopes.filter((s): s is PlatformScopeKey => typeof s === "string") as PlatformScopeKey[], super_admin_count: typeof data.super_admin_count === "number" ? data.super_admin_count : null };
+  return { super_admin: data.super_admin, scopes: data.scopes.filter((s): s is PlatformScopeKey => typeof s === "string") as PlatformScopeKey[], super_admin_count: typeof data.super_admin_count === "number" ? data.super_admin_count : null,
+    mfa: { enrolled: data.mfa?.enrolled === true, verified: data.mfa?.verified === true, step_up_required: data.mfa?.step_up_required === true } };
 }
 export function hasScope(access: { super_admin: boolean; scopes: PlatformScopeKey[] }, scope: PlatformScopeKey): boolean { return access.super_admin || access.scopes.includes(scope); }
 export async function requireScope(db: Database, scope: PlatformScopeKey | "super_admin") {
   const access = await platformAccess(db);
-  if (scope === "super_admin" ? !access.super_admin : !hasScope(access, scope)) throw new ApiError(403, "Vous n’avez pas accès à cette action.");
+  if (scope === "super_admin" ? !access.super_admin : !hasScope(access, scope)) {
+    // A verified second factor closes every right until this session gives the code: say so.
+    if (access.mfa.step_up_required) throw platformMfaRequiredError();
+    throw new ApiError(403, "Vous n’avez pas accès à cette action.");
+  }
   return access;
 }
 export async function describeAccess(db: Database): Promise<PlatformAccess> {

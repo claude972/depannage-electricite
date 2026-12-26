@@ -3,10 +3,14 @@ export type ContractState = "unknown" | "available" | "missing" | "unavailable";
 export type PlatformScopeKey = "finance_read" | "finance_write" | "reviews_moderate" | "audit_read" | "support_read" | "support_reply" | "support_status";
 export const PLATFORM_SCOPES: readonly PlatformScopeKey[] = ["finance_read", "finance_write", "reviews_moderate", "audit_read", "support_read", "support_reply", "support_status"];
 
+/** Second factor of the caller. `step_up_required`: an administrator or operator account whose rights
+ *  stay closed until this session gives the code (show the verification panel at the entry). */
+export type PlatformMfaState = { enrolled: boolean; verified: boolean; step_up_required: boolean };
 export type PlatformAccess = {
   super_admin: boolean;
   scopes: PlatformScopeKey[];
   super_admin_count: number | null;
+  mfa?: PlatformMfaState;
   capabilities: { support: boolean; support_reply: boolean; support_status: boolean; operators: boolean; audit: boolean; finance: boolean; reviews_moderation: boolean; refund_execution: boolean; invoice_rendering: boolean };
   config: FinanceConfig;
 };

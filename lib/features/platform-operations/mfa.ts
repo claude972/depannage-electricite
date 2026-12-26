@@ -3,9 +3,11 @@ import { PLATFORM_MFA_MESSAGE, PLATFORM_MFA_REQUIRED } from "@/shared/platform-m
 
 class PlatformMfaRequired extends ApiError {
   constructor() {
-    super(403, PLATFORM_MFA_MESSAGE);
+    super(403, PLATFORM_MFA_MESSAGE, PLATFORM_MFA_REQUIRED);
   }
 }
+/** The account has a verified second factor and this session has not passed it yet. */
+export function platformMfaRequiredError(): ApiError { return new PlatformMfaRequired(); }
 
 export function platformWriteError(error: { code?: string; message?: string } | null) {
   if (error?.code === "PT403" && error.message === PLATFORM_MFA_REQUIRED)

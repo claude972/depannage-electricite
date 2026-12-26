@@ -18,6 +18,8 @@ const ACCESS: Record<string, Access> = {
   finWrite: { super_admin: false, scopes: ["finance_read", "finance_write"], super_admin_count: null },
   moderator: { super_admin: false, scopes: ["reviews_moderate"], super_admin_count: null },
   admin: { super_admin: true, scopes: [], super_admin_count: 2 },
+  // An administrator whose verified second factor has not been given in this session: no right yet.
+  adminStepUp: { super_admin: false, scopes: [], super_admin_count: null, mfa: { enrolled: true, verified: false, step_up_required: true } } as Access,
   supportRead: { super_admin: false, scopes: ["support_read"], super_admin_count: null },
   supportWriteOnly: { super_admin: false, scopes: ["support_reply", "support_status"], super_admin_count: null },
   supportFull: { super_admin: false, scopes: ["support_read", "support_reply", "support_status"], super_admin_count: null },
@@ -252,4 +254,56 @@ test("FIN-06: the total computed by the database over the whole ledger wins over
   assert.deepEqual(await read({ count: 0, cents: 0 }), { count: 0, cents: 0 });
   // A database without the migration, or an unusable value, falls back to the previous read.
   for (const unusable of [undefined, null, "4", { count: 1 }, { count: -1, cents: 10 }, { count: 1.5, cents: 10 }, { count: 1, cents: Number.MAX_SAFE_INTEGER + 1 }, [1, 2]]) assert.deepEqual(await read(unusable), { count: 1, cents: 1085 });
+});
+
+test("securite.3, p6.o3: a session that must still give its code is told so, on entry and on each protected write", async () => {
+  const waiting = harness("adminStepUp");
+  const me = await (await waiting.route("me").GET(waiting.request("/me"))).json();
+  assert.deepEqual([me.super_admin, me.mfa], [false, { enrolled: true, verified: false, step_up_required: true }]);
+  for (const response of [
+    await waiting.route("settings").PUT(waiting.request("/settings", { key: "commission_bps", value: { bps: 900 }, expected_version: 1 }, "PUT")),
+    await waiting.route("finance/invoices").POST(waiting.request("/finance/invoices", { action: "issue", request_id: uuid(3), basis: "service", payment_id: uuid(4) })),
+    await waiting.route("audit").GET(waiting.request("/audit")),
+  ]) {
+    assert.equal(response.status, 403);
+    assert.deepEqual(await response.json(), { error: platformMfa.PLATFORM_MFA_MESSAGE, code: platformMfa.PLATFORM_MFA_REQUIRED });
+  }
+  assert.ok(waiting.calls.every((c) => c.rpc === "platform_access"));
+  // An account with no right at all keeps the plain refusal.
+  const none = harness("none"), plain = await none.route("audit").GET(none.request("/audit"));
+  assert.deepEqual([plain.status, "code" in (await plain.json())], [403, false]);
+  assert.deepEqual((await (await none.route("me").GET(none.request("/me"))).json()).mfa, { enrolled: false, verified: false, step_up_required: false });
+  // The database asks for the code on these writes even for an account without a factor.
+  const refusal = { code: "PT403", message: platformMfa.PLATFORM_MFA_REQUIRED };
+  const cases: [keyof typeof ACCESS, string, string, () => (h: ReturnType<typeof harness>) => Promise<Response>][] = [
+    ["admin", "platform_set_setting", "settings", () => (h) => h.route("settings").PUT(h.request("/settings", { key: "commission_bps", value: { bps: 900 }, expected_version: 1 }, "PUT"))],
+    ["finWrite", "platform_issue_invoice", "invoices", () => (h) => h.route("finance/invoices").POST(h.request("/finance/invoices", { action: "issue", request_id: uuid(3), basis: "service", payment_id: uuid(4) }))],
+    ["finWrite", "platform_issue_credit_note", "credit notes", () => (h) => h.route("finance/invoices").POST(h.request("/finance/invoices", { action: "credit_note", request_id: uuid(3), invoice_id: uuid(4), amount_cents: 100, reason: "Motif suffisamment long." }))],
+    ["finWrite", "platform_set_billing_contact", "billing contacts", () => (h) => h.route("billing-contacts").PUT(h.request("/billing-contacts", { subject_kind: "profile", subject_id: uuid(5), legal_name: "Client", address: "1 rue Victor Hugo", siret: null, vat_number: null, expected_version: null }, "PUT"))],
+    ["finWrite", "platform_decide_dispute", "disputes", () => (h) => h.route("finance/disputes/[id]").POST(h.request(`/finance/disputes/${uuid(6)}`, { action: "review", expected_version: 1, note: "" }), h.ctx(uuid(6)))],
+    ["moderator", "platform_decide_contestation", "contestations", () => (h) => h.route("reviews/[id]").POST(h.request(`/reviews/${uuid(7)}`, { action: "decide", contestation_id: uuid(8), decision: "upheld", note: "Avis sans rapport avec ce chantier.", expected_version: 1 }), h.ctx(uuid(7)))],
+  ];
+  for (const [actor, rpc, label, call] of cases) {
+    const h = harness(actor, {}, { name: rpc, ...refusal }), response = await call()(h);
+    assert.equal(response.status, 403, label);
+    assert.deepEqual(await response.json(), { error: platformMfa.PLATFORM_MFA_MESSAGE, code: platformMfa.PLATFORM_MFA_REQUIRED }, label);
+    assert.ok(h.calls.some((c) => c.rpc === rpc), label);
+  }
+});
+test("p6.2: the commission stops at 50 %, in French, and the reason of a change goes to the journal", async () => {
+  const admin = harness("admin"), settings = admin.route("settings");
+  const above = await settings.PUT(admin.request("/settings", { key: "commission_bps", value: { bps: 5001 }, expected_version: 1 }, "PUT"));
+  assert.deepEqual([above.status, (await above.json()).error], [422, "La commission ne peut pas dépasser 50 %. Rien n’a été enregistré."]);
+  assert.ok(!admin.calls.some((c) => c.rpc === "platform_set_setting"));
+  assert.equal((await settings.PUT(admin.request("/settings", { key: "commission_bps", value: { bps: 5000 }, expected_version: 1, reason: "  Décision du 21 novembre.  " }, "PUT"))).status, 200);
+  assert.equal((await settings.PUT(admin.request("/settings", { key: "commission_bps", value: { bps: 1000 }, expected_version: 2 }, "PUT"))).status, 200);
+  assert.deepEqual(admin.calls.filter((c) => c.rpc === "platform_set_setting").map((c) => c.args), [
+    { p_key: "commission_bps", p_value: { bps: 5000 }, p_expected_version: 1, p_reason: "Décision du 21 novembre." },
+    { p_key: "commission_bps", p_value: { bps: 1000 }, p_expected_version: 2, p_reason: null },
+  ]);
+  assert.equal((await settings.PUT(admin.request("/settings", { key: "commission_bps", value: { bps: 900 }, expected_version: 3, reason: "x".repeat(501) }, "PUT"))).status, 422);
+  // The database keeps the last word: its own refusal of the ceiling is told the same way.
+  const late = harness("admin", {}, { name: "platform_set_setting", code: "P0001", message: "Commission above the ceiling" });
+  const refused = await late.route("settings").PUT(late.request("/settings", { key: "commission_bps", value: { bps: 4000 }, expected_version: 1 }, "PUT"));
+  assert.deepEqual([refused.status, (await refused.json()).error], [422, "La commission ne peut pas dépasser 50 %. Rien n’a été enregistré."]);
 });

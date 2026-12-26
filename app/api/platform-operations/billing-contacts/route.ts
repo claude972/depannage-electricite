@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { authenticatedClient, assertOrigin, dbError } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
+import { platformWriteError } from "@/lib/features/platform-operations/mfa";
 import { failed, invalidQuery, objectResult, ok, requireScope } from "@/lib/features/platform-operations/http";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -27,7 +28,7 @@ export async function PUT(request: Request) {
     await requireScope(db, "finance_write");
     const data = await validated(request, schema);
     const result = await db.rpc("platform_set_billing_contact", { p_subject_kind: data.subject_kind, p_subject_id: data.subject_id, p_legal_name: data.legal_name, p_address: data.address, p_siret: data.siret, p_vat_number: data.vat_number, p_expected_version: data.expected_version });
-    dbError(result.error);
+    platformWriteError(result.error);
     return ok(objectResult(result.data, "Les coordonnées de facturation n’ont pas été confirmées."));
   } catch (error) { return failed(error); }
 }

@@ -6,6 +6,8 @@ export class ApiError extends Error {
   constructor(
     public status: number,
     message: string,
+    /** Machine-readable reason sent beside the message, when a screen must react to it. */
+    public code?: string,
   ) {
     super(message);
   }
@@ -86,7 +88,7 @@ export function adminClient() {
 }
 export function apiError(error: unknown) {
   if (error instanceof ApiError)
-    return Response.json({ error: error.message }, { status: error.status });
+    return Response.json({ error: error.message, ...(error.code ? { code: error.code } : {}) }, { status: error.status });
   if (error instanceof SyntaxError)
     return Response.json(
       { error: "Le contenu envoyé est invalide." },

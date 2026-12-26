@@ -7,6 +7,7 @@ import {
   dbError,
 } from "@/lib/supabase/server";
 import { validated } from "@/lib/supabase/validation";
+import { platformWriteError } from "@/lib/features/platform-operations/mfa";
 import {
   command,
   editor,
@@ -62,7 +63,7 @@ export async function POST(request: Request) {
       p_body: c.action === "save" ? c.body : null,
       p_published_version: c.action === "enable" ? c.published_version : null,
     });
-    dbError(result.error);
+    platformWriteError(result.error);
     const data = receipt.safeParse(result.data);
     if (
       !data.success ||

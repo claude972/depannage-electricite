@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { authenticatedClient, ApiError, assertOrigin, dbError } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
+import { platformWriteError } from "@/lib/features/platform-operations/mfa";
 import { count, failed, invalidQuery, objectResult, ok, requireScope } from "@/lib/features/platform-operations/http";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -25,7 +26,7 @@ export async function POST(request: Request, context: { params: Promise<{ id: st
       : data.action === "decide"
         ? await db.rpc("platform_decide_contestation", { p_id: data.contestation_id, p_decision: data.decision, p_note: data.note, p_expected_version: data.expected_version })
         : await db.rpc("platform_moderate_review", { p_review_id: id, p_action: data.action, p_note: data.note, p_expected_version: data.expected_version });
-    dbError(result.error);
+    platformWriteError(result.error);
     return ok(objectResult(result.data, "La décision n’a pas été confirmée."));
   } catch (error) { return failed(error); }
 }
