@@ -3,7 +3,7 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { boundedText } from "../lib/shared/bounded-text";
-import { visitorBudget } from "../lib/shared/visitor-budget";
+import { visitorBudget, visitorNetwork } from "../lib/shared/visitor-budget";
 import { contentSecurityPolicy } from "../lib/security-headers";
 
 const post = (body: BodyInit | null, headers: Record<string, string> = {}) => new Request("https://site-qa.invalid/api", { method: "POST", body, headers, duplex: "half" } as RequestInit);
@@ -49,6 +49,11 @@ test("budget par visiteur : 3 par seconde, 60 par minute, un autre visiteur n’
     // Bounded memory: the visitor unseen for the longest time is forgotten first.
     allowed(from("192.0.2.3")); allowed(from("192.0.2.4"));
     assert.deepEqual([1, 2, 3, 4].map(() => allowed(from("192.0.2.1"))), [true, true, true, false]);
+    // IPv6: the whole /64 of a line is one visitor, however the address is written.
+    now = 120_000;
+    assert.deepEqual(["2001:db8:1:2::1", "2001:DB8:1:2:a:b:c:d", "2001:0db8:0001:0002::ffff", "2001:db8:1:2::2"].map((ip) => allowed(from(ip))), [true, true, true, false]);
+    assert.equal(allowed(from("2001:db8:1:3::1")), true, "another /64");
+    assert.deepEqual([visitorNetwork("::ffff:192.0.2.9"), visitorNetwork("192.0.2.9"), visitorNetwork("::1"), visitorNetwork("2001:db8::")], ["192.0.2.9", "192.0.2.9", "0:0:0:0::/64", "2001:db8:0:0::/64"]);
     // Without our gate the header is forgeable: ignored.
     delete process.env.TRUSTED_PROXY;
     assert.deepEqual([1, 2, 3, 4].map(() => allowed(from("192.0.2.1"))), [true, true, true, true]);
