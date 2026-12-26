@@ -19,14 +19,14 @@ window.fetch = async () => new Response("{}", { status: 503 }); // nothing else 
 const AT = "2026-11-07T10:00:00.000Z";
 const row = (i) => ({ id: "n" + String(i).padStart(2, "0"), kind: "message_received", title: "Message " + i, body: "Contenu protégé " + i, intervention_id: null, organization_id: null, site_id: null, payload: {}, read_at: i <= 3 ? null : AT, created_at: new Date(Date.parse(AT) - i * 60000).toISOString() });
 const prefs = { preferences: { muted_kinds: [], email_enabled: false, sms_enabled: false, push_enabled: false, version: 1 }, kinds: [{ kind: "message_received", label: "Nouveau message" }, { kind: "quote_received", label: "Devis reçu" }], channels: { in_app: "available", email: "unavailable", sms: "unavailable", push: "unavailable", reasons: { email: "x", sms: "x", push: "x" } }, channels_note: "Aucun envoi externe." };
-function mount(server) {
+function mount(server, role = "client") {
   const div = mountPoint();
   const calls = { summary: 0 };
   function Host() {
     const [caps, setCaps] = useState({ notifications: "available" });
     const client = useMemo(() => createNotificationsClient({ generation: () => 1, setState: (k, s) => setCaps((c) => (c[k] === s ? c : { ...c, [k]: s })), request: server }), []);
     const session = new Proxy({
-      mode: "live", role: "client", profileId: "c0000000-0000-4000-8000-000000000001", capabilities: caps,
+      mode: "live", role, go: (view, param) => { calls.destination = [view, param]; }, profileId: "c0000000-0000-4000-8000-000000000001", capabilities: caps,
       features: { notifications: client }, mutationContext: { generation: () => 1, userId: () => "c0000000-0000-4000-8000-000000000001" },
       reprobeFeature: async (key) => { if (key === "notifications") { calls.summary++; await client.summary(); } },
       openIntervention: () => {},
@@ -37,6 +37,15 @@ function mount(server) {
   return { div, calls };
 }
 window.scenarios = {
+  async team(role) {
+    const { div, calls } = mount(async () => ({
+      notifications: [{ ...row(1), kind: "team_updated", payload: { subject: "team_invitation" } }],
+      page: { limit: 25, total: 1, has_more: false, next_cursor: null }, unread_count: 1, filters: { unread: false }
+    }), role);
+    await until(() => btn(div, "Voir mon équipe"));
+    btn(div, "Voir mon équipe").click();
+    return calls.destination;
+  },
   async e56() {
     let expired = false;
     const server = async (path) => {
@@ -118,6 +127,15 @@ test("E54 · 503 à la sauvegarde ⇒ centre et formulaire conservés, saisie ga
     assert.equal(r.form, true, "le formulaire reste affiché");
     assert.equal(r.unchecked, true, "la modification saisie est conservée");
     assert.match(r.alert, /indisponible|Réessayez/i);
+    assert.deepEqual(errors, []);
+  });
+});
+
+test("Une notification d’équipe ouvre l’espace accessible au titulaire du compte", { skip }, async () => {
+  await withScenarios(ENTRY, async (run, { errors }) => {
+    assert.deepEqual(await run("team", "client"), ["profile", "parametres"]);
+    assert.deepEqual(await run("team", "manager"), ["overview", ""]);
+    assert.deepEqual(await run("team", "artisan"), ["missions", ""]);
     assert.deepEqual(errors, []);
   });
 });

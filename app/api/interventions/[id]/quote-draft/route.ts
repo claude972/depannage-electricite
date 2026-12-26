@@ -12,7 +12,7 @@ const draftLine = z.object({ label: z.string().max(160), quantity: z.number().in
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save"), ...revision, base_quote_id: uuid.nullable(), lines: z.array(draftLine).max(30), tax_rate: taxRateSchema.nullable() }).strict(),
   z.object({ action: z.literal("discard"), ...revision }).strict(),
-  z.object({ action: z.literal("send"), ...revision }).strict(),
+  z.object({ action: z.literal("send"), valid_until: z.iso.date().optional(), ...revision }).strict(),
 ]);
 type Context = { params: Promise<{ id: string }> };
 async function dossierId(context: Context) {
@@ -44,7 +44,11 @@ export async function POST(request: Request, context: Context) {
     const id = await dossierId(context);
     if (new URL(request.url).searchParams.size) throw new ApiError(422, "Cette action n’accepte pas de paramètre supplémentaire.");
     const data = await validated(request, schema);
-    const result = await db.rpc("manage_quote_draft", {
+    const result = data.action === "send" && data.valid_until
+      ? await db.rpc("publish_quote_draft", {
+          p_id: id, p_expected_version: data.expected_version, p_assignment_token: data.assignment_token, p_valid_until: data.valid_until,
+        })
+      : await db.rpc("manage_quote_draft", {
       p_id: id, p_action: data.action, p_expected_version: data.expected_version, p_assignment_token: data.assignment_token,
       ...(data.action === "save" ? { p_base_quote_id: data.base_quote_id, p_lines: data.lines, p_tax_rate: data.tax_rate } : {}),
     });

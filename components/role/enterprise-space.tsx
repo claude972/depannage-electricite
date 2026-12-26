@@ -2180,14 +2180,14 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
             )}
           </section>
 
-          <AppointmentPanel
+          {intervention.status !== "cancelled" && <AppointmentPanel
             c={c}
             intervention={intervention}
             canWrite={canOperate}
             ops={ops}
             loading={opsLoading}
             onSaved={() => setReloadKey((k) => k + 1)}
-          />
+          />}
 
           {ops?.report && (
             <section className="panel" aria-labelledby="dossier-report">
@@ -2413,7 +2413,8 @@ function AppointmentPanel({
   const [ends, setEnds] = useState("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
-  const stageOpen = APPOINTMENT_STATUSES.includes(intervention.status);
+  const stageOpen = APPOINTMENT_STATUSES.includes(intervention.status) &&
+    !(intervention.status === "accepted" && (ops?.travel_stage ?? intervention.travel_stage ?? "planned") !== "planned");
   const editable = stageOpen && canWrite;
   const slotRevision = ops?.appointment ? ops.appointment.reminder_version ?? 0 : 0;
   const [refusedAt, setRefusedAt] = useState<number | null>(null);
@@ -2494,7 +2495,7 @@ function AppointmentPanel({
             </p>
           )}
           {stageOpen && !canWrite && <ReadOnlyNote reason={c.authority.readOnlyReason} />}
-          {open && (
+          {open && editable && (
             <form className={cx(styles.rejectForm)} onSubmit={save}>
               <div className="form-columns">
                 <Field label="Début du créneau (heure de Martinique)">

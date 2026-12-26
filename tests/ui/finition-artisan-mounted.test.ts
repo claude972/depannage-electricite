@@ -43,6 +43,7 @@ window.seed = { data: { interventions: [window.job], quotes: window.quotes, paym
   quoteDraftCommand: async (_id, body) => {
     window.drafts.push(body);
     if (body.action === "save") return { ok: true, envelope: { version: 2, assignment_token: TOKEN, current_quote_id: null, draft: { intervention_id: J, artisan_id: window.uid, version: 2, assignment_token: TOKEN, base_quote_id: null, lines: body.lines, tax_rate: body.tax_rate, updated_at: "2026-11-02T10:00:00Z" } } };
+    if (window.termsFail) return { ok: false, conflict: false, message: "Date de validité refusée." };
     window.quotes.push(sentQuote("${Q2}")); window.job.status = "quoted"; window.rerender();
     return { ok: true, envelope: { version: 3, assignment_token: TOKEN, current_quote_id: "${Q2}", draft: null, quote_id: "${Q2}" } };
   },
@@ -95,19 +96,22 @@ test("cahier.4, p4.9 : dossier urgent ⇒ majoration en un geste ; validité à 
     assert.equal(await send.isDisabled(), true, "jamais d’envoi sans validité");
     await page.locator("[data-quote-valid-until]").fill(until);
     await send.click();
-    await page.waitForFunction("window.terms.length === 1");
-    assert.deepEqual(await page.evaluate("window.terms"), [{ action: "set_terms", quote_id: Q2, valid_until: until }]);
+    await page.waitForFunction("window.drafts.length === 2");
+    assert.equal(await page.evaluate("window.drafts[1].valid_until"), until);
+    assert.deepEqual(await page.evaluate("window.terms"), []);
     const lines = (await page.evaluate("window.drafts[0].lines")) as { label: string; unit_price_cents: number }[];
     assert.deepEqual(lines.map((l) => [l.label, l.unit_price_cents]), [["Déplacement", 20000], ["Majoration d’urgence (+25 %)", 5000]]);
     assert.equal(await page.locator("[data-quote-validity-failed]").count(), 0);
   });
 });
-test("p4.9 : validité non enregistrée ⇒ l’artisan est prévenu et sait où la mettre", { skip }, async () => {
+test("p4.9 : validité refusée ⇒ le devis reste en brouillon", { skip }, async () => {
   await withPage(setup({}, {}, "window.termsFail = true;"), async (page) => {
     await page.getByLabel("Prix unitaire HT (€)").first().fill("100");
     await page.locator("[data-tax-rate]").selectOption("8.5");
     await page.getByRole("button", { name: "Envoyer le devis au client" }).click();
-    await page.locator("[data-quote-validity-failed]").waitFor();
+    await page.getByText("Date de validité refusée.", { exact: false }).first().waitFor();
+    assert.equal(await page.evaluate("window.quotes.length"), 0);
+    assert.equal(await page.getByLabel("Prix unitaire HT (€)").first().inputValue(), "100");
   });
 });
 test("p7.6 : devis non approuvé ⇒ prochaine action nette, l’éditeur s’ouvre avec le focus", { skip }, async () => {

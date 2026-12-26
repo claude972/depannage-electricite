@@ -58,13 +58,13 @@ test("client parser accepts only a coherent reply for the asked bounds; texts ne
   assert.match(measured.note, /1 sur 2 interventions mesurées à l’heure, 1 en retard\. 1 intervention non mesurée/);
 });
 
-test("presets and custom bounds follow the device calendar; « au » is inclusive", () => {
+test("presets and custom bounds follow the Martinique calendar; « au » is inclusive", () => {
   const now = new Date(2026, 10, 22, 15);
-  assert.deepEqual(presetBounds("month", now), { start: new Date(2026, 10, 1).toISOString(), end: new Date(2026, 11, 1).toISOString() });
-  assert.deepEqual(presetBounds("previous_month", now), { start: new Date(2026, 9, 1).toISOString(), end: new Date(2026, 10, 1).toISOString() });
-  assert.deepEqual(presetBounds("quarter", now), { start: new Date(2026, 9, 1).toISOString(), end: new Date(2027, 0, 1).toISOString() });
-  assert.deepEqual(presetBounds("year", now), { start: new Date(2026, 0, 1).toISOString(), end: new Date(2027, 0, 1).toISOString() });
-  assert.deepEqual(customBounds("2026-11-10", "2026-11-12"), { ok: true, bounds: { start: new Date(2026, 10, 10).toISOString(), end: new Date(2026, 10, 13).toISOString() } });
+  assert.deepEqual(presetBounds("month", now), { start: new Date(Date.UTC(2026, 10, 1, 4)).toISOString(), end: new Date(Date.UTC(2026, 11, 1, 4)).toISOString() });
+  assert.deepEqual(presetBounds("previous_month", now), { start: new Date(Date.UTC(2026, 9, 1, 4)).toISOString(), end: new Date(Date.UTC(2026, 10, 1, 4)).toISOString() });
+  assert.deepEqual(presetBounds("quarter", now), { start: new Date(Date.UTC(2026, 9, 1, 4)).toISOString(), end: new Date(Date.UTC(2027, 0, 1, 4)).toISOString() });
+  assert.deepEqual(presetBounds("year", now), { start: new Date(Date.UTC(2026, 0, 1, 4)).toISOString(), end: new Date(Date.UTC(2027, 0, 1, 4)).toISOString() });
+  assert.deepEqual(customBounds("2026-11-10", "2026-11-12"), { ok: true, bounds: { start: new Date(Date.UTC(2026, 10, 10, 4)).toISOString(), end: new Date(Date.UTC(2026, 10, 13, 4)).toISOString() } });
   for (const [a, b] of [["", "2026-11-12"], ["2026-11-12", "2026-11-10"], ["2026-02-30", "2026-03-01"], ["2020-01-01", "2026-11-12"]]) assert.equal(customBounds(a, b).ok, false, `${a} ${b}`);
 });
 

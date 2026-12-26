@@ -232,7 +232,7 @@ function MyInvitations({ deps, onAccepted, onCount }: { deps: Deps; onAccepted: 
   const count = useRef(onCount);
   count.current = onCount;
   useEffect(() => {
-    if (state.phase === "ready") count.current?.(state.records.length);
+    if (state.phase === "ready" || state.phase === "forbidden") count.current?.(state.records.length);
     else if (state.phase === "error") count.current?.(-1); // read failed ⇒ the block shows the honest error
   }, [state.phase, state.records.length]);
   const runner = useRunner(deps, "invitation", async () => {
@@ -481,7 +481,7 @@ function TeamDetail({ deps, initialTeam, initialJob = null, onTeamChanged }: { d
                 <option value="technician">Technicien</option>
                 <option value="coordinator">Coordinateur</option>
               </select>
-              <label className={styles.label} htmlFor={`${uid}-exp`}>Expiration de l’invitation</label>
+              <label className={styles.label} htmlFor={`${uid}-exp`}>Expiration de l’invitation (heure de Martinique)</label>
               <input id={`${uid}-exp`} className={styles.input} type="datetime-local" value={invite.expires} onChange={(e) => setInvite({ ...invite, expires: e.target.value })} disabled={locked} />
               <small className={styles.muted}>{COPY.expiresNote}</small>
               {inviteError && <small className={styles.error} role="alert" data-pt-invite-error="">{inviteError}</small>}

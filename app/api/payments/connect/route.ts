@@ -20,7 +20,18 @@ export async function GET(request: Request) {
     const profile = await db.from("profiles").select("role,artisan_approved,stripe_account_id").eq("id", user.id).single();
     dbError(profile.error);
     if (profile.data?.role !== "artisan") throw new ApiError(403, "Le compte de versement concerne les comptes artisans.");
-    const state = await readPayoutAccount(profile.data.stripe_account_id ?? null, stripeClient);
+    // Check platform availability even when this artisan has no linked account yet.
+    let stripe: Stripe;
+    try {
+      stripe = stripeClient();
+    } catch (error) {
+      if (!(error instanceof ApiError) || error.status !== 503) throw error;
+      return Response.json({
+        enabled: false, linked: Boolean(profile.data.stripe_account_id), transfers: null,
+        message: "Les règlements en ligne ne sont pas encore ouverts sur la plateforme.",
+      }, { headers: privateHeaders });
+    }
+    const state = await readPayoutAccount(profile.data.stripe_account_id ?? null, () => stripe);
     return Response.json({ ...state, message: payoutAccountMessage(state, profile.data.artisan_approved === true) }, { headers: privateHeaders });
   } catch (error) {
     const response = apiError(error);

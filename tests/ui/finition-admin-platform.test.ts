@@ -59,6 +59,17 @@ window.scenarios = {
     btn(div, "Écritures").click(); await until(() => div.querySelector("[data-ledger-open-dossier]"));
     return { text, capture, opened, ledger: txt(div), calls: window.calls, wide: wide() };
   },
+  async paymentChoice() {
+    const div = mount(h(PlatformFinanceView, { state: "available", unavailableMessage: "", scope, context, client: finance(false, { load: { invoices: async () => ({ invoices: [], page: page(0) }) }, command: { invoiceReadiness: async (body) => { window.calls.push(body); return { ready: true, missing: [], preview: { total_cents: 12000, tax_cents: 2000, subtotal_cents: 10000 } }; } } }) }));
+    await until(() => btn(div, "Factures et avoirs")); btn(div, "Factures et avoirs").click();
+    await until(() => div.querySelector("[data-payment-picker] option[value='" + PAY + "']"));
+    const select = div.querySelector("[data-payment-picker]");
+    select.value = PAY; select.dispatchEvent(new Event("change", { bubbles: true })); await tick(30);
+    const issue = () => [...div.querySelectorAll("button")].find((button) => button.textContent.trim() === "Émettre" && !button.disabled);
+    btn(div, "Vérifier les conditions").click(); await until(issue);
+    issue().click(); await until(() => div.querySelector("[role=alertdialog]"));
+    return { text: txt(div.querySelector("[role=alertdialog]")), calls: window.calls, wide: wide() };
+  },
   async settings() {
     const div = mount(h(PlatformFinanceView, { state: "available", unavailableMessage: "", scope, context, client: finance(false) }));
     await until(() => btn(div, "Paramètres")); btn(div, "Paramètres").click();
@@ -93,6 +104,11 @@ window.scenarios = {
 
 test("second facteur, paiements en attente, commission, contestation et journal", { skip }, async () => {
   await withScenarios(ENTRY, async (run, { errors, page }) => {
+    const choice = await run("paymentChoice");
+    assert.match(choice.text, /INT-D00000/);
+    assert.doesNotMatch(choice.text, /30000000-0000/);
+    assert.equal(choice.calls[0].payment_id, "30000000-0000-4000-8000-000000000001");
+    assert.equal(choice.wide, false);
     const step = await run("stepUp");
     for (const view of ["finance", "moderation", "audit"]) {
       assert.match(step[view], /restent fermés/, view);

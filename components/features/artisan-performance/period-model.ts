@@ -1,6 +1,7 @@
 // ART-10 — period selection and strict read of GET /api/artisan/performance/period.
-// The bounds are built from the device calendar (start included, end excluded), like the monthly
+// The bounds are built from the Martinique calendar (start included, end excluded), like the monthly
 // report; every figure comes from the server reply, validated here and never recomputed.
+import { fromMartiniqueInput, martiniqueMonth, martiniqueMonthStart as at, MARTINIQUE_TIME_ZONE } from "../../../shared/martinique-time";
 import { z } from "zod";
 
 export const PERIOD_PATH = "/api/artisan/performance/period";
@@ -16,10 +17,9 @@ export const PRESET_LABEL: Record<PeriodPreset, string> = {
 export type Bounds = { start: string; end: string };
 export const MAX_CUSTOM_DAYS = 1095;
 
-/** Calendar bounds of a preset in the device time zone. `custom` has no preset bounds. */
+/** Calendar bounds of a preset in the Martinique time zone. `custom` has no preset bounds. */
 export function presetBounds(preset: Exclude<PeriodPreset, "custom">, now: Date = new Date()): Bounds {
-  const y = now.getFullYear(), m = now.getMonth();
-  const at = (year: number, month: number) => new Date(year, month, 1).toISOString();
+  const { year: y, month: m } = martiniqueMonth(now);
   if (preset === "month") return { start: at(y, m), end: at(y, m + 1) };
   if (preset === "previous_month") return { start: at(y, m - 1), end: at(y, m) };
   if (preset === "quarter") {
@@ -29,19 +29,13 @@ export function presetBounds(preset: Exclude<PeriodPreset, "custom">, now: Date 
   return { start: at(y, 0), end: at(y + 1, 0) };
 }
 
-const DAY = /^(\d{4})-(\d{2})-(\d{2})$/;
-function localDay(value: string): Date | null {
-  const m = DAY.exec(value);
-  if (!m) return null;
-  const d = new Date(Number(m[1]), Number(m[2]) - 1, Number(m[3]));
-  return d.getFullYear() === Number(m[1]) && d.getMonth() === Number(m[2]) - 1 && d.getDate() === Number(m[3]) ? d : null;
-}
+const localDay = (value: string) => fromMartiniqueInput(`${value}T00:00`);
 /** Custom period: both days required, « au » inclusive (the bound sent is the next day, excluded). */
 export function customBounds(from: string, to: string): { ok: true; bounds: Bounds } | { ok: false; message: string } {
   const a = localDay(from), b = localDay(to);
   if (!a || !b) return { ok: false, message: "Indiquez la date de début et la date de fin." };
   if (b < a) return { ok: false, message: "La date de fin ne peut pas précéder la date de début." };
-  const end = new Date(b.getFullYear(), b.getMonth(), b.getDate() + 1);
+  const end = new Date(b.getTime() + 86_400_000);
   if (end.getTime() - a.getTime() > MAX_CUSTOM_DAYS * 86400000) return { ok: false, message: "La période ne peut pas dépasser trois ans." };
   return { ok: true, bounds: { start: a.toISOString(), end: end.toISOString() } };
 }
@@ -93,7 +87,7 @@ export const SOURCE_LABEL: Record<PeriodReportView["revenue"]["by_source"][numbe
   other: "Autre source enregistrée",
 };
 
-const dayFormat = new Intl.DateTimeFormat("fr-FR", { day: "numeric", month: "long", year: "numeric" });
+const dayFormat = new Intl.DateTimeFormat("fr-FR", { timeZone: MARTINIQUE_TIME_ZONE, day: "numeric", month: "long", year: "numeric" });
 /** « du 1 novembre 2026 au 30 novembre 2026 » — the end shown is the last day INCLUDED. */
 export function boundsLabel(b: Bounds): string {
   const last = new Date(Date.parse(b.end) - 1);

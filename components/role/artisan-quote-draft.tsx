@@ -166,7 +166,7 @@ export function QuoteDraftEditor({
   /** After a successful publication: the exact quote id when the server gives it, otherwise
    *  undefined and the caller selects the newest sent quote of the dossier. `validity`: whether the
    *  « valable jusqu’au » date was recorded with it (null: not applicable, demonstration). */
-  onPublished: (quoteId: string | undefined, validity: "saved" | "failed" | null) => void;
+  onPublished: (quoteId: string | undefined) => void;
   /** Sent quote that a publication from this editor replaces (dossier status "quoted"). */
   replaces?: Quote;
 }) {
@@ -277,17 +277,6 @@ export function QuoteDraftEditor({
     else setFailure(result.message);
     return null;
   };
-  // p4.9: the validity belongs to the PUBLISHED quote (existing set_terms command): recorded right after.
-  const recordValidity = async (quoteId: string | undefined): Promise<"saved" | "failed" | null> => {
-    if (session.mode !== "live") return null;
-    if (!quoteId || !validity.ok || validity.value === null) return "failed";
-    try {
-      const saved = await sessionRef.current.features.quoteDocuments.command({ action: "set_terms", quote_id: quoteId, valid_until: validity.value });
-      return saved ? "saved" : "failed";
-    } catch {
-      return "failed";
-    }
-  };
   const addSurcharge = () => {
     const next = withUrgencyLine(lines);
     setUrgencyNote(next ? "" : "Renseignez d’abord les quantités et les prix des autres lignes.");
@@ -295,7 +284,7 @@ export function QuoteDraftEditor({
   };
   const send = async () => {
     setTouched(true);
-    if (!envelope || !publishable) return;
+    if (!envelope || !publishable || !validity.ok || !validity.value) return;
     // The server publishes the stored draft: unsaved changes are saved first, explicitly.
     // Untouched template lines left at 0 € (« Déplacement », « Main-d’œuvre ») are not sent:
     // the client would read them as free work. A 0 € line typed on purpose is kept.
@@ -309,7 +298,7 @@ export function QuoteDraftEditor({
       base = saved;
     }
     const result = await command(
-      { action: "send", expected_version: base.version, assignment_token: base.assignment_token },
+      { action: "send", valid_until: validity.value, expected_version: base.version, assignment_token: base.assignment_token },
       "send",
     );
     if (result.ok) {
@@ -320,7 +309,7 @@ export function QuoteDraftEditor({
       setTaxRate(null);
       setTouched(false);
       setConflict(null);
-      onPublished(result.envelope.quote_id, await recordValidity(result.envelope.quote_id));
+      onPublished(result.envelope.quote_id);
       setValidUntil(defaultValidUntil());
       // Re-read once the workspace has been refreshed: the new envelope then names the
       // published quote as current, so it is never reported as "another channel".
@@ -428,7 +417,7 @@ export function QuoteDraftEditor({
           onSubmit={(values) =>
             void sessionRef.current
               .action(interventionId, "send_quote", values)
-              .then((ok) => ok && onPublished(undefined, session.mode === "live" ? "failed" : null))
+              .then((ok) => ok && onPublished(undefined))
           }
         />
       </div>

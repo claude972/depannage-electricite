@@ -1,4 +1,5 @@
 "use client";
+import { defaultValidUntil, validateValidUntil } from "../../lib/features/quote-documents/validity";
 import { RequestProgress } from "./request-progress";
 import { BookingLocationField } from "./booking-location";
 import { REQUEST_DESCRIPTION_LABEL } from "../../shared/request-details";
@@ -693,6 +694,7 @@ export function QuoteEditor({
   ]);
   const [tax, setTax] = useState<TaxRate | null>(null);
   const [err, setErr] = useState("");
+  const [validUntil, setValidUntil] = useState(() => defaultValidUntil());
   const [taxErr, setTaxErr] = useState("");
   const subtotal = lines.reduce(
     (n, l) => n + Math.round(l.quantity * l.unit_price_cents),
@@ -711,10 +713,18 @@ export function QuoteEditor({
         }
         setErr("");
         setTaxErr("");
-        onSubmit(checked.payload);
+        const validity = validateValidUntil(validUntil);
+        if (!validity.ok || !validity.value) {
+          setErr(validity.ok ? "Indiquez une date de validité." : validity.message);
+          return;
+        }
+        onSubmit({ ...checked.payload, valid_until: validity.value });
       }}
     >
       <h2>Établir le devis</h2>
+      <Field label="Valable jusqu’au (inclus)">
+        <input required type="date" value={validUntil} onChange={(e) => setValidUntil(e.target.value)} />
+      </Field>
       <p>Détaillez les prestations et vérifiez les taxes applicables.</p>
       {err && (
         <div className="alert error" role="alert">

@@ -3,7 +3,7 @@
 // exact scope, and an explicit, confirmed qualification (provider reads) for finance writers.
 // Mounted as the « Preuves » tab of the platform finance screen (charge + fee by payment id) and in the
 // provider observation detail (payout proof of a payout event). Logic and fence in ./model.
-import { useEffect, useId, useRef, useState } from "react";
+import { type ReactNode, useEffect, useId, useRef, useState } from "react";
 import { COPY, EVT, PROOF_INITIAL, createProofApi, createProofController, identityOf, tabStore, targetId, validTarget, viewKey, viewOf, type Context, type Data, type ProofApi, type ProofState, type Store, type Target } from "./model";
 import { z } from "zod";
 import styles from "./finance-proofs.module.css";
@@ -295,7 +295,7 @@ export function PayoutProofSection({ eventId, canWrite, context, ...deps }: { ev
 }
 
 /** « Preuves » tab: charge proof (+ linked dispute observations) and fee proof by payment id. */
-export function FinanceProofsTab({ demo, canRead, canWrite, context, ...deps }: { demo: boolean; canRead: boolean; canWrite: boolean; context: Context } & Deps) {
+export function FinanceProofsTab({ paymentPicker, demo, canRead, canWrite, context, ...deps }: { paymentPicker?: (value: string, onPick: (id: string) => void, error?: string) => ReactNode; demo: boolean; canRead: boolean; canWrite: boolean; context: Context } & Deps) {
   const [payment, setPayment] = useState("");
   const [event, setEvent] = useState("");
   const [shown, setShown] = useState<{ paymentId: string; eventId: string } | null>(null);
@@ -315,18 +315,20 @@ export function FinanceProofsTab({ demo, canRead, canWrite, context, ...deps }: 
             onSubmit={(e) => {
               e.preventDefault();
               const next: { payment?: string; event?: string } = {};
-              if (!UUID.test(payment.trim())) next.payment = "Code du paiement invalide.";
+              if (!UUID.test(payment.trim())) next.payment = paymentPicker ? "Choisissez le dossier réglé." : "Code du paiement invalide.";
               if (event.trim() && !EVT.test(event.trim())) next.event = "Code d’événement attendu (evt_…).";
               setErrors(next);
               if (Object.keys(next).length) return;
               setShown({ paymentId: payment.trim().toLowerCase(), eventId: event.trim() });
             }}
           >
-            <label className={styles.field}>
+            {paymentPicker ? paymentPicker(payment, (id) => {
+              setPayment(id); setShown(null); setEvent(""); setErrors({});
+            }, errors.payment) : <label className={styles.field}>
               Code du paiement
               <input value={payment} onChange={(e) => setPayment(e.target.value)} spellCheck={false} autoComplete="off" aria-invalid={!!errors.payment} data-proofs-payment="" />
               {errors.payment && <span className={styles.error}>{errors.payment}</span>}
-            </label>
+            </label>}
             <label className={styles.field}>
               Événement de commission (facultatif)
               <input value={event} onChange={(e) => setEvent(e.target.value)} spellCheck={false} autoComplete="off" placeholder="evt_…" aria-invalid={!!errors.event} data-proofs-event="" />

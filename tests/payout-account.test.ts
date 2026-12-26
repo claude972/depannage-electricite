@@ -29,14 +29,17 @@ test("paiement.2 : chaque état a une phrase simple, sans identifiant", () => {
 });
 
 test("paiement.2 : GET /api/payments/connect répond à l’artisan pour son propre compte, sans identifiant Stripe", async () => {
-  const route = (role: string, accountId: string | null, approved = true) => {
+  const route = (role: string, accountId: string | null, approved = true, enabled = true) => {
     const db = { from: () => ({ select: () => ({ eq: (_: string, id: string) => ({ single: async () => ({ data: id === "artisan-1" ? { role, artisan_approved: approved, stripe_account_id: accountId } : null, error: null }) }) }) }) };
     return loadModule("app/api/payments/connect/route.ts", {
       "@/lib/supabase/server": { ...fakeServerHelpers({ db }), authenticatedClient: async () => ({ db, user: { id: "artisan-1" } }), ApiError },
-      "@/lib/supabase/stripe": { stripeClient: stripe(account("pending"))as never, appUrl: () => "https://app.example" },
+      "@/lib/supabase/stripe": { stripeClient: enabled ? stripe(account("pending")) as never : () => { throw new ApiError(503, "Indisponible"); }, appUrl: () => "https://app.example" },
       stripe: { default: { errors: { StripeError: class extends Error {} } } },
     }) as { GET(r: Request): Promise<Response> };
   };
+  const disabled = await (await route("artisan", null, true, false).GET(new Request("https://app.example/api/payments/connect"))).json();
+  assert.equal(disabled.enabled, false);
+  assert.doesNotMatch(disabled.message, /compte de versement/);
   const ok = await route("artisan", "acct_QA").GET(new Request("https://app.example/api/payments/connect"));
   assert.equal(ok.status, 200); assert.equal(ok.headers.get("cache-control"), "private, no-store");
   const text = await ok.text(); assert.doesNotMatch(text, /acct_/);

@@ -1,5 +1,6 @@
 // Pure session logic: view access, hash routing, return parameters, quote selection and
 // derived operational figures. No React, no network — covered by tests/ui.
+import { martiniqueInput, MARTINIQUE_TIME_ZONE, martiniqueMonth, martiniqueMonthStart } from "../../shared/martinique-time";
 import type {
   Intervention,
   Mode,
@@ -208,9 +209,7 @@ export function quoteVersions(quotes: Quote[], interventionId: string): Quote[] 
     .sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
 }
 export const isSameDay = (a: Date, b: Date) =>
-  a.getFullYear() === b.getFullYear() &&
-  a.getMonth() === b.getMonth() &&
-  a.getDate() === b.getDate();
+  martiniqueInput(a).slice(0, 10) === martiniqueInput(b).slice(0, 10);
 // Artisan "missions of the day": assigned work that is active. Without appointments the
 // day grouping uses the creation date of active dossiers and says so in the UI.
 export function artisanMissions(interventions: Intervention[], artisanId: string) {
@@ -251,7 +250,7 @@ export function artisanPerformance(
   const myQuotes = new Map(
     quotes.filter((q) => mineIds.has(q.intervention_id)).map((q) => [q.id, q]),
   );
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthStart = new Date(monthPeriods(now).current_start);
   let monthRevenueCents = 0;
   let monthPaidCount = 0;
   for (const p of payments) {
@@ -279,6 +278,7 @@ export function artisanPerformance(
     completedCount: mine.filter((i) => i.status === "paid").length,
     onTimeRate: null,
     period: new Intl.DateTimeFormat("fr-FR", {
+      timeZone: MARTINIQUE_TIME_ZONE,
       month: "long",
       year: "numeric",
     }).format(now),
@@ -316,17 +316,16 @@ export function enterpriseContext<
   return { organizationId, siteId, sites: orgSites, interventions: scoped, needsChoice: !organizationId && organizations.length > 1 };
 }
 
-// Calendar-month bounds in the browser's timezone, as ISO instants for the performance contract.
+// Calendar months in Martinique, sent as ISO instants.
 export function monthPeriods(now: Date) {
-  const currentStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const currentEnd = new Date(now.getFullYear(), now.getMonth() + 1, 1);
-  const previousStart = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+  const { year, month } = martiniqueMonth(now);
+  const current = martiniqueMonthStart(year, month);
   return {
-    current_start: currentStart.toISOString(),
-    current_end: currentEnd.toISOString(),
-    previous_start: previousStart.toISOString(),
-    previous_end: currentStart.toISOString(),
-    timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || "local",
+    current_start: current,
+    current_end: martiniqueMonthStart(year, month + 1),
+    previous_start: martiniqueMonthStart(year, month - 1),
+    previous_end: current,
+    timezone: MARTINIQUE_TIME_ZONE,
   };
 }
 // Effective authority in the active organisation: the membership role, never the global role.

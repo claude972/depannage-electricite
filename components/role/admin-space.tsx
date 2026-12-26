@@ -4076,12 +4076,14 @@ function DossierView({
                         ))
                       : "Aucun participant identifié (artisan non attribué)."}
                   </dd>
+                  {intervention.status !== "cancelled" && <>
                   <dt>Rendez-vous</dt>
                   <dd>
                     {operations.appointment
                       ? `${dateTime(operations.appointment.starts_at)} – ${dateTime(operations.appointment.ends_at)}${operations.appointment.note ? ` · ${operations.appointment.note}` : ""}`
                       : "Aucun rendez-vous enregistré."}
                   </dd>
+                  </>}
                   <dt>Déplacement</dt>
                   <dd>{TRAVEL_STAGE[operations.travel_stage]}</dd>
                   <dt>Compte rendu</dt>
