@@ -6,6 +6,8 @@
 . "$(dirname "$0")/commun.sh"
 SECRETS="${SECRETS_SITE:-$FICHIER_SECRETS_SITE}"
 secret() { [ ! -f "$SECRETS" ] || { grep -E "^$1=" "$SECRETS" || true; } | tail -1 | cut -d= -f2-; }
+# La commission se lit dans .env : compose.yaml la donne au site et elle l'emporte sur secrets-site.env.
+commission() { local b; b="$(lire_env PLATFORM_FEE_BPS)"; echo "${b:-1000}"; }
 mode_de() { case "$1" in sk_test_*|rk_test_*) echo test ;; sk_live_*|rk_live_*) echo reel ;; *) echo aucun ;; esac; }
 nom_mode() { case "$1" in test|false) echo "test (aucun argent réel)" ;; reel|true) echo "réel" ;; *) echo "aucun" ;; esac; }
 # La clé passe par l'entrée standard ; le programme, lui, n'a rien de secret.
@@ -30,7 +32,7 @@ etat() {
   echo "Paiements réels autorisés        : $([ "$(secret STRIPE_LIVE_PAYMENTS_ENABLED)" = true ] && echo oui || echo non)"
   echo "Secret des confirmations         : $(oui_non "$(secret STRIPE_WEBHOOK_SECRET)")"
   echo "Secret des comptes artisans      : $(oui_non "$(secret STRIPE_CONNECT_WEBHOOK_SECRET)")"
-  echo "Commission de la plateforme (%)  : $(pour_cent "$(secret PLATFORM_FEE_BPS)")"
+  echo "Commission de la plateforme (%)  : $(pour_cent "$(commission)")"
   echo "Pays des comptes artisans        : $(secret STRIPE_CONNECT_COUNTRY)"
   echo "Remboursements depuis le site    : $(oui_non "$(secret PLATFORM_REFUND_POLICY_VERSION)")"
   echo "Comptes de versement d'artisans  : $COMPTES"
@@ -91,7 +93,7 @@ PAYS="$(printf %s "${PAYS:-$DEFAUT}" | tr a-z A-Z)"
 [[ "$PAYS" =~ ^[A-Z]{2}$ ]] || erreur "Ce pays n'est pas valable (deux lettres, par exemple celles de votre compte Stripe). Rien n'a été modifié."
 
 BPS_REGLAGE="$(sql -At -c "select value->>'bps' from public.platform_settings where key='commission_bps'" 2>/dev/null || true)"
-BPS_DEFAUT="$(secret PLATFORM_FEE_BPS)"; BPS_DEFAUT="${BPS_DEFAUT:-${BPS_REGLAGE:-1000}}"
+BPS_DEFAUT="$(lire_env PLATFORM_FEE_BPS)"; BPS_DEFAUT="${BPS_DEFAUT:-${BPS_REGLAGE:-1000}}"
 [[ "$BPS_DEFAUT" =~ ^[0-9]{1,4}$ ]] || BPS_DEFAUT=1000
 POUR_CENT_DEFAUT="$(pour_cent "$BPS_DEFAUT")"
 read -r -p "Commission de la plateforme sur chaque paiement, en % [$POUR_CENT_DEFAUT] : " POUR_CENT
@@ -142,14 +144,15 @@ GERES='STRIPE_SECRET_KEY|STRIPE_WEBHOOK_SECRET|STRIPE_CONNECT_WEBHOOK_SECRET|STR
 [ -z "$REMB" ] || GERES="$GERES|PLATFORM_REFUND_POLICY_VERSION|PLATFORM_REFUND_REVERSE_TRANSFER|PLATFORM_REFUND_APPLICATION_FEE"
 umask 077; N="$(mktemp "$SECRETS.XXXXXX")"; trap 'rm -f "$N"' EXIT
 [ ! -f "$SECRETS" ] || { grep -vE "^($GERES)=" "$SECRETS" || true; } > "$N"
-printf 'STRIPE_SECRET_KEY=%s\nSTRIPE_WEBHOOK_SECRET=%s\nSTRIPE_CONNECT_WEBHOOK_SECRET=%s\nSTRIPE_LIVE_PAYMENTS_ENABLED=%s\nPLATFORM_FEE_BPS=%s\nSTRIPE_CONNECT_COUNTRY=%s\n' \
-  "$CLE" "$WH_P" "$WH_C" "$VIF" "$BPS" "$PAYS" >> "$N"
+printf 'STRIPE_SECRET_KEY=%s\nSTRIPE_WEBHOOK_SECRET=%s\nSTRIPE_CONNECT_WEBHOOK_SECRET=%s\nSTRIPE_LIVE_PAYMENTS_ENABLED=%s\nSTRIPE_CONNECT_COUNTRY=%s\n' \
+  "$CLE" "$WH_P" "$WH_C" "$VIF" "$PAYS" >> "$N"
 [ -z "$REMB" ] || printf 'PLATFORM_REFUND_POLICY_VERSION=%s\nPLATFORM_REFUND_REVERSE_TRANSFER=%s\nPLATFORM_REFUND_APPLICATION_FEE=%s\n' "$(date +%F)" "$REMB" "$REMB_FRAIS" >> "$N"
 # Le mode est noté dans la base : cartes enregistrées proposées au paiement, et ménage au changement de mode.
 [ -z "$A_NOTER" ] || sql -At -c "select public.set_stripe_mode($A_NOTER,false)" >/dev/null || erreur "La base n'a pas pu noter l'ancien mode. Rien n'a été enregistré sur ce serveur."
 RESTE="$(sql -At -c "select (public.set_stripe_mode($VIF,$REMISE))->>'needs_reset'")" || erreur "La base a refusé le changement de mode (le plus souvent : l'encaissement d'une empreinte de carte est en cours). Rien n'a été enregistré sur ce serveur ; réessayez quand il est terminé."
 [ "$RESTE" = false ] || erreur "La base a changé pendant le réglage. Rien n'a été enregistré sur ce serveur ; relancez le script."
 mv "$N" "$SECRETS"; chmod 600 "$SECRETS"
+ecrire_env PLATFORM_FEE_BPS "$BPS"
 { dc up -d --no-build --wait site && dc restart porte >/dev/null; } ||
   erreur "Les réglages sont enregistrés, mais le site n'a pas redémarré correctement. Relancez ./stripe.sh ou prévenez le développeur."
 echo "✓ Stripe est branché en mode $(nom_mode "$VIF")."

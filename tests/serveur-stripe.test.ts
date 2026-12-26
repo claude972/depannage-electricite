@@ -15,10 +15,10 @@ import { financialEventType } from "../lib/features/stripe-reconciliation/webhoo
 const script = fileURLToPath(new URL("../serveur/stripe.sh", import.meta.url));
 const TEST_KEY = "sk_test_FAKELOCALONLY0001", LIVE_KEY = "sk_live_FAKELOCALONLY0001";
 
-function run(answers: string[], o: { state?: string; bps?: string; secrets?: string; verif?: string; dest?: string; verifFails?: boolean; args?: string[] } = {}) {
+function run(answers: string[], o: { state?: string; bps?: string; secrets?: string; verif?: string; dest?: string; verifFails?: boolean; env?: string; args?: string[] } = {}) {
   const dir = mkdtempSync(join(tmpdir(), "stripe-sh-"));
   const log = join(dir, "docker.log"), secrets = join(dir, "secrets-site.env"), env = join(dir, ".env"), backup = join(dir, "sauvegarder.sh");
-  writeFileSync(env, "HOTE_SITE=site.example.test\n");
+  writeFileSync(env, "HOTE_SITE=site.example.test\n" + (o.env ?? ""));
   if (o.secrets !== undefined) writeFileSync(secrets, o.secrets);
   writeFileSync(backup, `#!/usr/bin/env bash\necho sauvegarde >> "${log}"\n`); chmodSync(backup, 0o755);
   // Fake docker: answers the queries of the script, records every call and what arrived on stdin.
@@ -44,7 +44,7 @@ esac
     input: answers.join("\n") + "\n", encoding: "utf8",
     env: { ...process.env, PATH: `${dir}:${process.env.PATH}`, ENV_FICHIER: env, SECRETS_SITE: secrets, SAUVEGARDE: backup },
   });
-  return { status: r.status, out: r.stdout + r.stderr, log: existsSync(log) ? readFileSync(log, "utf8") : "", secrets: existsSync(secrets) ? readFileSync(secrets, "utf8") : null, secretsPath: secrets };
+  return { status: r.status, out: r.stdout + r.stderr, log: existsSync(log) ? readFileSync(log, "utf8") : "", secrets: existsSync(secrets) ? readFileSync(secrets, "utf8") : null, secretsPath: secrets, env: readFileSync(env, "utf8") };
 }
 const value = (file: string | null, name: string) => file?.split("\n").find(l => l.startsWith(name + "="))?.slice(name.length + 1);
 
@@ -56,7 +56,7 @@ test("paiement.7 : clé de test acceptée ⇒ fichier 600 complet, mode noté da
   assert.equal(value(r.secrets, "STRIPE_WEBHOOK_SECRET"), "whsec_FAKEPLATFORM01");
   assert.equal(value(r.secrets, "STRIPE_CONNECT_WEBHOOK_SECRET"), "whsec_FAKECONNECT001");
   assert.equal(value(r.secrets, "STRIPE_LIVE_PAYMENTS_ENABLED"), "false");
-  assert.equal(value(r.secrets, "PLATFORM_FEE_BPS"), "1000");
+  assert.equal(value(r.env, "PLATFORM_FEE_BPS"), "1000");
   assert.equal(value(r.secrets, "STRIPE_CONNECT_COUNTRY"), "FR");
   assert.equal(value(r.secrets, "AUTRE_REGLAGE"), "conserve");
   assert.equal(r.secrets!.split("STRIPE_SECRET_KEY=").length - 1, 1);
@@ -84,7 +84,7 @@ test("paiement.7 : la clé réelle demande le mot REEL ; commission et rembourse
   const r = run([LIVE_KEY, "REEL", "fr", "12,5", "o", "n"], { bps: "1000" });
   assert.equal(r.status, 0, r.out);
   assert.equal(value(r.secrets, "STRIPE_LIVE_PAYMENTS_ENABLED"), "true");
-  assert.equal(value(r.secrets, "PLATFORM_FEE_BPS"), "1250");
+  assert.equal(value(r.env, "PLATFORM_FEE_BPS"), "1250");
   assert.equal(value(r.secrets, "STRIPE_CONNECT_COUNTRY"), "FR");
   assert.equal(value(r.secrets, "PLATFORM_REFUND_REVERSE_TRANSFER"), "true");
   assert.equal(value(r.secrets, "PLATFORM_REFUND_APPLICATION_FEE"), "false");
@@ -192,11 +192,11 @@ test("paiement.7 : création interrompue ⇒ les anciennes destinations restent,
 });
 
 test("paiement.o1 : clé de test posée à la main avant le script ⇒ le passage au réel est reconnu et nettoyé", () => {
-  const before = `STRIPE_SECRET_KEY=${TEST_KEY}\nPLATFORM_FEE_BPS=1250\n`;
-  const r = run([LIVE_KEY, "REEL", "OUI", "", "", ""], { state: "aucun 2 0", secrets: before });
+  const before = `STRIPE_SECRET_KEY=${TEST_KEY}\n`;
+  const r = run([LIVE_KEY, "REEL", "OUI", "", "", ""], { state: "aucun 2 0", secrets: before, env: "PLATFORM_FEE_BPS=1250\n" });
   assert.equal(r.status, 0, r.out); assert.match(r.out, /2 compte\(s\) de versement/);
   assert.ok(r.log.indexOf("SQL set_stripe_mode(false,false)") >= 0 && r.log.indexOf("SQL set_stripe_mode(false,false)") < r.log.indexOf("SQL set_stripe_mode(true,true)"));
-  assert.equal(value(r.secrets, "PLATFORM_FEE_BPS"), "1250", "la commission proposée est celle en place");
+  assert.equal(value(r.env, "PLATFORM_FEE_BPS"), "1250", "la commission proposée est celle en place");
   // Sans clé auparavant : rien à reconnaître, rien n’est effacé.
   const fresh = run([LIVE_KEY, "REEL", "", "", ""], { state: "aucun 2 0" });
   assert.equal(fresh.status, 0, fresh.out); assert.match(fresh.log, /SQL set_stripe_mode\(true,false\)/); assert.doesNotMatch(fresh.log, /\(false,false\)/);
