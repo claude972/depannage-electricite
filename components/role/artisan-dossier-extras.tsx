@@ -3,13 +3,13 @@
 // (p4.4), the frozen report and its dated additions (p6.1, p6.o2), a warranty request (p6.o1), the
 // outcome of a contested review (p6.5) and an amendment still waiting for its answer (p4.8).
 import { useEffect, useRef, useState, type FormEvent } from "react";
+import { z } from "zod";
 import type { Session } from "../app/session-types";
 import type { Operations, SignedReport } from "../app/types";
 import { api } from "../app/api";
 import { dateTime } from "../app/format";
 import { Icon } from "../app/icons";
 import { Field, Tag } from "../app/ui";
-import { useWarrantyHistory } from "../features/warranty-corrective/use-warranty-history";
 import { reviewFollowUpSchema, type ReviewFollowUp } from "../../shared/review-follow-up";
 import styles from "./artisan.module.css";
 
@@ -181,16 +181,50 @@ const WARRANTY_STATUS = {
   declined: { label: "Refusée", tone: "neutral" },
 } as const;
 
+const warrantySchema = z.object({
+  cases: z.array(z.object({
+    id: z.string(),
+    status: z.enum(["submitted", "reviewing", "resolved", "declined"]),
+    description: z.string(),
+    resolution: z.string(),
+    created_at: z.string(),
+  })),
+});
+
+/** Silent read bound to the current identity: re-read on `refresh`, a failed read keeps what is shown
+ *  and shows nothing at first (these blocks only add information). */
+function useDossierRead<T>(url: string, context: Context, refresh: string, schema: { safeParse(raw: unknown): { success: true; data: T } | { success: false } }): T | null {
+  const [value, setValue] = useState<T | null>(null);
+  const latest = useRef({ context, schema });
+  latest.current = { context, schema };
+  useEffect(() => {
+    let active = true;
+    const user = latest.current.context.userId();
+    const generation = latest.current.context.generation();
+    if (!user) return;
+    void api<unknown>(url)
+      .then((raw) => {
+        const parsed = latest.current.schema.safeParse(raw);
+        if (active && parsed.success && latest.current.context.userId() === user && latest.current.context.generation() === generation) setValue(parsed.data);
+      })
+      .catch(() => undefined);
+    return () => {
+      active = false;
+    };
+  }, [url, refresh]);
+  return value;
+}
+
 /** p6.o1: read only; nothing is shown without a request (the notification then leads here). */
-export function ArtisanWarrantyPanel({ interventionId, context, fetcher }: { interventionId: string; context: Context; fetcher?: typeof fetch }) {
-  const { state } = useWarrantyHistory(context, interventionId, true, fetcher);
-  if (state.phase !== "ready" || state.cases.length === 0) return null;
+export function ArtisanWarrantyPanel({ interventionId, context, refresh }: { interventionId: string; context: Context; refresh: string }) {
+  const read = useDossierRead(`/api/warranty?intervention_id=${encodeURIComponent(interventionId)}`, context, refresh, warrantySchema);
+  if (!read || read.cases.length === 0) return null;
   return (
     <section className="panel" aria-labelledby="dossier-warranty" data-artisan-warranty="">
       <h2 id="dossier-warranty">Demande de garantie</h2>
       <p className={styles.sectionNote}>La plateforme examine la demande et répond au client. Vous n’avez rien à faire ici.</p>
       <ul className={styles.addenda}>
-        {state.cases.map((c) => (
+        {read.cases.map((c) => (
           <li key={c.id}>
             <Tag tone={WARRANTY_STATUS[c.status].tone}>{WARRANTY_STATUS[c.status].label}</Tag> <small>Déposée le {dateTime(c.created_at)}</small>
             <p className={styles.description}>{c.description}</p>
@@ -210,24 +244,7 @@ export function ArtisanWarrantyPanel({ interventionId, context, fetcher }: { int
 /** p6.5: a review hidden after a contestation (the review itself is no longer readable), or published
  *  again later. A review that is simply visible is handled by ReviewContestationPanel. */
 export function ReviewOutcomePanel({ interventionId, context, refresh }: { interventionId: string; context: Context; refresh: string }) {
-  const [follow, setFollow] = useState<ReviewFollowUp | null>(null);
-  const latest = useRef(context);
-  latest.current = context;
-  useEffect(() => {
-    let active = true;
-    const user = latest.current.userId();
-    const generation = latest.current.generation();
-    if (!user) return;
-    void api<unknown>(`/api/interventions/${encodeURIComponent(interventionId)}/review-follow-up`)
-      .then((raw) => {
-        const parsed = reviewFollowUpSchema.safeParse(raw);
-        if (active && parsed.success && latest.current.userId() === user && latest.current.generation() === generation) setFollow(parsed.data);
-      })
-      .catch(() => undefined);
-    return () => {
-      active = false;
-    };
-  }, [interventionId, refresh]);
+  const follow = useDossierRead<ReviewFollowUp>(`/api/interventions/${encodeURIComponent(interventionId)}/review-follow-up`, context, refresh, reviewFollowUpSchema);
   const review = follow?.review;
   if (!follow || !review || (!review.hidden && !review.restored_at)) return null;
   const upheld = follow.contestations.find((c) => c.status === "upheld");

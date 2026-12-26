@@ -51,7 +51,7 @@ export function successMessage(result: QuoteDocumentsCommandResult): string {
     case "withdraw":
       return "Avenant retiré.";
     case "accept":
-      return "Avenant accepté. Le règlement en ligne reste celui du devis accepté.";
+      return "Avenant accepté. Son montant s’ajoute au devis : le total à régler est mis à jour.";
     case "reject":
       return "Avenant refusé.";
   }

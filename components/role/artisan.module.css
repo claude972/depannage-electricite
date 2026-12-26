@@ -859,7 +859,7 @@
 }
 .dossierGrid {
   display: grid;
-  grid-template-columns: 1fr;
+  grid-template-columns: minmax(0, 1fr);
   gap: 0 24px;
 }
 @media (min-width: 1024px) {
@@ -879,7 +879,7 @@
 }
 .facts {
   display: grid;
-  grid-template-columns: 1fr 1fr;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 14px 20px;
   margin: 18px 0 0;
   padding-top: 16px;
@@ -887,7 +887,7 @@
 }
 @media (max-width: 480px) {
   .facts {
-    grid-template-columns: 1fr;
+    grid-template-columns: minmax(0, 1fr);
   }
 }
 .facts dt {
@@ -895,8 +895,14 @@
   color: var(--a-muted);
   margin-bottom: 3px;
 }
+.facts > div,
+.quoteLine > div {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
 .facts dd {
   margin: 0;
+  overflow-wrap: anywhere;
   font-size: 14px;
   font-weight: 600;
   color: var(--a-navy);
@@ -1231,7 +1237,30 @@
     align-items: flex-start;
   }
 }
+/* Dated additions, contestations, warranty requests: typed by people, so long words wrap. */
+.addenda {
+  display: grid;
+  gap: 12px;
+  margin: 10px 0 14px;
+  padding: 0;
+  list-style: none;
+}
+.addenda li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+.signedVersion {
+  margin: 0 0 12px;
+  font-size: 14px;
+  overflow-wrap: anywhere;
+}
+.signedVersion summary {
+  min-height: 44px;
+  padding: 10px 0;
+  cursor: pointer;
+}
 .linkForm {
+  scroll-margin-top: 80px;
   margin: 0 0 16px;
   border-color: #bfd2f3;
 }

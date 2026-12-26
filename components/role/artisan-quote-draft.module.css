@@ -213,8 +213,24 @@
   margin-top: 8px;
 }
 .tax {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(240px, 100%), 1fr));
+  gap: 0 16px;
   margin-top: 12px;
-  max-width: 240px;
+  max-width: 520px;
+}
+.urgency {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-top: 12px;
+  padding: 10px 12px;
+  border: 1px solid var(--ui-border, #dce4ee);
+  border-radius: 8px;
+  font-size: 13px;
+}
+.urgency p {
+  margin: 0;
 }
 
 /* Browser-side totals (M34) : carte Sous-total HT / TVA / Total TTC mis en avant. */

@@ -143,6 +143,7 @@ import { CredentialReminderPanel } from "../features/operational-reminders/opera
 import { useDossierPoll } from "../app/dossier-poll";
 import { AppointmentReminderPanel } from "../features/appointment-reminders/appointment-reminder-panel";
 import { ProviderTeamsPanel } from "../features/provider-teams/provider-teams-panel";
+import { ArtisanWarrantyPanel, ReleaseMission, ReportFollowUp, ReviewOutcomePanel, canRelease, useAmendmentWaiting } from "./artisan-dossier-extras";
 import { useTeamWork, type TeamJob, type TeamWork } from "../features/provider-teams/team-work";
 import { ASSIGNMENT_LABEL } from "../features/provider-teams/model";
 import { ContractSourceLine } from "../features/quote-grid/quote-grid";
@@ -1699,6 +1700,10 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
   const [opsVersion, setOpsVersion] = useState(0);
   const { ops, pending } = useOperations(session, i.id, opsVersion);
   const [viewQuoteId, setViewQuoteId] = useState(session.selectedQuoteId);
+  const live = session.mode === "live";
+  const scope = `${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}|${i.id}`;
+  const amendmentTick = useDossierPoll(live && i.status === "in_progress");
+  const amendmentWaiting = useAmendmentWaiting(session, i.id, live && i.status === "in_progress", amendmentTick);
   const operate = async (body: OperationBody) => {
     const ok = await session.operate(i.id, body);
     if (ok) setOpsVersion((v) => v + 1);
@@ -1761,7 +1766,7 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
               </div>
             </dl>
           </section>
-          <NextAction session={session} intervention={i} ops={ops} pending={pending} />
+          <NextAction session={session} intervention={i} ops={ops} pending={pending} amendmentWaiting={amendmentWaiting} approval={versions.find((q) => q.id === ops?.quote_approval?.quote_id)?.status === "sent" ? ops!.quote_approval!.state : null} />
           <DocumentManager
             key={`documents|${i.id}|${session.profileId}|${session.mutationContext.generation()}`}
             documents={[]}
@@ -1830,8 +1835,17 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
               pending={pending}
               state={state}
               busy={session.busy}
-              scope={`${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}|${i.id}`}
+              scope={scope}
               ops={ops}
+              followUp={live && ops && (
+                <ReportFollowUp
+                  key={scope}
+                  ops={ops}
+                  busy={session.busy}
+                  canAdd={Boolean(ops.report) && ["completed", "paid"].includes(i.status)}
+                  onAdd={(command_id, body) => operate({ action: "add_report_addendum", command_id, body })}
+                />
+              )}
               photos={dossierPhotos(session.data.documents, i.id, i.artisan_id)}
               openContext={session.mode === "demo" ? undefined : session.mutationContext}
               upload={session.mode === "demo" ? undefined : { interventionId: i.id, context: session.mutationContext, refresh: session.refresh }}
@@ -1853,6 +1867,12 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
           {session.data.reviews.filter(review => review.intervention_id === i.id).map(review =>
             <ReviewContestationPanel key={review.id} reviewId={review.id} context={session.mutationContext} demo={session.mode === "demo"} />
           )}
+          {live && ["completed", "paid"].includes(i.status) && (
+            <>
+              <ReviewOutcomePanel key={`review|${scope}`} interventionId={i.id} context={session.mutationContext} refresh={String(session.refreshedAt)} />
+              <ArtisanWarrantyPanel key={`warranty|${scope}`} interventionId={i.id} context={session.mutationContext} refresh={String(session.refreshedAt)} />
+            </>
+          )}
           <section className="panel" aria-labelledby="dossier-messages">
             <h2 id="dossier-messages">Échanges</h2>
             <p>Conversation liée à ce dossier, visible du client.</p>
@@ -1866,6 +1886,18 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
               Ouvrir la conversation
             </button>
           </section>
+          {live && canRelease(i.status) && (
+            <ReleaseMission
+              key={`release|${scope}`}
+              busy={session.busy}
+              quoted={i.status === "quoted"}
+              onRelease={async (reason) => {
+                const ok = await session.operate(i.id, { action: "release_mission", reason });
+                if (ok) session.go("missions");
+                return ok;
+              }}
+            />
+          )}
           {session.mode === "demo" && (
             <DemoNote>Dossier de démonstration : participants et montants sont des exemples.</DemoNote>
           )}
@@ -1874,15 +1906,40 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
     </>
   );
 }
-function NextAction({ session, intervention: i, ops, pending }: { session: Session; intervention: Intervention; ops: Operations | null; pending: boolean }) {
+/** p7.6: brings the « Réviser le devis » editor of this dossier into view, focus on its title. */
+function revealQuoteEditor() {
+  const title = document.getElementById("quote-draft-title");
+  title?.scrollIntoView({ block: "start" });
+  title?.focus({ preventScroll: true });
+}
+function NextAction({ session, intervention: i, ops, pending, amendmentWaiting, approval }: { session: Session; intervention: Intervention; ops: Operations | null; pending: boolean; /** p4.8 */ amendmentWaiting: boolean; /** p7.6: approval of the current sent quote by the client's organisation. */ approval: "pending" | "rejected" | null }) {
   const s: Status = i.status;
   // E59: a new intervention (server flag) completes only once the report holds both photos; the
   // button says what is missing. Legacy dossiers (no flag) keep the previous behaviour.
-  const missing = pending ? [] : closureMissing(ops);
-  const gated = evidenceRequired(ops);
+  const missing = [...(pending ? [] : closureMissing(ops)), ...(amendmentWaiting ? ["la réponse du client à l’avenant (ou son retrait, dans les documents du devis)"] : [])];
+  const gated = evidenceRequired(ops) || amendmentWaiting;
   let body: ReactNode;
   if (s === "assigned")
     body = <p>Prochaine étape : établir le devis ci-dessous et l’envoyer au client.</p>;
+  else if (s === "quoted" && approval === "rejected")
+    body = (
+      <div data-quote-approval="rejected">
+        <p>
+          <strong>Devis non approuvé par le client : envoyez-en un nouveau.</strong> L’organisation du client n’a pas validé ce devis. Vous
+          pouvez lui demander pourquoi dans la conversation du dossier.
+        </p>
+        <div className={styles.formActions}>
+          <button type="button" className="button primary" onClick={revealQuoteEditor}>
+            Préparer un nouveau devis
+          </button>
+          <button type="button" className="button outline" onClick={() => session.go("messages", i.id)}>
+            Écrire au client
+          </button>
+        </div>
+      </div>
+    );
+  else if (s === "quoted" && approval === "pending")
+    body = <p data-quote-approval="pending">Devis envoyé. L’organisation du client doit d’abord l’approuver ; vous serez prévenu de sa réponse.</p>;
   else if (s === "quoted")
     body = <p>Devis envoyé. L’intervention démarre après acceptation du devis par le client. Si le devis est refusé, ou n’est pas approuvé par l’organisation du client, une notification vous prévient et vous pouvez en envoyer un nouveau.</p>;
   else if (s === "accepted")
@@ -1905,8 +1962,11 @@ function NextAction({ session, intervention: i, ops, pending }: { session: Sessi
     body = (
       <>
         <p>
-          Intervention en cours. Rédigez le compte rendu, puis terminez l’intervention : le client
-          sera invité à régler le devis accepté.
+          {amendmentWaiting
+            ? `${ops?.report ? "Compte rendu enregistré." : "Intervention en cours. Rédigez le compte rendu."} Le client n’a pas encore répondu à votre avenant : attendez sa réponse avant de terminer.`
+            : ops?.report
+              ? "Compte rendu enregistré. Quand les travaux sont finis, terminez l’intervention : le client sera invité à régler."
+              : "Intervention en cours. Rédigez le compte rendu, puis terminez l’intervention : le client sera invité à régler le devis accepté."}
         </p>
         {gated && missing.length > 0 && (
           <div className={styles.sectionNote} role="status" data-closure-missing>
@@ -2141,11 +2201,19 @@ function QuotePanel({
 }) {
   // Contract QUOTE-DRAFT-001: the draft editor is available while the dossier is assigned
   // (first quote) or quoted (revision replacing the sent quote). The sent quote stays shown.
+  // p4.9: the documents panel is read again once the validity is recorded; a failure is said here
+  // because the editor itself is replaced as soon as the dossier becomes « devis envoyé ».
+  const [terms, setTerms] = useState<{ count: number; failed: boolean }>({ count: 0, failed: false });
+  const published = (quoteId: string | undefined, validity: "saved" | "failed" | null) => {
+    setTerms((t) => ({ count: t.count + 1, failed: validity === "failed" }));
+    onPublished(quoteId);
+  };
+  const urgent = i.urgency === "urgent";
   const sentQuote = [...versions].reverse().find((q) => q.status === "sent");
   if (i.status === "assigned")
     return (
       <>
-        <QuoteDraftEditor session={session} interventionId={i.id} onPublished={onPublished} />
+        <QuoteDraftEditor session={session} interventionId={i.id} urgent={urgent} onPublished={published} />
         {versions.length > 0 && (
           <section className="panel" aria-labelledby="dossier-previous-quotes">
             <h2 id="dossier-previous-quotes">Versions précédentes</h2>
@@ -2249,8 +2317,15 @@ function QuotePanel({
           </>
         )}
       </section>
+      {terms.failed && i.status === "quoted" && (
+        <div className="alert warning" role="alert" data-quote-validity-failed="">
+          <Icon name="warning" />
+          <span>Le devis est envoyé, mais sa date de validité n’a pas été enregistrée. Ajoutez-la ci-dessous, dans « Validité du devis ».</span>
+        </div>
+      )}
       {current && (
         <QuoteDocumentsAnchor
+          key={terms.count}
           session={session}
           variant="artisan"
           target={{ interventionId: i.id }}
@@ -2263,7 +2338,8 @@ function QuotePanel({
           session={session}
           interventionId={i.id}
           replaces={sentQuote}
-          onPublished={onPublished}
+          urgent={urgent}
+          onPublished={published}
         />
       )}
     </>
@@ -2281,6 +2357,7 @@ function ReportPanel({
   photos,
   openContext,
   upload,
+  followUp,
   onSave,
 }: {
   report: InterventionReport | null;
@@ -2297,9 +2374,14 @@ function ReportPanel({
   assigned: boolean;
   /** Live only: private photo upload into this dossier from the form. */
   upload?: Omit<ReportPhotoUploadProps, "onUploaded">;
+  /** p6.1: dated additions, signed versions and the reason why the report is frozen. */
+  followUp?: ReactNode;
   onSave: (values: ReportValues) => Promise<boolean>;
 }) {
-  const [editing, setEditing] = useState(false);
+  const [editingRaw, setEditing] = useState(false);
+  // p6.1 / p6.o2: signed, settled or disputed: the server refuses any rewriting, so it is not offered.
+  const frozen = Boolean(ops?.report_lock);
+  const editing = editingRaw && !frozen;
   const panelScope = useRef(scope);
   panelScope.current = scope;
   return (
@@ -2351,12 +2433,15 @@ function ReportPanel({
             s’agit pas d’une signature électronique certifiée.
           </p>
           {ops && <ReportEvidenceSummary ops={ops} report={report} photos={photos} noteClass={styles.sectionNote} declarant={false} receiptVisible={assigned} openContext={openContext} />}
-          <div className={styles.formActions}>
-            <button type="button" className="button outline" disabled={busy} onClick={() => setEditing(true)}>
-              <Icon name="edit" size={17} />
-              Modifier le compte rendu
-            </button>
-          </div>
+          {!frozen && (
+            <div className={styles.formActions}>
+              <button type="button" className="button outline" disabled={busy} onClick={() => setEditing(true)}>
+                <Icon name="edit" size={17} />
+                Modifier le compte rendu
+              </button>
+            </div>
+          )}
+          {followUp}
         </>
       ) : (
         <>

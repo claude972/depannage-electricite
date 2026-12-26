@@ -9,6 +9,11 @@ const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 export function todayMartinique(now: Date = new Date()): string {
   return new Date(now.getTime() - 4 * 3600000).toISOString().slice(0, 10);
 }
+/** Validity proposed on a new quote or amendment; the issuer may change it before sending. */
+export const DEFAULT_VALIDITY_DAYS = 30;
+export function defaultValidUntil(now: Date = new Date()): string {
+  return todayMartinique(new Date(now.getTime() + DEFAULT_VALIDITY_DAYS * 86_400_000));
+}
 export function isIsoDate(value: string): boolean {
   if (!ISO_DATE.test(value)) return false;
   const time = Date.parse(`${value}T00:00:00Z`);
