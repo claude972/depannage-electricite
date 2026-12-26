@@ -34,7 +34,7 @@ test("brouillon artisan : sans taux, enregistrable mais pas envoyable ; 2,1 / 8,
   for (const r of [2.1, 8.5] as const) same(draft.publishBlockers(LINES, r), []);
   const src = readFileSync("components/role/artisan-quote-draft.tsx", "utf8");
   assert.match(src, /useState<TaxRate \| null>\(null\)/);
-  assert.match(src, /if \(!envelope \|\| !publishable\) return;/, "send refused before any command");
+  assert.match(src, /if \(!envelope \|\| !publishable \|\| !validity\.ok \|\| !validity\.value\) return;/, "send refused before any command");
   assert.match(src, /const publishable = saveValid && missing\.length === 0;/);
   assert.match(src, /lines: toSave,\n\s*tax_rate: taxRate,/, "save keeps a null rate as null");
   assert.match(src, /const toSave = override \?\? parsed;/, "saved lines are the typed lines unless the send path trims unused template lines");
@@ -48,7 +48,7 @@ test("devis direct (QuoteEditor) : aucun taux initial, envoi refusé sans taux, 
   assert.ok(!refused.ok && refused.taxError === tax.TAX_RATE_REQUIRED);
   for (const r of [2.1, 8.5] as const) same(forms.validateQuoteEditor(LINES, r), { ok: true, payload: { lines: LINES, tax_rate: r } });
   const src = readFileSync("components/app/forms.tsx", "utf8");
-  assert.match(src, /if \(!checked\.ok\) \{[\s\S]{0,120}return;\s*\}[\s\S]{0,60}onSubmit\(checked\.payload\);/, "onSubmit only with a validated payload");
+  assert.match(src, /if \(!checked\.ok\) \{[\s\S]{0,120}return;\s*\}[\s\S]{0,120}if \(!validity\.ok \|\| !validity\.value\) \{[^}]*return;\s*\}\s*onSubmit\(\{ \.\.\.checked\.payload, valid_until: validity\.value \}\);/, "onSubmit only with a validated payload");
 });
 
 test("avenant : aucun taux initial, soumission refusée sans taux explicite, délégation exacte au validateur partagé", () => {
