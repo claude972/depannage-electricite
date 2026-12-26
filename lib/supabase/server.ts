@@ -20,6 +20,8 @@ export async function serverClient() {
     );
   const store = await cookies();
   return createServerClient(url, key, {
+    // Session cookie over https only; plain http stays possible in local development.
+    cookieOptions: { secure: process.env.NODE_ENV === "production" },
     cookies: {
       getAll: () => store.getAll(),
       setAll(values) {
