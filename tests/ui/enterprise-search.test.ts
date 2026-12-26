@@ -111,7 +111,7 @@ test("pagination numérotée ; filtre/page/site immédiats ; recherche différé
   same(i.calls.length, 1, "a controller never serves another identity");
 });
 
-test("vide, erreur + réessai, réponse invalide = erreur, 401/403 ⇒ liste effacée", async () => {
+test("vide, erreur + réessai, réponse invalide = erreur, 401/403/404 ⇒ liste effacée", async () => {
   const h = harness({ lists: [res(503), res(200, { junk: 1 }), res(200, pageOf([], 1, 0))] });
   h.c.query(F(), 1); await h.tick();
   same([h.get().phase, h.get().error], ["error", m.COPY.failed]);
@@ -119,7 +119,7 @@ test("vide, erreur + réessai, réponse invalide = erreur, 401/403 ⇒ liste eff
   same(h.get().phase, "error");
   h.c.retry(h.get().key); await h.tick();
   same([h.get().phase, h.get().total, h.calls.length], ["ready", 0, 3]);
-  for (const st of [401, 403]) {
+  for (const st of [401, 403, 404]) {
     const f = harness({ lists: [res(200, pageOf([row(1)], 1, 1)), res(st)] });
     f.c.query(F(), 1); await f.tick();
     f.c.query(F({ status: "paid" }), 1); await f.tick();

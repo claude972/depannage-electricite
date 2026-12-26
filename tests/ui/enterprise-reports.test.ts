@@ -198,7 +198,7 @@ window.run = async () => {
   const r3 = createRoot(d3);
   r3.render(h(StrictMode, null, h(ReportsView, { c: ctx(ORG, "demo") })));
   await tick(300);
-  out.demo = { calls: calls.length - n1, subtitle: d3.textContent.includes("100 derniers"), state: d3.querySelector("[data-report]")?.getAttribute("data-report") };
+  out.demo = { calls: calls.length - n1, subtitle: d3.textContent.includes("Totaux de la démonstration"), state: d3.querySelector("[data-report]")?.getAttribute("data-report") };
   r3.unmount();
   // Identity / org change: the first render after the change never shows the old report.
   const frames = [];
@@ -218,7 +218,7 @@ window.run = async () => {
   return out;
 };
 `;
-test("export CSV (Chromium, ReportsView réelle, réponses retardées) : A→B, A→B→A, déconnexion ⇒ aucun téléchargement ni erreur/occupation dans le nouveau périmètre ; chemin normal télécharge ; démo dit « généré localement »", { skip: available ? false : "local Playwright/Chromium not found (SKIPPED, never PASS)" }, async () => {
+test("export CSV (Chromium, ReportsView réelle, réponses retardées) : A→B, A→B→A, déconnexion ⇒ aucun téléchargement ni erreur/occupation dans le nouveau périmètre ; chemin normal télécharge ; démo annoncée", { skip: available ? false : "local Playwright/Chromium not found (SKIPPED, never PASS)" }, async () => {
   const out = await build({ absWorkingDir: ROOT, stdin: { contents: ENTRY, resolveDir: ROOT, loader: "tsx" }, bundle: true, write: false, outdir: "out", platform: "browser", format: "iife", jsx: "automatic", loader: { ".css": "local-css", ".svg": "dataurl", ".png": "dataurl" }, define: { "process.env.NODE_ENV": '"development"', "process.env.NEXT_PUBLIC_SUPABASE_URL": "undefined", "process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY": "undefined" }, logLevel: "error" });
   const js = out.outputFiles.find((f) => f.path.endsWith(".js"))!.text;
   const server: Server = createServer((_rq, rs) => { rs.setHeader("content-type", "text/html"); rs.end(`<!doctype html><script>${js}</script>`); });
@@ -242,7 +242,7 @@ test("export CSV (Chromium, ReportsView réelle, réponses retardées) : A→B, 
       same(r.ownError, { busyBefore: true, downloads: 0, busy: false, alert: true }, "an error of the current scope is shown");
       same(r.contextLogout, { busyBefore: true, downloads: 0, busy: false, alert: false }, "logout already in the context ⇒ no download");
       same(r.html200, { busyBefore: true, downloads: 0, busy: false, alert: true }, "HTML 200 ⇒ no download + error in the current scope");
-      assert.match(r.demoLabel, /démonstration \(CSV généré localement\)/);
+      assert.match(r.demoLabel, /rapport de démonstration \(CSV\)/);
       same(errors, []);
     } finally {
       await context.close();
@@ -274,12 +274,12 @@ for (const width of [390, 1280])
         same([r.rows, r.totalKind], [2, "complete"]);
         assert.match(r.totalText, /300/, "server total: 2 × 150 interventions, while the cache has 1");
         assert.doesNotMatch(r.text, /100 derniers/, "no « Données chargées (100 derniers) » in live");
-        assert.match(r.text, /données du serveur, tous dossiers/);
+        assert.match(r.text, /toutes les demandes/);
         assert.ok(r.reportCalls.includes(`/api/reports?organization_id=${ORG}`) && r.reportCalls.includes(`/api/reports?organization_id=${ORG}&format=csv`), `JSON and CSV share the scope: ${JSON.stringify(r.reportCalls)}`);
         same(r.downloads, 1, "CSV download behaviour unchanged");
-        assert.match(r.text, /Paiements Stripe enregistrés/);
-        assert.match(r.text, /Historiques déclarés sur place : 200,00/, "declared shown separately");
-        assert.match(r.text, /Historiques déclarés sur place : 400,00/, "total declared shown separately");
+        assert.match(r.text, /Paiements reçus/);
+        assert.match(r.text, /déclarés réglés sur place : 200,00/, "declared shown separately");
+        assert.match(r.text, /déclarés réglés sur place : 400,00/, "total declared shown separately");
         assert.doesNotMatch(r.text.replace(/Aucun[^.]*\./g, ""), /dont [0-9].*déclarés|déclarés reçus sur place/, "never « dont » (declared is not a subset of Stripe payments)");
         same(r.noOrg, { calls: 0, disabled: true, text: "Choisissez une organisation pour obtenir son rapport et son export CSV." });
         same([r.demo.calls, r.demo.subtitle, r.demo.state], [0, true, "demo"], "demo unchanged, zero fetch");

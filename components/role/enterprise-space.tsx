@@ -2850,6 +2850,7 @@ function SitesView({ c }: { c: Ctx }) {
           context={session.mutationContext}
           demo={session.mode === "demo"}
           onOpen={(id) => c.go("site", id)}
+          onRefused={() => void session.refresh()}
         />
       )}
 
@@ -3042,6 +3043,7 @@ export function SiteSheet({ c, id }: { c: Ctx; id: string }) {
   const siteScope = `${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}|${recordsSite ?? "-"}`;
   const [forbiddenScope, setForbiddenScope] = useState<string | null>(null);
   const siteForbidden = live && (forbiddenScope === siteScope || [upcoming, completedDue, auditRecords].some((x) => x.state.phase === "forbidden"));
+  useAccessLost(session, siteForbidden);
   // Absent from the workspace cache (portfolio page > 1, archived site): exact server read.
   if (!site || site.archived_at) return <DirectSiteSheet c={c} id={id} />;
   if (siteForbidden)
@@ -4206,7 +4208,7 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
               )}
             </div>
             <div className={styles.quoteFactsWide}>
-              <small data-approval-documents-label="">{"Pièces jointes"}</small>
+              <small data-approval-documents-label="">Pièces jointes</small>
               {documents.length ? (
                 documents.map((d) => (
                   <p key={d.id}>
@@ -4625,7 +4627,7 @@ export function ReportsView({ c }: { c: Ctx }) {
   const orgId = c.organization?.id ?? null;
   const siteId = c.activeSite?.id ?? null;
   const report = useEnterpriseReport({ enabled: live, context: session.mutationContext, organizationId: orgId, siteId });
-  useAccessLost(session, report.state.phase === "forbidden");
+  useAccessLost(session, report.state.phase === "forbidden" || report.state.error === REPORT_COPY.notFound);
   const rows = scope.sites.map((s) => ({ site: s, ...siteFigures(s, session.data) }));
   const totals = {
     budget: sum(rows.map((r) => r.budget)),

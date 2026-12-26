@@ -230,6 +230,8 @@ export type OrganizationSitesListProps = {
   demo?: boolean;
   /** Opens a site (e.g. the site sheet). */
   onOpen?: (siteId: string) => void;
+  /** The server no longer knows this organisation for this account. */
+  onRefused?: () => void;
   initialState?: SiteState;
   /** Tests only. */
   initial?: ListState;
@@ -238,7 +240,7 @@ export function OrganizationSitesList(props: OrganizationSitesListProps) {
   const ctx = props.context ?? DEFAULT_SL_CONTEXT;
   return <ListInner key={`${ctx.userId() ?? "-"}|${ctx.generation()}|${props.demo ? "demo" : "live"}|${props.organizationId}`} {...props} />;
 }
-function ListInner({ organizationId, api, context = DEFAULT_SL_CONTEXT, demo = false, onOpen, initialState = "active", initial }: OrganizationSitesListProps) {
+function ListInner({ organizationId, api, context = DEFAULT_SL_CONTEXT, demo = false, onOpen, onRefused, initialState = "active", initial }: OrganizationSitesListProps) {
   const uid = useId();
   const [state, setRaw] = useState<ListState>(initial ?? (demo ? { ...LIST_INITIAL, state: initialState, phase: "demo" } : { ...LIST_INITIAL, state: initialState }));
   const ref = useRef(state);
@@ -260,6 +262,10 @@ function ListInner({ organizationId, api, context = DEFAULT_SL_CONTEXT, demo = f
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+  useEffect(() => {
+    if (state.phase === "unavailable") onRefused?.();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [state.phase]);
   const tabs: [SiteState, string][] = [["active", "Sites actifs"], ["archived", "Sites archivés"]];
   return (
     <section className={styles.panel} aria-labelledby={`${uid}-title`} data-sl-list={state.phase}>

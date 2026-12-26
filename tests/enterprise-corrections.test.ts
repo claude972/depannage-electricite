@@ -7,6 +7,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { fakeServerHelpers, loadModule } from "./documents/harness";
 import { approvalClosed } from "../lib/features/enterprise-approvals/state";
+import { validateContext } from "../components/app/session";
 import { quoteDocumentsDemo } from "../lib/features/quote-documents/demo";
 
 const space = readFileSync("components/role/enterprise-space.tsx", "utf8");
@@ -96,4 +97,16 @@ test("avenant au-dessus du seuil : l’approbateur l’accepte, les autres saven
 test("textes : pas de vocabulaire technique ni de rendez-vous annoncé à tort", () => {
   assert.doesNotMatch(space, /Planifiée|parmi les données chargées|calculé sur les dossiers chargés|fait foi|avec leur bloqueur|calcul serveur|selon Stripe/);
   assert.match(space, /L’artisan ne voit pas ce commentaire\./);
+});
+
+test("accès retiré : la seule organisation d’un compte est oubliée, qu’elle ait été choisie ou non", () => {
+  const org = [{ id: "o1" }];
+  assert.equal(validateContext([], [], "", "", ["o1"]).organizationDropped, true, "the only organisation, shown without a choice");
+  assert.equal(validateContext([], [], "o1", "").organizationDropped, true);
+  assert.equal(validateContext([], [], "", "").organizationDropped, false, "a new account never had one");
+  assert.equal(validateContext(org, [], "", "", ["o1"]).organizationDropped, false);
+  assert.equal(validateContext(org, [], "", "", ["o1", "o2"]).organizationDropped, false, "several: none was active");
+  // The server answers 404 to a removed member: every list of the organisation re-reads the workspace.
+  assert.ok((space.match(/useAccessLost\(/g) ?? []).length >= 6);
+  assert.match(space, /onRefused=\{\(\) => void session\.refresh\(\)\}/);
 });

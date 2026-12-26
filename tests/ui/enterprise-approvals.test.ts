@@ -144,7 +144,7 @@ const page = (items, next = null) => ({ items, page: { limit: 50, has_more: next
 // 250 approvals (> the 200-row cache); the oldest one (#249, pending) is only on page 5.
 const all = Array.from({ length: 250 }, (_, i) => row(i + 1));
 const ctxOf = (opts, gone) => ({
-  session: { mode: opts.demo ? "demo" : "live", mutationContext: { userId: () => USER, generation: () => 0 }, data: { quotes: [], documents: [], organization_members: [], interventions: [] }, professional: { approvals: [], approval_rules: [], audit: [] }, profileId: USER, displayName: "Moi", busy: false, openIntervention: (id, q) => gone.push(["open", id, q]), professionalCommand: async (b) => { gone.push(["decide", b.approval_id, b.decision]); decided = true; return true; }, capabilities: { quoteDocuments: "available" }, reprobeFeature: async () => {}, go: () => {}, role: "manager",
+  session: { mode: opts.demo ? "demo" : "live", mutationContext: { userId: () => USER, generation: () => 0 }, data: { quotes: [], documents: [], organization_members: [], interventions: [] }, professional: { approvals: [], approval_rules: [], audit: [] }, profileId: USER, displayName: "Moi", busy: false, refresh: async () => { gone.push(["refresh"]); }, openIntervention: (id, q) => gone.push(["open", id, q]), professionalCommand: async (b) => { gone.push(["decide", b.approval_id, b.decision]); decided = true; return true; }, capabilities: { quoteDocuments: "available" }, reprobeFeature: async () => {}, go: () => {}, role: "manager",
     // Records what the real QuoteDocumentsAnchor asks its client for (target incl. the exact quoteId).
     features: { quoteDocuments: new Proxy({}, { get: (_t, name) => (...args) => { anchorLog.push(String(name) + ":" + JSON.stringify(args)); return new Promise(() => {}); } }) } },
   demo: !!opts.demo, organization: opts.noOrg ? null : { id: opts.org ?? ORG, name: "Org" }, activeSite: null, orgSites: [], orgInterventions: [],
@@ -323,10 +323,10 @@ for (const width of [390, 1280])
         same(r.openDossier, ["open", I(249), null], "live: « Ouvrir le dossier » (the exact quote stays in the documents section)");
         same(r.openLabel, "Ouvrir le dossier");
         assert.ok(r.anchorCalls.some((u: string) => u.includes(Q(249))), `QuoteDocumentsAnchor targets the exact quote: ${JSON.stringify(r.anchorCalls)}`);
-        same([r.artisan, r.docsLabel, r.journalNote], ["Attribution à consulter dans le dossier", "Pièces jointes (documents chargés)", true], "honest labels outside the cache");
+        same([r.artisan, r.docsLabel, r.journalNote], ["Attribution à consulter dans le dossier", "Pièces jointes", true], "honest labels outside the cache");
         for (const k of ["switchApproval", "switchOrg", "switchAccount"]) same(r[k], { note: "", error: false }, `${k}: typed note and error cleared`);
         same(r.typedBefore, { note: "Motif saisi", error: true }, "the note and error were really there before the switch");
-        assert.match(r.rule, /Aucune règle d’approbation pour ce site \(vérifié par le serveur\)/);
+        assert.match(r.rule, /Aucune règle d’approbation pour ce site\./);
         same(r.decided, ["decide", A(249), "approved"]);
         same([r.pointsAfter, r.afterText], [1, true], "decision ⇒ one server re-read, decided state shown");
         same([r.list503.retry, r.list503.text.includes("n’ont pas pu être lues")], [true, true]);

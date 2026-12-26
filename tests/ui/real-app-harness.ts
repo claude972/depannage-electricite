@@ -39,7 +39,8 @@ export async function withApp(run: (open: (route: string, width?: number) => Pro
   const api: string[] = [];
   const server: Server = createServer((rq, rs) => {
     if (rq.url?.startsWith("/api/")) {
-      api.push(`${rq.method} ${rq.url}`);
+      // The home page reads these two public documents before any role is opened: not a call of the screen under test.
+      if (!/^\/api\/public\/(?:operator-profile|indicative-prices)$/.test(rq.url)) api.push(`${rq.method} ${rq.url}`);
       rs.statusCode = 500;
       rs.end("{}");
       return;

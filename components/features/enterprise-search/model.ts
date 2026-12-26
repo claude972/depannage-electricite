@@ -172,7 +172,8 @@ export function createSearchController({ api, context, set, timers, save = saveB
     if (!valid(my, req)) return;
     const r = await api().list(req);
     if (!valid(my, req)) return; // stale sequence, other identity, other filters or page: dropped
-    if (r.status === 401 || r.status === 403) {
+    // 404: the server does not know this organisation or site for this account (e.g. member removed).
+    if (r.status === 401 || r.status === 403 || r.status === 404) {
       epoch++; // authorisation refused: any export in flight is invalidated (its CSV is never saved)
       return put({ ...SEARCH_INITIAL, key: keyOf(req), phase: "forbidden", error: COPY.forbidden });
     }
@@ -230,7 +231,7 @@ export function createSearchController({ api, context, set, timers, save = saveB
         put({ ...state, exporting: false, exportError: COPY.exportChanged });
         return false;
       }
-      if (r.status === 401 || r.status === 403) {
+      if (r.status === 401 || r.status === 403 || r.status === 404) {
         // Authorisation refused: invalidate any list read in flight (and its debounce) so an earlier
         // authorised 200 can never re-show rows.
         seq++;
