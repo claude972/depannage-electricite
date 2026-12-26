@@ -2,10 +2,15 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
+import { createRequire } from "node:module";
+import vm from "node:vm";
+import { transformSync } from "esbuild";
+import { z } from "zod";
 import { boundedText } from "../lib/shared/bounded-text";
 import { visitorBudget, visitorNetwork } from "../lib/shared/visitor-budget";
 import { contentSecurityPolicy } from "../lib/security-headers";
 
+const nodeRequire = createRequire(import.meta.url);
 const post = (body: BodyInit | null, headers: Record<string, string> = {}) => new Request("https://site-qa.invalid/api", { method: "POST", body, headers, duplex: "half" } as RequestInit);
 
 test("corps : lu par morceaux, abandonné dès la limite même sans Content-Length", async () => {
@@ -20,6 +25,22 @@ test("corps : lu par morceaux, abandonné dès la limite même sans Content-Leng
   const euro = new TextEncoder().encode("€");
   const split = new ReadableStream({ start(c) { c.enqueue(euro.slice(0, 1)); c.enqueue(euro.slice(1)); c.close(); } });
   assert.equal(await boundedText(post(split), 10), "€", "a character cut between two chunks");
+});
+
+test("validated() : 64 Ko au plus, lecture arrêtée à la limite ; le fichier se compile seul comme dans les tests de routes", async () => {
+  class ApiError extends Error { constructor(public status: number, message: string) { super(message); } }
+  const module = { exports: {} as { validated: (request: Request, schema: z.ZodType) => Promise<unknown> } };
+  const code = transformSync(readFileSync("lib/supabase/validation.ts", "utf8"), { loader: "ts", format: "cjs", target: "es2022" }).code;
+  // Same bare context as tests/quote-draft.test.ts, tests/support.test.ts…: « ./server » is the only local import.
+  vm.runInNewContext(code, { module, exports: module.exports, require: (name: string) => (name === "./server" ? { ApiError } : nodeRequire(name)), URL, Request, Response, Buffer, SyntaxError });
+  const schema = z.object({ a: z.string() }).strict();
+  assert.deepEqual(await module.exports.validated(post(JSON.stringify({ a: "é" })), schema), { a: "é" });
+  let sent = 0, cancelled = false;
+  const endless = new ReadableStream({ pull(c) { sent++; c.enqueue(new Uint8Array(16384).fill(32)); }, cancel() { cancelled = true; } });
+  await assert.rejects(module.exports.validated(post(endless), schema), (error: { status?: number; message?: string }) => error.status === 413 && error.message === "Le contenu envoyé est trop volumineux.");
+  assert.ok(cancelled && sent < 10, `stopped after ${sent} chunks`);
+  await assert.rejects(module.exports.validated(post("{}", { "content-length": "65537" }), schema), { status: 413 });
+  await assert.rejects(module.exports.validated(post(JSON.stringify({ a: 1 })), schema), { status: 422 });
 });
 
 test("porte : 1 Mo partout, 6 Mo pour les seules routes de fichiers et l’API", () => {

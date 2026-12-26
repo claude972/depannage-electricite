@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { boundedText } from "../shared/bounded-text";
+import { TextDecoder } from "node:util";
 import { ApiError } from "./server";
 export const uuid = z.string().uuid();
 export const quoteLine = z
@@ -9,12 +9,33 @@ export const quoteLine = z
     unit_price_cents: z.number().int().min(0).max(10000000),
   })
   .strict();
+/**
+ * Same bounded reading as lib/shared/bounded-text.ts, kept in this file on purpose: many route tests
+ * compile it alone, with « ./server » as its only local import.
+ */
+async function bodyWithin(request: Request, max: number): Promise<string | null> {
+  if (Number(request.headers.get("content-length") || 0) > max) return null;
+  if (!request.body) return "";
+  const reader = request.body.getReader(), decoder = new TextDecoder();
+  let text = "", size = 0;
+  try {
+    while (true) {
+      const part = await reader.read();
+      if (part.done) return text + decoder.decode();
+      size += part.value.byteLength;
+      if (size > max) return null;
+      text += decoder.decode(part.value, { stream: true });
+    }
+  } finally {
+    await reader.cancel().catch(() => {});
+  }
+}
 export async function validated<T>(
   request: Request,
   schema: z.ZodType<T>,
   invalidMessage?: string,
 ): Promise<T> {
-  const raw = await boundedText(request, 65536);
+  const raw = await bodyWithin(request, 65536);
   if (raw === null)
     throw new ApiError(413, "Le contenu envoyé est trop volumineux.");
   const result = schema.safeParse(JSON.parse(raw));
