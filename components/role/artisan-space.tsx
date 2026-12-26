@@ -3,7 +3,7 @@ import { RefundNotice } from "../features/payment-refunds/refund-notice";
 import { ArtisanPayoutsPanel } from "../features/artisan-payouts/payouts-panel";
 import { ReviewContestationPanel } from "../features/review-contestation/review-contestation-panel";
 import { DemoBanner } from "../app/demo-banner";
-import { PayoutAccountStatus } from "../app/payout-account-status";
+import { PayoutAccountStatus, PayoutWarning } from "../app/payout-account-status";
 // Artisan space (role "artisan"). Presentational: every mutation goes through `session`.
 // Master references: M35 (shell + dashboard), M67 (offer), M34 (quote), M14 (documents),
 // M65 (application), M36 (profile). Structure is reproduced, example figures are not.
@@ -1345,6 +1345,7 @@ function Missions({ session, declinedIds, onDeclined, availability, available = 
         subtitle={demo ? "Offres, dossiers en cours et terminés, sur les dossiers chargés." : "Offres disponibles, dossiers en cours et terminés."}
       />
       {availability}
+      {session.mode === "live" && session.profile?.artisan_approved === true && <PayoutWarning onOpen={() => session.go("profile")} />}
       {teamsOnTop && teams}
       <div className={styles.segmentsWrap}>
         <Segments label="Filtrer les missions" value={segment} options={options} onChange={setSegment} />
