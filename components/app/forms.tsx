@@ -2358,7 +2358,7 @@ export type ArtisanDecision = "suspend" | "reactivate" | "approve" | "request_ch
 /** ADM-02: bounds of the decision reason (same as the server). Mandatory for a negative decision. */
 export const ARTISAN_REASON_MIN = 10;
 export const ARTISAN_REASON_MAX = 500;
-export type ArtisanDecisionRecord = { id: string; actor_id: string | null; decided_at: string; action: "approve" | "request_changes" | "suspend" | "reinstate"; reason: string | null; application_version: number; definitive?: boolean; reopened?: boolean };
+export type ArtisanDecisionRecord = { id: string; actor_id: string | null; actor_name?: string | null; decided_at: string; action: "approve" | "request_changes" | "suspend" | "reinstate"; reason: string | null; application_version: number; definitive?: boolean; reopened?: boolean };
 export function artisanDecisionRecordLabel(record: Pick<ArtisanDecisionRecord, "action" | "definitive" | "reopened">): string {
   if (record.reopened) return "Candidature rouverte";
   if (record.definitive) return "Candidature refusée";
@@ -2614,7 +2614,7 @@ export function ArtisanApplicationsList({
               <section>
                 <h3>{p.full_name}</h3>
                 <p>
-                  {refused ? "Candidature refusée" : view.label} — {date(p.created_at)}
+                  {refused ? "Candidature refusée" : view.label} · inscrit le {date(p.created_at)}
                 </p>
                 {refused ? <p className="inline-note">Candidature refusée : l’artisan ne peut pas la soumettre à nouveau tant qu’elle n’est pas rouverte.</p> : view.note && <p className="inline-note">{view.note}</p>}
               </section>
@@ -2635,7 +2635,7 @@ export function ArtisanApplicationsList({
   );
 }
 
-export function ArtisanAdministration({ demo, artisanId, approvalBlockedReason }: { demo: boolean; artisanId?: string; approvalBlockedReason?: string }) {
+export function ArtisanAdministration({ demo, artisanId, approvalBlockedReason, onDecided, viewerId }: { demo: boolean; artisanId?: string; approvalBlockedReason?: string; /** After a recorded decision: the page re-reads everything it shows about this artisan. */ onDecided?: () => void; /** Signed-in account, shown as « vous » in the history. */ viewerId?: string | null }) {
   const [rows, setRows] = useState<ArtisanApplicationRow[]>([]);
   const [truncated, setTruncated] = useState(false);
   const [limit, setLimit] = useState<number | null>(null);
@@ -2736,6 +2736,7 @@ export function ArtisanAdministration({ demo, artisanId, approvalBlockedReason }
         );
         await Promise.all([load(), loadHistory()]);
       }
+      onDecided?.();
       return true;
     } catch (e) {
       const status = e instanceof ApiRequestError ? e.status : 0;
@@ -2811,7 +2812,7 @@ export function ArtisanAdministration({ demo, artisanId, approvalBlockedReason }
                   <br />
                   <span>{item.reason ? `Motif : ${item.reason}` : "Sans motif."}</span>
                   <br />
-                  <small>Décision prise par le compte administrateur {item.actor_id ? item.actor_id.slice(0, 8).toUpperCase() : "non identifié"}{item.reason ? " · motif visible par l’artisan" : ""}</small>
+                  <small>Décision prise par {item.actor_name || "un administrateur dont le nom n’est pas connu"}{item.actor_id && item.actor_id === viewerId ? " (vous)" : ""}{item.reason ? " · motif visible par l’artisan" : ""}</small>
                 </li>
               ))}
             </ul>
@@ -3481,6 +3482,8 @@ type WarrantyPanelProps = {
   /** Called after a live write was confirmed (or refused as stale and re-read): lets a sibling
    *  block reading the same cases (admin « Dossier correctif ») re-read them. */
   onChanged?: () => void;
+  /** Administration: opens the dossier a request is about. */
+  onOpenDossier?: (id: string) => void;
   /** Tests only. */
   fetcher?: typeof fetch;
 };
@@ -3492,7 +3495,27 @@ export function WarrantyPanel(props: WarrantyPanelProps) {
   const ctx = props.context ?? WARRANTY_ANON;
   return <WarrantyPanelBody key={`${ctx.userId() ?? "-"}|${ctx.generation()}|${props.interventionId ?? "*"}`} {...props} />;
 }
-function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, fetcher, onChanged }: WarrantyPanelProps) {
+/** p6.3 — which dossier, client and artisan a request is about (the server sends names to the administrator only). */
+function WarrantyDossier({ c, onOpen }: { c: WarrantyCase; onOpen?: (id: string) => void }) {
+  return (
+    <div data-warranty-dossier={c.intervention_id}>
+      <p>
+        <strong>Dossier {c.intervention_reference || shortId(c.intervention_id)}</strong>
+        <br />
+        Client : {c.client_name || "nom non transmis"}
+        {c.requested_by_name && c.requested_by_name !== c.client_name ? ` (demande déposée par ${c.requested_by_name})` : ""}
+        <br />
+        Artisan : {c.artisan_name || (c.artisan_id ? "nom non transmis" : "aucun")}
+      </p>
+      {onOpen && (
+        <button type="button" className="button outline" onClick={() => onOpen(c.intervention_id)} data-warranty-open-dossier={c.intervention_id}>
+          Ouvrir le dossier
+        </button>
+      )}
+    </div>
+  );
+}
+function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, fetcher, onChanged, onOpenDossier }: WarrantyPanelProps) {
   // Live: paged GET /api/warranty (intervention_id filter, next_cursor, has_active proof).
   const history = useWarrantyHistory(context ?? WARRANTY_ANON, interventionId ?? null, !demo, fetcher);
   const hs = history.state;
@@ -3648,6 +3671,7 @@ function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, fetch
                 </span>
                 <small>{date(c.created_at)}</small>
               </div>
+              {role === "admin" && <WarrantyDossier c={c} onOpen={onOpenDossier} />}
               <p>{c.description}</p>
               {/* PUB-06: recorded terms version, read on demand; keyed on identity + dossier + case + version. */}
               {!demo && (

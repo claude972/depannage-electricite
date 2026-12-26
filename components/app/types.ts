@@ -291,7 +291,8 @@ export type OperationBody =
       after_photo_id?: string | null;
     }
   | { action: "sign_report"; report_revision: string; acknowledged: true; signature_name: string }
-  | { action: "reassign"; artisan_id: string | null; reason: string };
+  | { action: "reassign"; artisan_id: string | null; reason: string }
+  | { action: "admin_close"; reason: string };
 export type ArtisanCommand =
   | {
       action: "save_profile";
@@ -541,6 +542,12 @@ export type WarrantyCase = {
   updated_at?: string;
   /** PUB-06: terms publication in force when the case was filed (null on historical cases). */
   terms_version?: number | null;
+  /** Sent to the administrator only: which dossier, whose, and who did the work. */
+  intervention_reference?: string | null;
+  client_name?: string | null;
+  requested_by_name?: string | null;
+  artisan_id?: string | null;
+  artisan_name?: string | null;
 };
 export type RequestValues = {
   category: Category;
@@ -768,6 +775,8 @@ export type DirectoryArtisan = {
   created_at: string;
   company_name: string | null;
   application_status: ArtisanApplicationStatus | null;
+  /** Only with `for_intervention`: can this artisan receive that dossier, and if not, why. */
+  assignment?: { eligible: boolean; refusal: string | null; reason: string | null; available: boolean; postal_codes: string[]; categories: string[] };
 };
 export type DirectoryClient = { id: string; full_name: string; phone: string; role: "client" | "manager"; created_at: string };
 export type DirectoryOrganization = { id: string; name: string; owner_id: string; created_at: string };
@@ -781,6 +790,8 @@ export type DirectoryFilters = {
   approved?: boolean;
   role?: "client" | "manager";
   owner_id?: string;
+  /** Artisans only: each row then carries `assignment` for this dossier. */
+  for_intervention?: string;
 };
 export type DirectoryPage<K extends DirectoryKind = DirectoryKind> = {
   kind: K;
@@ -795,6 +806,9 @@ export type SupportStatus = "open" | "in_progress" | "awaiting_user" | "resolved
 export type SupportTicket = {
   id: string;
   creator_id: string;
+  /** Sent to the operators only: who asks. */
+  creator_name?: string | null;
+  creator_role?: string | null;
   intervention_id: string | null;
   subject: string;
   status: SupportStatus;

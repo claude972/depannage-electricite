@@ -90,8 +90,8 @@ export const COPY = {
   session: "Session expirée : reconnectez-vous.",
   refresh: "Actualiser",
   readAt: (iso: string) => `Instantané lu le ${new Date(iso).toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "short", timeZone: "America/Martinique" })}.`,
-  morePending: (n: number, shown: number) => `${n} candidature(s) comptée(s), ${shown} affichable(s) ici : la liste complète est dans « Artisans ».`,
-  moreActive: (n: number, shown: number) => `${n} dossier(s) non clos, les ${shown} plus récents affichés ici.`,
+  morePending: (n: number, shown: number) => `${shown} ${shown > 1 ? "candidatures affichées" : "candidature affichée"} ici sur ${n} : la liste complète est dans « Artisans ».`,
+  moreActive: (n: number, shown: number) => `${n} dossiers en cours : les ${shown} plus récents sont affichés ici.`,
   accountDate: "Compte créé le",
 } as const;
 /** Counts that may be shown: only from a ready snapshot of the CURRENT role + identity. */

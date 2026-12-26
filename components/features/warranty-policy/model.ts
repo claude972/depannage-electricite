@@ -11,6 +11,7 @@
 // read back BEFORE the POST (else 0 POST), keyed by uid + generation, restored only by strict parse
 // for the same identity, never replayed after an identity / rights change; 401/403 clear all.
 import { z } from "zod";
+import { PLATFORM_MFA_MESSAGE, platformMfaRequired } from "../../../shared/platform-mfa";
 import { command, editor, published, receipt } from "../../../lib/features/warranty-policy/contract";
 
 export const PUBLIC_TERMS_PATH = "/api/public/warranty-terms";
@@ -144,7 +145,7 @@ export const ACTION_NOTICE: Record<PolicyCommand["action"], string> = {
   disable: "Dépôt des demandes désactivé. Les conditions publiées restent consultables.",
   withdraw: "Publication retirée et dépôt désactivé.",
 };
-export type EditorState = { phase: "loading" | "ready" | "error" | "forbidden"; data: PolicyData | null; busy: boolean; error: string; pending: PolicyCommand | null; notice: string };
+export type EditorState = { phase: "loading" | "ready" | "error" | "forbidden"; data: PolicyData | null; busy: boolean; error: string; pending: PolicyCommand | null; notice: string; /** The server asks for the second factor before this command. */ mfa?: boolean };
 export const EDITOR_INITIAL: EditorState = { phase: "loading", data: null, busy: false, error: "", pending: null, notice: "" };
 export const draftPublishable = (d: PolicyData) => d.draft.title.trim().length > 0 && d.draft.body.trim().length > 0;
 export function validateDraft(title: string, body: string): { title?: string; body?: string } {
@@ -207,7 +208,7 @@ export function createEditorController({ api, store, newId, context, get, set }:
     }
     inFlight = true;
     loadSeq++;
-    set({ ...get(), busy: true, error: "", notice: "" });
+    set({ ...get(), busy: true, error: "", notice: "", mfa: false });
     let r: Result;
     try {
       r = await api().command(cmd);
@@ -222,6 +223,12 @@ export function createEditorController({ api, store, newId, context, get, set }:
       set({ ...get(), busy: false, pending: null, notice: ACTION_NOTICE[cmd.action] });
       await load(); // a receipt is not the current state
       return true;
+    }
+    if (platformMfaRequired(r.status, r.body)) {
+      // The second factor is asked in place; the same command is replayed once it is verified.
+      pendingFor = `${id.uid}|${id.gen}`;
+      set({ ...get(), busy: false, pending: cmd, error: PLATFORM_MFA_MESSAGE, mfa: true });
+      return false;
     }
     if (r.status === 401 || r.status === 403) {
       forbid();

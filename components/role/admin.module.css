@@ -322,9 +322,7 @@
   font-size: 12px;
   line-height: 1.4;
   color: var(--muted);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
+  overflow-wrap: anywhere;
 }
 /* Base de calcul des indicateurs : une ligne repliée sous la rangée (M43 : notes courtes sur les cartes). */
 .kpiBasis {

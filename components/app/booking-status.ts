@@ -37,6 +37,12 @@ export function cancelHoldNotice(outcome: unknown): string | null {
   if (outcome === "release_failed") return "Demande annulée. La libération de l’empreinte bancaire n’a pas pu être confirmée : rien ne sera débité et l’autorisation expirera d’elle-même. Si elle reste visible plusieurs jours, contactez l’assistance.";
   return null;
 }
+/** Same outcome, told to the administrator who has just closed the dossier; empty without a hold. */
+export function closedHoldNote(outcome: unknown): string {
+  if (outcome === "released") return " L’empreinte bancaire du client a été libérée : rien n’est débité.";
+  if (outcome === "release_failed") return " L’empreinte bancaire du client n’a pas pu être libérée tout de suite : rien n’est débité et elle expirera d’elle-même.";
+  return "";
+}
 /** Honest wording: on site ⇒ planned, nothing collected; card ⇒ recorded at a date, not a charge, not forever. */
 export function bookingPaymentText(p: BookingPayment, formatDate: (iso: string) => string, cancelled = false): string {
   // FIN-04: a cancelled dossier is never settled — no « paiement prévu », no « pourra être prélevé ».

@@ -152,3 +152,8 @@ export function PlatformMfaInvite({ userId, onVerified }: { userId: string; onVe
     </div>
   );
 }
+
+/** A command refused until the second factor is verified (forms outside the finance screens). */
+export function PlatformMfaConfirm({ userId, onVerified }: { userId: string; onVerified: () => void }) {
+  return <div className={styles.view} data-module="platform-operations" data-platform-mfa-confirm=""><PlatformMfaPanel userId={userId} onVerified={onVerified} /></div>;
+}

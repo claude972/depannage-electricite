@@ -5,6 +5,7 @@
 //   POST /api/admin/coverage { action: publish|withdraw, command_id, expected_version, postal_codes? }
 //        → { version, postal_codes, replayed }. Explicit publication; nothing prefilled.
 import { z } from "zod";
+import { PLATFORM_MFA_MESSAGE, platformMfaRequired } from "../../../shared/platform-mfa";
 import { coverageCommand, coverageEditor, coverageReceipt, postalCode, publicCoverage } from "../../../lib/features/coverage/contract";
 
 export const PUBLIC_PATH = "/api/public/coverage";
@@ -210,6 +211,8 @@ export type EditorView = {
   notice: string;
   pending: CoverageCommand | null;
   waitS: number | null;
+  /** The server asks for the second factor before this command. */
+  mfa?: boolean;
 };
 export const EDITOR_INITIAL: EditorView = { phase: "loading", data: null, busy: false, error: "", notice: "", pending: null, waitS: null };
 
@@ -264,7 +267,7 @@ export function createEditor({ fetcher, store, newId, context, get, set }: { fet
     }
     inFlight = true;
     loadSeq++;
-    set({ ...get(), busy: true, error: "", notice: "", waitS: null });
+    set({ ...get(), busy: true, error: "", notice: "", waitS: null, mfa: false });
     let r: Result;
     try {
       r = await timed(fetcher(), ADMIN_PATH, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(cmd) });
@@ -281,6 +284,12 @@ export function createEditor({ fetcher, store, newId, context, get, set }: { fet
       set({ ...get(), busy: false, pending: null, data: { version: ok.data.version, postal_codes: ok.data.postal_codes }, notice });
       await load();
       return true;
+    }
+    if (platformMfaRequired(r.status, r.body)) {
+      // The second factor is asked in place; the same command is replayed once it is verified.
+      pendingFor = `${id.uid}|${id.gen}`;
+      set({ ...get(), busy: false, pending: cmd, error: PLATFORM_MFA_MESSAGE, mfa: true });
+      return false;
     }
     if (r.status === 401 || r.status === 403) {
       forbid();

@@ -2,6 +2,7 @@
 import { PLATFORM_COMMISSION_PERCENT, URGENCY_SURCHARGE_PERCENT } from "../../shared/commercial-facts";
 import { invoiceFunctionLabel, refundFunctionLabel } from "../../lib/features/platform-operations/config";
 import { auditActionLabel } from "../../lib/features/platform-operations/audit-labels";
+import { formatSiret } from "../../shared/siret";
 import { OperationsStatusPanel } from "../features/platform-operations/operations-status-panel";
 import { CredentialValidityOverview } from "../features/credential-reviews/credential-validity-overview";
 import { RetentionNotice } from "../features/site-documents/retention-notice";
@@ -107,6 +108,7 @@ import theme from "./admin-theme.module.css";
 import { ThemeSurface } from "../app/theme-provider";
 import { HeaderBell, NotificationsPage } from "./notifications-anchor";
 import { PLATFORM_TITLES, PlatformPage } from "./platform-anchor";
+import { PlatformMfaInvite, PlatformMfaStepUp } from "../features/platform-operations/platform-mfa-panel";
 import { platformViewAllowed } from "../app/features";
 import { useAdminDashboard, shownSnapshot, DASH_COPY, dashStyles } from "../features/admin-dashboard/admin-dashboard";
 import { adminKpis, dashboardRows, loadedNote } from "./admin-lists";
@@ -155,7 +157,7 @@ const STEP_ORDER: Status[] = [
   "completed",
   "paid",
 ];
-const REASSIGNABLE: Status[] = ["requested", "assigned", "quoted"];
+const REASSIGNABLE: Status[] = ["requested", "assigned", "quoted", "accepted"];
 const QUOTE_STATUS: Record<string, { label: string; tone: Tone }> = {
   sent: { label: "Envoyé", tone: "blue" },
   accepted: { label: "Accepté", tone: "green" },
@@ -186,13 +188,37 @@ const clientKind = (role: Role) =>
   role === "client" ? "Particulier" : role === "manager" ? "Entreprise cliente" : ROLE_NAMES[role];
 const shortUser = (id: string | null | undefined) =>
   id ? (id.startsWith("demo-") ? id : `${id.replaceAll("-", "").slice(0, 8)}…`) : "—";
-// SIRET shown to the operator with only the last four digits readable.
-const maskSiret = (siret: string) => {
+/** Full SIRET: the operator has to compare it with the public register before approving. */
+function SiretValue({ siret }: { siret: string }) {
+  const [copied, setCopied] = useState<"" | "ok" | "error">("");
   const digits = siret.replace(/\D/g, "");
-  if (!digits) return "Non renseigné";
-  if (digits.length <= 4) return digits;
-  return `${"•".repeat(digits.length - 4)} ${digits.slice(-4)}`;
-};
+  if (!digits) return <>Non renseigné</>;
+  return (
+    <span className={styles.siret} data-artisan-siret="">
+      <span className={styles.mono}>{formatSiret(digits)}</span>
+      <button
+        type="button"
+        className={styles.link}
+        onClick={async () => {
+          try {
+            await navigator.clipboard.writeText(digits);
+            setCopied("ok");
+          } catch {
+            setCopied("error");
+          }
+        }}
+      >
+        Copier
+      </button>
+      <a className={styles.link} href="https://annuaire-entreprises.data.gouv.fr/" target="_blank" rel="noopener noreferrer">
+        Ouvrir l’Annuaire des entreprises<span className="sr-only"> (nouvel onglet)</span>
+      </a>
+      <span role="status" className={styles.muted}>
+        {copied === "ok" ? "SIRET copié : collez-le dans l’annuaire." : copied === "error" ? "Copie impossible : sélectionnez le numéro." : ""}
+      </span>
+    </span>
+  );
+}
 const yesNo = (value: boolean) => (value ? "Oui" : "Non");
 const todayIso = () => {
   const d = new Date();
@@ -251,7 +277,9 @@ export function dossierAuditLabel(
     send_quote: "Devis envoyé", accept_quote: "Devis accepté", start: "Intervention démarrée",
     complete: "Intervention clôturée", cancel: "Demande annulée", payment_confirmed: "Paiement confirmé",
   };
-  return labels[action] ?? "Événement du dossier";
+  // Every other dossier event has its label in the journal's own list.
+  const known = auditActionLabel(action);
+  return labels[action] ?? (known.known ? known.label : "Événement du dossier");
 }
 
 // ---- Local building blocks -----------------------------------------------------------------
@@ -487,6 +515,18 @@ export function AdminSpace({ session }: { session: Session }) {
 
   const view = session.view;
   const activeNav = NAV_PARENT[view] || view;
+  // Second factor, as told by the server (/me). `step_up_required`: the account is protected and this
+  // session has not given its code yet, every administration read is refused until then.
+  const mfa = demo ? undefined : session.platformAccess?.mfa;
+  const afterMfa = () => {
+    session.reprobeFeature("platformOperations");
+    void load();
+    void dash.reload();
+    void session.refresh();
+  };
+  const mfaInvite = mfa?.enrolled === false ? <PlatformMfaInvite userId={session.profileId} onVerified={afterMfa} /> : null;
+  // What waits for the administration, from the same snapshot as the dashboard (never guessed).
+  const waiting = demo ? null : shownSnapshot(dash.view, dashIdent)?.counts ?? null;
   const caps = overview?.capabilities;
   const limitNote = caps
     ? `Liste limitée aux ${caps.list_limit} derniers enregistrements ; les compteurs sont globaux.`
@@ -577,6 +617,10 @@ export function AdminSpace({ session }: { session: Session }) {
     const snap = demo ? null : shownSnapshot(dash.view, dashIdent);
     const unread = !demo && !snap;
     const { pending, active } = dashboardRows(o);
+    const todo: { view: View; label: string }[] = [
+      { view: "admin-warranty" as View, n: snap?.counts.open_warranties ?? 0, one: "1 demande de garantie à traiter", many: "demandes de garantie à traiter" },
+      { view: "platform-moderation" as View, n: snap?.counts.open_contestations ?? 0, one: "1 avis contesté à examiner", many: "avis contestés à examiner" },
+    ].filter((t) => t.n > 0).map((t) => ({ view: t.view, label: t.n === 1 ? t.one : `${t.n} ${t.many}` }));
     const SNAP_KPIS = ["interventions", "active", "pending"];
     const kpis = adminKpis(snap ? { ...o, counts: { ...o.counts, ...snap.counts } } : o).map((k) =>
       unread && SNAP_KPIS.includes(k.id) ? { ...k, value: DASH_COPY.unverified, note: dash.view.phase === "loading" ? DASH_COPY.loading : dash.view.error || DASH_COPY.unverified } : k,
@@ -594,6 +638,19 @@ export function AdminSpace({ session }: { session: Session }) {
             <span>{snap ? DASH_COPY.readAt(snap.captured_at) : dash.view.phase === "loading" ? DASH_COPY.loading : DASH_COPY.unverified}</span>
             <button type="button" className={dashStyles.refresh} onClick={() => void dash.reload()} data-admin-dashboard-refresh="">{DASH_COPY.refresh}</button>
           </div>
+        )}
+        {mfaInvite}
+        {todo.length > 0 && (
+          <ul className={dashStyles.todo} aria-label="À traiter" data-admin-todo="">
+            {todo.map((t) => (
+              <li key={t.view}>
+                <button type="button" onClick={() => go(t.view)}>
+                  <Icon name="arrow" size={16} />
+                  {t.label}
+                </button>
+              </li>
+            ))}
+          </ul>
         )}
         <div className={styles.kpis}>
           {kpis.map((k) => (
@@ -1031,6 +1088,7 @@ export function AdminSpace({ session }: { session: Session }) {
     return (
       <>
         {/* SYS-09: operational state checked by the server; what the application cannot observe is stated as such. */}
+        {mfaInvite}
         <OperationsStatusPanel key={`operations|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} demo={demo} />
         <OperatorProfileEditor key={`${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} demo={demo} superAdmin={session.platformAccess?.super_admin === true} context={session.mutationContext} />
         <CoverageEditor key={`coverage|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} demo={demo} context={session.mutationContext} />
@@ -1055,7 +1113,7 @@ export function AdminSpace({ session }: { session: Session }) {
               <tbody>
                 {(
                   [
-                    ["Réaffectation avant acceptation du devis", yesNo(o.capabilities.dispatch_before_quote_acceptance)],
+                    ["Réattribution d’un dossier avant le début des travaux", yesNo(o.capabilities.dispatch_before_quote_acceptance)],
                     ["Remboursements", demo ? yesNo(o.capabilities.refunds) : refundFunctionLabel(session.platformAccess, o.capabilities.refunds)],
                     ["Factures", demo ? yesNo(o.capabilities.invoices) : invoiceFunctionLabel(session.platformAccess, o.capabilities.invoices)],
                     [
@@ -1101,7 +1159,7 @@ export function AdminSpace({ session }: { session: Session }) {
                   return (
                     <span data-audit-code={action.code}>
                       {action.label}
-                      <span className={styles.muted}> · code {action.code}</span>
+                      {!action.known && <span className={styles.muted}> · code {action.code}</span>}
                     </span>
                   );
                 },
@@ -1135,6 +1193,7 @@ export function AdminSpace({ session }: { session: Session }) {
   const renderProfile = () => (
     <div className={styles.detailGrid}>
       <div>
+        {mfaInvite}
         <ProfileForm
           name={session.displayName}
           phone={session.profile?.phone || ""}
@@ -1161,7 +1220,7 @@ export function AdminSpace({ session }: { session: Session }) {
         <Panel title="Rôle Super Admin">
           <div className={styles.panelBody}>
             <p>
-              Ce compte administre la plateforme : examen des artisans, lecture de tous les dossiers, réaffectation avant acceptation d’un devis et décisions de garantie. Il n’est ni client, ni artisan, ni propriétaire d’une organisation cliente.
+              Ce compte administre la plateforme : examen des artisans, lecture de tous les dossiers, réattribution avant le début des travaux, clôture d’un dossier et décisions de garantie. Il n’est ni client, ni artisan, ni propriétaire d’une organisation cliente.
             </p>
             <p className={styles.formNote}>Le rôle est attribué par l’exploitant et ne se modifie pas depuis ce formulaire.</p>
             <div className={styles.actions} style={{ marginTop: 16 }}>
@@ -1178,6 +1237,8 @@ export function AdminSpace({ session }: { session: Session }) {
 
   let content: ReactNode;
   if (session.loading) content = <Loader />;
+  else if (mfa?.step_up_required && view !== "profile")
+    content = <PlatformMfaStepUp userId={session.profileId} onVerified={afterMfa} />;
   else
     switch (view) {
       case "admin":
@@ -1239,8 +1300,9 @@ export function AdminSpace({ session }: { session: Session }) {
       case "admin-warranty":
         content = (
           <>
+            {mfaInvite}
             <WarrantyPolicyEditor key={`${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} context={session.mutationContext} demo={demo} />
-            <WarrantyPanel demo={demo} role="admin" context={session.mutationContext} onChanged={() => setWarrantyEpoch((n) => n + 1)} />
+            <WarrantyPanel demo={demo} role="admin" context={session.mutationContext} onOpenDossier={(id) => go("detail", id)} onChanged={() => { setWarrantyEpoch((n) => n + 1); void dash.reload(); }} />
             {/* ADM-10: corrective dossier of each case (existing dossier only; opens #detail/<id>).
                 Re-read after each decision above and after « Actualiser » (the case status decides
                 which dossiers may be linked): a pending link command survives in the tab store. */}
@@ -1266,7 +1328,12 @@ export function AdminSpace({ session }: { session: Session }) {
         content = <Forbidden onHome={() => go("admin")} />;
     }
 
-  const pendingCount = overview?.counts.pending_applications || 0;
+  // Same source for the badge and the page it opens; nothing is shown while the count is unknown.
+  const navCounts: Partial<Record<View, { n: number; one: string; many: string }>> = {
+    "admin-artisans": { n: waiting?.pending_applications ?? overview?.counts.pending_applications ?? 0, one: "candidature à examiner", many: "candidatures à examiner" },
+    "admin-warranty": { n: waiting?.open_warranties ?? 0, one: "demande de garantie à traiter", many: "demandes de garantie à traiter" },
+    "platform-moderation": { n: waiting?.open_contestations ?? 0, one: "avis contesté à examiner", many: "avis contestés à examiner" },
+  };
   return (
     <ThemeSurface className={theme.adminSkin}>
     <div className={styles.space}>
@@ -1294,12 +1361,15 @@ export function AdminSpace({ session }: { session: Session }) {
             >
               <Icon name={item.icon} size={18} />
               {item.label}
-              {item.view === "admin-artisans" && pendingCount > 0 && (
-                <span className={styles.navCount}>
-                  <span aria-hidden="true">{pendingCount}</span>
-                  <span className="sr-only">{`${pendingCount} candidatures à examiner`}</span>
-                </span>
-              )}
+              {(() => {
+                const c = navCounts[item.view];
+                return c && c.n > 0 ? (
+                  <span className={styles.navCount} data-nav-count={item.view}>
+                    <span aria-hidden="true">{c.n}</span>
+                    <span className="sr-only">{`${c.n} ${c.n > 1 ? c.many : c.one}`}</span>
+                  </span>
+                ) : null;
+              })()}
             </button>
           ))}
         </nav>
@@ -1355,7 +1425,7 @@ export function AdminSpace({ session }: { session: Session }) {
               <Icon name="clock" size={16} />
               {loadedAt ? `Données au ${dateTime(loadedAt.toISOString())}` : reloading ? "Lecture des données…" : "Données non chargées"}
             </span>
-            <button type="button" className="button outline" aria-label={reloading ? "Actualisation…" : "Actualiser"} onClick={() => void load()} disabled={reloading}>
+            <button type="button" className="button outline" aria-label={reloading ? "Actualisation…" : "Actualiser"} onClick={() => { void load(); void dash.reload(); }} disabled={reloading}>
               <Icon name="refresh" size={16} />
               <span className={styles.refreshLabel}>{reloading ? "Actualisation…" : "Actualiser"}</span>
             </button>
@@ -1500,7 +1570,7 @@ function ArtisanDossierPanel({
           <dt>Société</dt>
           <dd>{profile.company_name || "Non renseignée"}</dd>
           <dt>SIRET</dt>
-          <dd className={styles.mono}>{maskSiret(profile.siret)}</dd>
+          <dd><SiretValue siret={profile.siret} /></dd>
           <dt>Statut juridique</dt>
           <dd>{profile.legal_status || "Non renseigné"}</dd>
           <dt>Effectif</dt>
@@ -3682,7 +3752,7 @@ function DossierView({
             {intervention.status === "cancelled" ? (
               <div className={styles.panelBody}>
                 <p>
-                  <Tag tone="red">Annulée</Tag> Le dossier a été annulé avant son règlement ; aucune étape ultérieure ne sera atteinte.
+                  <Tag tone="red">Annulée</Tag> Ce dossier a été annulé ou clôturé. Le journal ci-dessous indique par qui et quand.
                 </p>
               </div>
             ) : (
@@ -3911,6 +3981,7 @@ function DossierView({
             overviewFailed={overviewFailed}
             artisanName={artisanName}
           />
+          <CloseDossierPanel key={`close|${id}|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`} session={session} intervention={intervention} />
         </aside>
       </div>
     </>
@@ -4022,21 +4093,26 @@ function ReassignPanel({
   const noChange = !target && !intervention.artisan_id ? "Le dossier est déjà en attente d’attribution." : "";
   const error = reasonError || sameArtisan || noChange;
   const targetName = target ? (live ? pickedName : artisans.find((a) => a.id === target)?.full_name) || "l’artisan choisi" : null;
+  const title = intervention.artisan_id ? "Réaffectation" : "Attribution";
+  const quoteAccepted = intervention.status === "accepted";
+  const consequence = quoteAccepted
+    ? "Le devis accepté par le client sera annulé et le rendez-vous supprimé."
+    : "Les devis envoyés seront refusés et le rendez-vous supprimé.";
 
   let body: ReactNode;
   if (capability === null) {
     body = overviewFailed ? (
-      <Unavailable title="Réaffectation" state={session.capabilities.adminOverview} reason="La vue d’ensemble n’a pas pu être chargée ; actualisez les données pour savoir si la réaffectation est possible." />
+      <Unavailable title={title} state={session.capabilities.adminOverview} reason="La vue d’ensemble n’a pas pu être chargée ; actualisez les données pour savoir si l’artisan peut être choisi ou changé." />
     ) : (
-      <Loader label="Lecture des capacités…" />
+      <Loader label="Chargement…" />
     );
   } else if (!capability) {
-    body = <Unavailable title="Réaffectation" reason="La réaffectation avant acceptation du devis n’est pas activée sur ce service." />;
+    body = <Unavailable title={title} reason="Le choix de l’artisan par l’administration n’est pas activé sur ce service." />;
   } else if (!eligible) {
     body = (
       <Unavailable
-        title="Réaffectation impossible à ce stade"
-        reason={`Possible uniquement avant l’acceptation du devis (statuts « ${STATUS.requested} », « ${STATUS.assigned} », « ${STATUS.quoted} »). Statut actuel : ${STATUS[intervention.status]}.`}
+        title="L’artisan ne peut plus être changé"
+        reason={`Possible uniquement avant le début des travaux. Statut actuel : ${STATUS[intervention.status]}.`}
       />
     );
   } else {
@@ -4075,7 +4151,11 @@ function ReassignPanel({
           <textarea rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motif, partagé avec le client et les artisans concernés (l’artisan retiré le reçoit dans sa notification)" />
         </Field>
         <ul className={styles.effects}>
-          <li>Les devis envoyés et non acceptés sont refusés.</li>
+          <li>
+            {quoteAccepted
+              ? "Le devis accepté par le client est annulé : le nouvel artisan devra en envoyer un autre."
+              : "Les devis envoyés et non acceptés sont refusés."}
+          </li>
           <li>Le rendez-vous éventuel est supprimé.</li>
           <li>Le motif est partagé avec les participants du dossier.</li>
           <li>{target ? "Le dossier passe au statut « Artisan affecté »." : "Le dossier repasse en recherche d’un artisan."}</li>
@@ -4086,8 +4166,8 @@ function ReassignPanel({
             className="button primary"
             message={
               target
-                ? `${intervention.artisan_id ? "Réaffecter" : "Attribuer"} ce dossier à ${targetName} ? Les devis envoyés seront refusés et le rendez-vous supprimé.`
-                : "Remettre ce dossier en attente d’attribution ? Les devis envoyés seront refusés et le rendez-vous supprimé."
+                ? `${intervention.artisan_id ? "Réaffecter" : "Attribuer"} ce dossier à ${targetName} ? ${consequence}`
+                : `Remettre ce dossier en attente d’attribution ? ${consequence}`
             }
             confirmLabel={target && !intervention.artisan_id ? "Confirmer l’attribution" : "Confirmer la réaffectation"}
             busy={session.busy}
@@ -4108,8 +4188,49 @@ function ReassignPanel({
     );
   }
   return (
-    <Panel title="Réaffectation">
+    <Panel title={title}>
       <div className={styles.panelBody}>{body}</div>
+    </Panel>
+  );
+}
+
+/** A dossier that cannot be finished: closed by the administration, with a reason the client and the
+ *  artisan can read. The server refuses it once the dossier is settled or a payment exists. */
+function CloseDossierPanel({ session, intervention }: { session: Session; intervention: Intervention }) {
+  const [reason, setReason] = useState("");
+  const [touched, setTouched] = useState(false);
+  if (intervention.status === "paid" || intervention.status === "cancelled") return null;
+  const error = reason.trim().length < 10 ? "Expliquez pourquoi en 10 caractères au moins." : "";
+  return (
+    <Panel title="Clôturer le dossier" intro="Pour un dossier qui ne pourra pas aller à son terme. Cette décision est définitive.">
+      <div className={styles.panelBody} data-admin-close="">
+        <Field label="Motif (obligatoire)" hint="Le client et l’artisan le liront dans les messages du dossier." error={touched ? error : undefined}>
+          <textarea rows={3} maxLength={2000} value={reason} onChange={(e) => setReason(e.target.value)} />
+        </Field>
+        <ul className={styles.effects}>
+          <li>Le dossier passe au statut « {STATUS.cancelled} » et ne peut plus être rouvert.</li>
+          <li>Le devis en cours et le rendez-vous sont annulés.</li>
+          <li>Si le client a donné une empreinte de carte, sa libération est demandée : rien n’est débité.</li>
+          <li>Impossible si un paiement existe déjà : il se traite d’abord dans Finance.</li>
+        </ul>
+        {error ? (
+          <button type="button" className="button outline" disabled={session.busy} onClick={() => setTouched(true)}>
+            Clôturer ce dossier
+          </button>
+        ) : (
+          <ConfirmAction
+            danger
+            className="button outline"
+            label="Clôturer ce dossier"
+            message={`Clôturer définitivement le dossier ${shortId(intervention.id)} ? Le client et l’artisan seront prévenus et liront votre motif. Ce choix ne peut pas être annulé.`}
+            confirmLabel="Confirmer la clôture"
+            busy={session.busy}
+            onConfirm={async () => {
+              if (await session.operate(intervention.id, { action: "admin_close", reason: reason.trim() })) setReason("");
+            }}
+          />
+        )}
+      </div>
     </Panel>
   );
 }

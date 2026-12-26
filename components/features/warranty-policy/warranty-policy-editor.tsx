@@ -5,6 +5,7 @@
 // confirmed). Plain text only. Logic and session fence in ./model.
 import { useEffect, useId, useRef, useState, type FormEvent } from "react";
 import { BODY_MAX, EDITOR_COPY, EDITOR_INITIAL, TITLE_MAX, createEditorApi, createEditorController, draftPublishable, tabStore, validateDraft, type EditorApi, type EditorContext, type EditorState, type Store } from "./model";
+import { PlatformMfaConfirm } from "../platform-operations/platform-mfa-panel";
 import styles from "./warranty-policy.module.css";
 
 const uuid = (): string | null => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
@@ -120,7 +121,8 @@ function Editor({ api, store = tabStore, newId = uuid, context, initial }: Warra
       </dl>
       {data.operator_enabled && !data.environment_enabled && <p className={styles.note}>{EDITOR_COPY.envClosed}</p>}
       {view.notice && <p className={styles.note} role="status" data-warranty-notice="">{view.notice}</p>}
-      {view.error && (
+      {view.mfa && view.pending && <PlatformMfaConfirm userId={context.userId() ?? ""} onVerified={() => void ctrl.current?.retry()} />}
+      {view.error && !view.mfa && (
         <div role="alert" data-warranty-error="">
           <p className={styles.error}>{view.error}</p>
           {view.pending && (
