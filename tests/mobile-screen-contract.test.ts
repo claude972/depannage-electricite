@@ -8,7 +8,7 @@ const screen = (path: string) => read('apps/mobile/src/' + path);
 
 test('suppression de compte : un mois au plus, avec le même texte sur le site et dans l’application', () => {
   assert.match(ERASURE_DELAY_TEXT, /un mois au plus/);
-  for (const source of [screen('app/mes-donnees.tsx'), read('app/suppression-compte/page.tsx')]) assert.match(source, /\{ERASURE_DELAY_TEXT\}/);
+  for (const source of [screen('app/mes-donnees.tsx'), read('components/role/account-deletion-page.tsx')]) assert.match(source, /\{ERASURE_DELAY_TEXT\}/);
 });
 
 test('contact : aucun bouton tant que le numéro n’est pas publié', () => {

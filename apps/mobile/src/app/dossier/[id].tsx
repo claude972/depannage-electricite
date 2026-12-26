@@ -20,6 +20,10 @@ import { deviceDrafts } from '@/lib/device-drafts';
 import { paymentReturnKey, withPaymentBrowserReturn } from '@/lib/payment-return';
 import { ApiFailure, api, useResource } from '@/lib/api';
 import { categories, commissionRate, creation, detail, euros, link, operations, paymentSettlement, phoneHref, settlementPayout, signature, success, timestamp } from '@/lib/contracts';
+import { CancelRequest, ReleaseMission } from '@/components/dossier-exit';
+import { ReportFollowUp } from '@/components/report-follow-up';
+import { ReviewOutcome } from '@/components/review-outcome';
+import { siteSettings } from '@/lib/management-contracts';
 import { CoverageNotice } from '@/components/coverage-notice';
 import { EnterpriseSlaCard } from '@/components/enterprise-sla-card';
 import { dossierAmount, dossierStep, DOSSIER_STEPS, jobStatus, paymentLabel } from '@/lib/job-presentation';
@@ -62,7 +66,10 @@ export default function Dossier() {
   const job=data.data?.intervention;
   const owner=Boolean(job?.client_id&&job.client_id===auth?.user.id), artisan=Boolean(job?.artisan_id&&job.artisan_id===auth?.user.id);
   // Empreinte de carte prise à la réservation : elle se finalise sur le site, jamais par un second paiement ici.
-  const booking=useResource(id&&token&&owner&&job?.status==='completed'?'/api/bookings/status?intervention_id='+id:null,bookingPayment,token,auth?.user.id);
+  const booking=useResource(id&&token&&owner&&job&&['requested','assigned','quoted','accepted','completed'].includes(job.status)?'/api/bookings/status?intervention_id='+id:null,bookingPayment,token,auth?.user.id);
+  // Dossier d’un site : la base laisse annuler, évaluer et demander une garantie à toute personne qui peut écrire sur ce site.
+  const site=useResource(token&&manager&&job?.site_id?`/api/sites/${job.site_id}/settings`:null,siteSettings,token,auth?.user.id);
+  const requester=job?.site_id?Boolean(site.data?.can_write):owner;
   const {openPortal,portalError}=usePublicPortal();
   // Devis, avenants et factures sont relus avec le dossier : un avenant proposé ou décidé ailleurs apparaît à l’actualisation.
   const reload=()=>{data.reload();ops.reload();setReadEpoch(value=>value+1);};
@@ -200,8 +207,8 @@ export default function Dossier() {
       </Card>}
       <Action secondary label="Ouvrir la conversation" onPress={()=>router.push({pathname:'/dossier/messages',params:{id}})}/>
       {!admin&&<Action secondary label="Écrire à l’assistance" onPress={()=>router.push({pathname:'/dossier/assistance',params:{id}})}/>}
-      {owner&&['requested','assigned','quoted'].includes(job.status)&&
-        <Action secondary label="Annuler ma demande" disabled={busy} onPress={()=>confirm('Annuler la demande ?', 'Le dossier sera annulé si son état le permet encore.',()=>action({action:'cancel'}))}/>}
+      {requester&&token&&<CancelRequest key={'cancel:'+id} id={id} token={token} status={job.status} assigned={Boolean(job.artisan_id)} travelStage={ops.data?.travel_stage} cardHold={booking.data?.payment.method==='card_hold'} onChanged={reload}/>}
+      {artisan&&token&&['assigned','quoted'].includes(job.status)&&<ReleaseMission key={'release:'+id} id={id} token={token} onRefused={reload}/>}
 
       <ReadState loading={ops.loading} error={ops.error} onRetry={ops.reload}/>
       {(artisan || owner) && auth && ops.data && ['assigned','quoted','accepted'].includes(job.status) ? <AppointmentEditor key={'rdv:'+auth.user.id+id} current={ops.data.appointment} busy={busy} save={saveAppointment} viewer={artisan?'artisan':'client'} viewerId={auth.user.id} artisanId={job.artisan_id} clientId={job.client_id} history={ops.data.history} /> : ops.data?.appointment ? <Card><Copy kind="subtitle">Rendez-vous</Copy><Copy selectable>{timestamp(ops.data.appointment.starts_at)} – {timestamp(ops.data.appointment.ends_at)}</Copy>
@@ -239,8 +246,8 @@ export default function Dossier() {
       </Card>}
       </View>
       <View onLayout={event => { sections.current.report = event.nativeEvent.layout.y; }} style={{gap:16}}>
-      {artisan&&auth&&job.status==='in_progress'&&token&&ops.data&&<>
-        <ReportEditor key={reportDraftKey(auth.user.id,id)} draftKey={reportDraftKey(auth.user.id,id)} token={token} id={id} report={report??null} required={ops.data.report_evidence_required} onSaved={reload}/>
+      {artisan&&auth&&(job.status==='in_progress'||job.status==='completed')&&token&&ops.data&&!ops.data.report_lock&&<ReportEditor key={reportDraftKey(auth.user.id,id)} draftKey={reportDraftKey(auth.user.id,id)} token={token} id={id} report={report??null} required={ops.data.report_evidence_required} onSaved={reload}/>}
+      {artisan&&job.status==='in_progress'&&ops.data&&<>
         <Action label="Clôturer l’intervention" disabled={busy||!report} onPress={()=>confirm('Clôturer l’intervention ?', 'Vérifiez le compte rendu et ses pièces jointes.',()=>action({action:'complete'}))}/>
       </>}
       {report&&<Card>
@@ -251,10 +258,13 @@ export default function Dossier() {
           <Field label="Vos nom et prénom" value={name} onChangeText={setName} maxLength={120}/>
           <Action label="Signer le compte rendu" disabled={busy||!ack||!signature.safeParse(name).success} onPress={()=>operation({action:'sign_report',acknowledged:true,signature_name:name.trim(),report_revision:report.report_revision})}/>
         </>}
+        {token&&ops.data&&<ReportFollowUp id={id} token={token} ops={ops.data} artisan={artisan} onSaved={ops.reload}/>}
       </Card>}
       </View>
-      {owner && job.status==='paid' && token && auth && <ReviewForm key={'review:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} />}
-      {owner && job.status==='paid' && token && auth && <WarrantyCard key={'warranty:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} />}
+      {requester && job.status==='paid' && token && auth && <ReviewForm key={'review:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} />}
+      {requester && job.status==='paid' && token && auth && <WarrantyCard key={'warranty:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} />}
+      {artisan && job.status==='paid' && token && auth && <WarrantyCard key={'warranty:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} readOnly />}
+      {artisan && job.status==='paid' && token && auth && <ReviewOutcome key={'avis:'+auth.user.id+id} id={id} token={token} actor={auth.user.id} />}
       {!owner && !artisan && token && auth && <AdminDossierPanel id={id} token={token} actor={auth.user.id} status={job.status} artisanId={job.artisan_id ?? null} clientId={job.client_id ?? null} onChanged={data.reload} />}
       {owner && job.status==='requested' && token && data.data?.documents.status==='ok' && <OfferPhotoConsent id={id} token={token} documents={data.data.documents.items} onUploaded={data.reload} />}
       {data.data?.documents.status==='ok'&&data.data.documents.items.length>0&&<Card><Copy kind="subtitle">Pièces du dossier</Copy>

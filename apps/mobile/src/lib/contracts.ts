@@ -97,10 +97,16 @@ export const operations = z.object({
   report_evidence_required: z.boolean(),
   report: z.object({summary: z.string(), signature_name: z.string(), report_revision: id.nullish(), before_photo_id: id.nullish(), after_photo_id: id.nullish()}).nullable(),
   report_receipt: z.object({signed_at: z.string(), signature_name: z.string()}).nullable(),
+  // Compte rendu figé (signé, réglé ou en litige), compléments datés et versions déjà signées.
+  report_lock: z.enum(['signed', 'paid', 'dispute']).nullish().catch(undefined),
+  report_addenda: z.array(z.object({id, body: z.string(), created_at: z.string()})).optional().catch(undefined),
+  signed_reports: z.array(z.object({report_revision: id.nullable(), signed_at: z.string(), signature_name: z.string(), summary: z.string(), checks: z.array(z.object({label: z.string(), result: z.string()})).catch([])})).optional().catch(undefined),
 });
+export type Operations = z.infer<typeof operations>;
 const range = z.object({min_cents: cents, max_cents: cents}).refine(item => item.min_cents <= item.max_cents);
 export const prices = z.object({version: z.number().int().positive(), ranges: z.record(category, range), indicative: z.literal(true)});
 export const creation = z.object({intervention: z.object({id})});
+export const cancelled = creation.extend({card_hold: z.string().optional()});
 export const success = z.object({success: z.literal(true)});
 export const sent = z.object({message: z.object({id})});
 export const fileSaved = z.object({document: z.object({id})});
