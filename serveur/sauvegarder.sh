@@ -34,6 +34,8 @@ ls -1 "$DOSSIER"/domdepannage-*.tar.chiffre | sort -r | tail -n +8 | while IFS= 
 # Copie hors du serveur : « compte@machine:/dossier » dans .env. Inactive tant que le réglage est vide.
 EXTERNE="$(lire_env DESTINATION_EXTERNE)"
 if [ -n "$EXTERNE" ]; then
-  scp -q -p -B -o ConnectTimeout=20 "$DOSSIER/$NOM" "$EXTERNE/" || erreur "La sauvegarde est faite ici, mais la copie hors du serveur a échoué."
-  echo "✓ copiée hors du serveur"
+  if scp -q -p -B -o ConnectTimeout=20 "$DOSSIER/$NOM" "$EXTERNE/"; then echo "✓ copiée hors du serveur"
+  # Avant une mise à jour, la copie faite ici suffit pour revenir en arrière : on continue, en le disant.
+  elif [ -n "${COPIE_EXTERNE_FACULTATIVE:-}" ]; then echo "! La sauvegarde est faite ici, mais la copie hors du serveur a échoué." >&2
+  else erreur "La sauvegarde est faite ici, mais la copie hors du serveur a échoué."; fi
 fi

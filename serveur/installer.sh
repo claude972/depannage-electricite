@@ -31,6 +31,9 @@ ANCIENNE="$(lire_env VERSION_SITE)"; ANCIENNE="${ANCIENNE:-local}"
 NOUVELLE="$(version_de "$RACINE")"
 export VERSION_SITE="$NOUVELLE"
 
+# Une porte qui refuse son fichier couperait le site et l'API à son redémarrage : on le sait avant de toucher à quoi que ce soit.
+REFUS="$(dc run --rm --no-deps -T porte caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile </dev/null 2>&1)" ||
+  { printf '%s\n' "$REFUS" | tail -n 5 >&2; erreur "Le fichier de la porte (serveur/Caddyfile) est refusé. Rien n'a été modifié."; }
 DOCKER_DOSSIER="$(docker info --format '{{.DockerRootDir}}' 2>/dev/null || true)"
 [ -d "$DOCKER_DOSSIER" ] || DOCKER_DOSSIER="$ETAT"
 exiger_place "$DOCKER_DOSSIER" "${PLACE_CONSTRUCTION_MO:-5000}"
@@ -39,7 +42,7 @@ dc build site || erreur "Le site ne se construit pas. Rien n'a été modifié : 
 dc up -d --wait --no-recreate base
 if [ "$(sql -At -c "select to_regclass('supabase_migrations.schema_migrations') is not null")" = t ]; then
   dc up -d --wait --no-recreate fichiers
-  "$ICI/sauvegarder.sh" || erreur "La sauvegarde a échoué. La base et le site n'ont pas été modifiés."
+  COPIE_EXTERNE_FACULTATIVE=1 "$ICI/sauvegarder.sh" || erreur "La sauvegarde a échoué. La base et le site n'ont pas été modifiés."
 fi
 for nom in MDP_COMPTES MDP_API MDP_FICHIERS; do [ -n "$(lire_env $nom)" ] || ecrire_env $nom "$(openssl rand -hex 24)"; done
 mots_de_passe_base
@@ -55,9 +58,10 @@ abandonner() { # motif : le site précédent repart ; la base, elle, ne revient 
 dc up -d --wait || abandonner "un service ne démarre pas"
 # Une porte déjà allumée ne relit son fichier qu'en redémarrant.
 dc restart porte
-dc exec -T site node -e '
-(async()=>{for(let i=0;i<10;i++){try{const r=await fetch("http://127.0.0.1:3000/api/health",{signal:AbortSignal.timeout(5000)});if(r.ok)process.exit(0)}catch{}await new Promise(f=>setTimeout(f,3000))}process.exit(1)})()' ||
-  abandonner "le site ne joint pas la base"
+# Le chemin entier, comme un visiteur : la porte, le site, puis la base.
+sante() { for _ in 1 2 3 4 5 6 7 8 9 10; do
+  ! dc exec -T porte wget -q -T 5 -O /dev/null --header "Host: $(lire_env HOTE_SITE)" http://127.0.0.1/api/health </dev/null || return 0; sleep "${PAUSE:-3}"; done; return 1; }
+sante || abandonner "le site ne répond pas par la porte, ou ne joint pas la base"
 ecrire_env VERSION_SITE "$NOUVELLE"
 
 # Ménage : la version en service et la précédente restent. Seules des images de ce projet sont retirées ; le cache commun du serveur n'est pas touché.

@@ -13,9 +13,11 @@ if [ -z "$CLE_SAUVEGARDE" ] && [ -n "$EN_PLACE" ]; then read -r -s -p "Clé de s
 if [ -n "$EN_PLACE" ]; then
   echo "La base et les fichiers actuels seront remplacés par ceux de $(basename "$ARCHIVE"). Le site sera coupé quelques minutes."
   read -r -p "Tapez RESTAURER pour continuer : " REPONSE; [ "$REPONSE" = RESTAURER ] || erreur "Rien n'a été modifié."
-  verrou installation 0
 fi
-[ -n "$EN_PLACE" ] || verrou essai 0
+# La pile d'essai sert dans les deux cas : un essai du dimanche ne doit pas vider le dossier d'une remise en place en cours.
+# L'ordre compte : installer.sh, lancé à la fin, reconnaît le dernier verrou pris.
+verrou essai 0
+[ -z "$EN_PLACE" ] || verrou installation 0
 umask 077; mkdir -p "$DOSSIER_SAUVEGARDES"
 exiger_place "$DOSSIER_SAUVEGARDES" $(($(du -m "$ARCHIVE" | cut -f1) * 6 + ${RESERVE_MO:-1024}))
 
@@ -46,7 +48,7 @@ if [ -f "$TMP/comptes" ]; then
   LC_ALL=C comm -23 "$TMP/comptes" "$TMP/relus" > "$TMP/ecarts"
   [ ! -s "$TMP/ecarts" ] || { cat "$TMP/ecarts" >&2; erreur "Ces tables n'ont pas le nombre de lignes attendu."; }
 fi
-interroger "select count(decrypted_secret) from vault.decrypted_secrets" >/dev/null || erreur "La clé de Vault ne relit pas les secrets de la base."
+[ "$(interroger "select count(*)=count(decrypted_secret) from vault.decrypted_secrets")" = t ] || erreur "La clé de Vault ne relit pas les secrets de la base."
 OBJETS="$(interroger "select count(*) from storage.objects")"
 FICHIERS="$(essai exec -T base sh -c 'find /restauration-fichiers -type f | wc -l' | tr -d ' ')"
 [ "$FICHIERS" -ge "$OBJETS" ] || erreur "Il manque des pièces jointes : $OBJETS attendues, $FICHIERS fichiers retrouvés."
@@ -60,7 +62,7 @@ if [ ! -f "$ENV_FICHIER" ]; then
   # Serveur neuf : les réglages viennent de l'archive, sauf ce qui dépend de la machine.
   grep -vE '^(PASSERELLE_PARTAGEE|VERSION_SITE)=' "$TMP/env" > "$ENV_FICHIER"
   [ ! -f "$TMP/secrets-site.env" ] || [ -f "$FICHIER_SECRETS_SITE" ] || cp "$TMP/secrets-site.env" "$FICHIER_SECRETS_SITE"
-elif [ -n "$(dc ps -aq base)" ] && ! "$ICI/sauvegarder.sh"; then
+elif [ -n "$(dc ps -aq base)" ] && ! COPIE_EXTERNE_FACULTATIVE=1 "$ICI/sauvegarder.sh"; then
   echo "✗ L'état actuel n'a pas pu être sauvegardé : il sera perdu." >&2
   read -r -p "Tapez SANS SAUVEGARDE pour continuer quand même : " REPONSE; [ "$REPONSE" = "SANS SAUVEGARDE" ] || erreur "Rien n'a été modifié."
 fi

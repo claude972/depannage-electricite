@@ -11,7 +11,7 @@ Le site et les briques libres de Supabase (base, comptes, API, fichiers, temps r
 
 | Besoin | Commande |
 | --- | --- |
-| Mettre à jour depuis le Mac | `serveur/envoyer.sh root@<serveur>` : envoie le dernier commit poussé, puis construit, sauvegarde, migre et bascule |
+| Mettre à jour depuis le Mac | `serveur/envoyer.sh root@<serveur>` : envoie le dernier commit poussé, puis contrôle le fichier de la porte, construit, sauvegarde, migre, bascule et vérifie `/api/health` par la porte |
 | Revenir à la version précédente | `serveur/revenir.sh` sur le serveur : image et code, pas la base |
 | Ouvrir au public | `serveur/ouvrir.sh` (Caddy partagé, retour arrière automatique) |
 | Créer le compte administrateur du propriétaire | `ssh -t root@<serveur> /opt/domdepannage/code/serveur/administrateur.sh` |
@@ -22,6 +22,8 @@ Le site et les briques libres de Supabase (base, comptes, API, fichiers, temps r
 | Contrôler maintenant | `serveur/surveiller.sh` (automatique toutes les 5 minutes) |
 | Lire les tâches automatiques | `systemctl list-timers 'domdepannage-*'` ; `journalctl -u domdepannage-sauvegarde` (ou `-essai-restauration`, `-surveillance`) |
 | Fermer les comptes d'essai | `serveur/essai-parcours.sh --nettoyer`, après avoir créé le vrai administrateur |
+
+Une mise à jour refuse de commencer s'il reste moins de 5000 Mo libres (`PLACE_CONSTRUCTION_MO` pour changer ce seuil). Renvoyer la version déjà en service garde la version précédente. Avant une mise à jour, la copie hors du serveur est tentée ; si elle échoue, c'est dit et la mise à jour continue avec la copie faite sur place. Toujours passer par ces scripts plutôt que par `docker compose` à la main : eux seuls savent où sont les réglages (`etat`).
 
 Première installation : `envoyer.sh` dépose le code puis s'arrête faute de réglages ; lancer alors, dans `/opt/domdepannage/code/serveur`, `HOTE_SITE=… HOTE_API=… ./installer.sh`. En cas d'incident : `docs/EXPLOITATION_REPRISE.md`.
 

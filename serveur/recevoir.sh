@@ -19,6 +19,7 @@ echo "$V" > "$D/nouveau/VERSION"
 # « precedent » est toujours la version qui a servi en dernier, jamais un envoi dont l'installation a échoué.
 active=$(grep '^VERSION_SITE=' "$E/.env" 2>/dev/null | tail -n 1 | cut -d= -f2-)
 if [ -d "$D/code" ]; then
-  if [ "$(cat "$D/code/VERSION" 2>/dev/null || echo local)" = "${active:-local}" ]; then rm -rf "$D/precedent"; mv "$D/code" "$D/precedent"; else rm -rf "$D/code"; fi
+  # Renvoyer la version déjà en service ne doit pas faire perdre celle d'avant.
+  if [ "$(cat "$D/code/VERSION" 2>/dev/null || echo local)" = "${active:-local}" ] && [ "$V" != "${active:-local}" ]; then rm -rf "$D/precedent"; mv "$D/code" "$D/precedent"; else rm -rf "$D/code"; fi
 fi
 mv "$D/nouveau" "$D/code"; echo "$V" > "$D/version"

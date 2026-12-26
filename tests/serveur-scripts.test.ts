@@ -28,6 +28,7 @@ case "$ligne" in
   *to_regclass*) cat "$FAUX/installee" ;;
   *"select version from"*) echo 202601010001 ;;
   *"from public.profiles p join"*) cat "$FAUX/autre-admin" ;;
+  *"vault.decrypted_secrets"*) echo "${"$"}{VAULT:-t}" ;;
   *"storage.objects"*) echo 1 ;;
   *"find /restauration-fichiers"*) echo 1 ;;
   *" run --rm "*|*" -f - "*|*" exec -T site node "*) [ -t 0 ] || cat >> "$FAUX/entrees" ;;
@@ -42,7 +43,7 @@ function bench() {
   const file = (p: string, text: string, mode = 0o644) => { mkdirSync(path.dirname(p), { recursive: true }); writeFileSync(p, text); chmodSync(p, mode); };
   const command = (name: string, body: string) => file(path.join(bin, name), body, 0o755);
   command("docker", DOCKER);
-  command("flock", `#!/bin/sh\nexit \${FLOCK_CODE:-0}\n`);
+  command("flock", `#!/bin/sh\necho "$*" >> "$FAUX/verrous"\nexit \${FLOCK_CODE:-0}\n`);
   for (const name of ["systemctl", "scp", "curl"]) command(name, `#!/bin/sh\necho "${name} $*" >> "$FAUX/journal"\nexit \${${name.toUpperCase()}_CODE:-0}\n`);
   file(path.join(fake, "images"), "ancienne\nlocal\nperimee\n"); file(path.join(fake, "installee"), "t\n"); file(path.join(fake, "autre-admin"), "f\n");
   file(path.join(fake, "relus"), "public.a 1\npublic.b 2\n"); file(path.join(fake, "donnees/fichier"), "contenu\n"); file(path.join(fake, "journal"), "");
@@ -100,7 +101,7 @@ test("a new migration carries its own transaction", () => {
 scenario("installer: build, back up, migrate, then switch; two images kept", b => {
   const r = b.run("installer.sh"); assert.equal(r.code, 0, r.out);
   const log = b.journal();
-  order(log, " build site ", "up -d --wait --no-recreate base", "pg_basebackup", "-U supabase_admin -h 127.0.0.1 -d postgres -f -", "up -d --wait base comptes fichiers api", "--single-transaction", " up -d --wait [", "restart porte", "/api/health", "image rm domdepannage-site:perimee");
+  order(log, "run --rm --no-deps -T porte caddy validate", " build site ", "up -d --wait --no-recreate base", "pg_basebackup", "-U supabase_admin -h 127.0.0.1 -d postgres -f -", "up -d --wait base comptes fichiers api", "--single-transaction", " up -d --wait [", "restart porte", "exec -T porte wget -q -T 5 -O /dev/null --header Host: site.test http://127.0.0.1/api/health", "image rm domdepannage-site:perimee");
   assert.equal(b.backups().length, 1);
   assert.equal(b.setting("VERSION_SITE"), "nouvelle"); assert.equal(b.setting("CLE_SAUVEGARDE"), "cle-essai"); assert.equal(b.setting("POSTGRES_PASSWORD"), "motcommun");
   assert.deepEqual(b.images(), ["ancienne", "nouvelle"]);
@@ -118,12 +119,17 @@ scenario("installer: build, back up, migrate, then switch; two images kept", b =
   assert.deepEqual(readFileSync(b.envFile, "utf8").split("\n").sort(), before.split("\n").sort()); assert.deepEqual(b.images(), ["ancienne", "nouvelle"]);
 });
 scenario("installer: a failed build or backup touches neither the database nor the site", b => {
+  const gate = b.run("installer.sh", { env: { PANNE: "caddy validate" } });
+  assert.equal(gate.code, 1); assert.match(gate.out, /panne simulée[\s\S]*fichier de la porte/); assert.doesNotMatch(b.journal(), / build | up | exec /);
   const build = b.run("installer.sh", { env: { PANNE: " build site " } });
   assert.equal(build.code, 1); assert.match(build.out, /ne se construit pas/); assert.doesNotMatch(b.journal(), / up | exec /);
   const backup = b.run("installer.sh", { env: { PANNE: "pg_basebackup" } });
   assert.equal(backup.code, 1); assert.match(backup.out, /La sauvegarde a échoué/); assert.equal(b.inputs(), ""); assert.doesNotMatch(b.journal(), /up -d --wait base comptes/);
   assert.equal(b.setting("VERSION_SITE"), "ancienne"); assert.equal(b.setting("MDP_API"), undefined);
   assert.equal(b.run("installer.sh", { env: { FLOCK_CODE: "1" } }).code, 1);
+  // The copy outside the server is the nightly job's duty: its failure is said, and does not hold an update back.
+  b.writeEnv({ ...b.env, DESTINATION_EXTERNE: "copie@ailleurs.test:/sauvegardes" });
+  const away = b.run("installer.sh", { env: { SCP_CODE: "1" } }); assert.equal(away.code, 0, away.out); assert.match(away.out, /copie hors du serveur a échoué/); assert.equal(b.setting("VERSION_SITE"), "nouvelle");
   assert.match(b.run("installer.sh", { env: { PLACE_CONSTRUCTION_MO: "999999999" } }).out, /Mo libres/);
 });
 scenario("installer: when the new site does not start, the previous one comes back", b => {
@@ -154,6 +160,10 @@ scenario("receiving a version never deletes secrets or backups, even after an in
   // « suivante » was never put in service: the version kept for the way back stays « ancienne ».
   assert.equal(receive(b, archive, "encore").status, 0);
   assert.equal(readFileSync(path.join(b.D, "code/VERSION"), "utf8"), "encore\n"); assert.equal(readFileSync(path.join(b.D, "precedent/VERSION"), "utf8"), "ancienne\n");
+  // Sending again the version in service keeps the real previous one for the way back.
+  b.writeEnv({ ...b.env, VERSION_SITE: "encore" }); assert.equal(receive(b, archive, "encore").status, 0);
+  assert.equal(readFileSync(path.join(b.D, "code/VERSION"), "utf8"), "encore\n"); assert.equal(readFileSync(path.join(b.D, "precedent/VERSION"), "utf8"), "ancienne\n");
+  assert.equal(receive(b, archive, "apres").status, 0); assert.equal(readFileSync(path.join(b.D, "precedent/VERSION"), "utf8"), "encore\n");
 });
 test("sending requires a committed and pushed version", () => {
   const dir = realpathSync(mkdtempSync(path.join(tmpdir(), "dd-envoi-")));
@@ -216,13 +226,17 @@ scenario("restore trial: a separate project, always removed, and a real comparis
   b.file(path.join(b.fake, "relus"), "public.a 1\npublic.b 9\n"); b.file(path.join(b.fake, "journal"), "");
   const wrong = b.run("restaurer.sh"); assert.equal(wrong.code, 1); assert.match(wrong.out, /public\.b 2[\s\S]*nombre de lignes/); assert.match(b.journal().trim().split("\n").at(-1)!, /down -v/);
   assert.match(b.run("restaurer.sh", { env: { CLE_SAUVEGARDE: "fausse" } }).out, /ne s'ouvre pas/);
+  b.file(path.join(b.fake, "relus"), "public.a 1\npublic.b 2\n"); const vault = b.run("restaurer.sh", { env: { VAULT: "f" } }); assert.equal(vault.code, 1); assert.match(vault.out, /clé de Vault/);
   assert.equal(readFileSync(path.join(b.D, "etat/essais-restauration"), "utf8").trim().split("\n").length, 1);
 });
 scenario("restore in place: only after a typed confirmation, a trial and a backup", b => {
   assert.equal(b.run("sauvegarder.sh").code, 0); const archive = path.join(b.D, "etat/sauvegardes", b.backups()[0]);
   b.file(path.join(b.fake, "journal"), ""); const no = b.run("restaurer.sh", { args: ["--en-place", archive], input: "oui\n" });
   assert.equal(no.code, 1); assert.equal(b.journal(), "");
+  b.file(path.join(b.fake, "verrous"), "");
   const r = b.run("restaurer.sh", { args: ["--en-place", archive], input: "RESTAURER\n" }); assert.equal(r.code, 0, r.out);
+  // It holds the trial lock too (the weekly trial would empty its working folder), then the installation lock, taken once.
+  assert.deepEqual(readFileSync(path.join(b.fake, "verrous"), "utf8").trim().split("\n").filter(l => !l.endsWith(" 8")), ["-w 0 7", "-w 0 9"]);
   order(b.journal(), "-p domdepannage-essai", "down -v", "pg_basebackup", " stop ", " run --rm ", "up -d --wait base ", " build site ", "/api/health");
   assert.doesNotMatch(b.journal().split("\n").filter(l => !l.includes("-p domdepannage-essai")).join("\n"), /compose\.yaml down| volume /);
 });
