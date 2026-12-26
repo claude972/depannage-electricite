@@ -43,6 +43,7 @@ window.seed = { data: { interventions: [job], quotes: ${o.quote ? "[quote]" : "[
   loadOperations: async () => ({ participants: assigned ? [{ role: "artisan", full_name: "Jean Martin", phone: "0696000000" }] : [], appointment: null, report: null, history: [], history_limit: 50, travel_stage: job.travel_stage,
     milestones: { assigned_at: assigned ? "2026-12-26T16:15:00Z" : null, started_at: ["completed", "paid"].includes(status) ? "2026-12-26T18:00:00Z" : null, cancelled_at: status === "cancelled" ? "2026-12-26T15:00:00Z" : null } }),
 } };
+if (window.view === "profile") Object.assign(window.seed.session, { displayName: ${JSON.stringify("Marie" + "e".repeat(44) + " Durand")}, profile: { id: window.uid, role: "client", full_name: ${JSON.stringify("Marie" + "e".repeat(44) + " Durand")}, phone: "", created_at: "2024-01-15T10:00:00Z", artisan_approved: false } });
 `;
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -132,6 +133,12 @@ test("dossier du client : photos, étapes, dates, annulation et mots très longs
       await page.getByText("Complément d’accès").waitFor();
     }],
   ]);
+});
+
+test("p8.3 — profil : un prénom de 49 caractères ne fait pas défiler la page de côté", { skip }, async () => {
+  await mounted([["profile", setup({ status: "requested", view: "profile" }), async (page) => {
+    assert.match(await words(page), /Marieeeee+ Durand/);
+  }]]);
 });
 
 test("devis : accepter demande une confirmation qui rappelle le total", { skip }, async () => {
