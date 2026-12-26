@@ -3478,8 +3478,8 @@ type WarrantyPanelProps = {
   context?: { generation(): number; userId(): string | null };
   /** Requester (client_id) of the dossier: only that account is offered the real claim form. */
   ownerId?: string | null;
-  /** True when this account manages the dossier for its organisation (the server accepts it too). */
-  canRequest?: boolean;
+  /** Organisation: the member manages the dossier (write access to its site), whoever created it. */
+  canManage?: boolean;
   /** Called after a live write was confirmed (or refused as stale and re-read): lets a sibling
    *  block reading the same cases (admin « Dossier correctif ») re-read them. */
   onChanged?: () => void;
@@ -3494,7 +3494,7 @@ export function WarrantyPanel(props: WarrantyPanelProps) {
   const ctx = props.context ?? WARRANTY_ANON;
   return <WarrantyPanelBody key={`${ctx.userId() ?? "-"}|${ctx.generation()}|${props.interventionId ?? "*"}`} {...props} />;
 }
-function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, canRequest = false, fetcher, onChanged }: WarrantyPanelProps) {
+function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, canManage = false, fetcher, onChanged }: WarrantyPanelProps) {
   // Live: paged GET /api/warranty (intervention_id filter, next_cursor, has_active proof).
   const history = useWarrantyHistory(context ?? WARRANTY_ANON, interventionId ?? null, !demo, fetcher);
   const hs = history.state;
@@ -3527,13 +3527,14 @@ function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, canRe
     : hs.cases;
   const listLoading = demo ? loading : hs.phase === "loading";
   const claimRole = ["client", "manager"].includes(role);
-  // Same rule as the request command: the requester, or whoever manages the dossier.
+  // The server accepts whoever manages the dossier: its requester, or a member who can write on the
+  // site. The form is offered to nobody else.
   const me = (context ?? WARRANTY_ANON).userId();
-  const mayRequest = canRequest || Boolean(ownerId && me && ownerId.toLowerCase() === me.toLowerCase());
+  const isOwner = canManage || Boolean(ownerId && me && ownerId.toLowerCase() === me.toLowerCase());
   // Real form ONLY on server proof (enabled + has_active === false for THIS dossier); demo unchanged.
   const showClaim = demo
     ? Boolean(interventionId) && claimRole && !visible.some((c) => ["submitted", "reviewing"].includes(c.status))
-    : claimRole && mayRequest && claimAllowed(hs, interventionId);
+    : claimRole && isOwner && claimAllowed(hs, interventionId);
   async function save(values: Record<string, unknown>) {
     setBusy(true);
     setError("");
@@ -3703,8 +3704,8 @@ function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, canRe
         </button>
       )}
       {!demo && interventionId && claimRole && hs.phase === "ready" && !showClaim && (
-        <p className="document-empty" data-warranty-claim-blocked={!mayRequest ? "not-owner" : hs.hasActive ? "active" : !hs.enabled ? "disabled" : hs.availability?.state ?? "disabled"}>
-          {!mayRequest
+        <p className="document-empty" data-warranty-claim-blocked={!isOwner ? "not-owner" : hs.hasActive ? "active" : !hs.enabled ? "disabled" : hs.availability?.state ?? "disabled"}>
+          {!isOwner
             ? WARRANTY_COPY.notManager
             : hs.hasActive
               ? WARRANTY_COPY.active

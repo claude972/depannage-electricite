@@ -1111,8 +1111,9 @@ function DetailView({
       {!demo && i.status === "requested" && !i.artisan_id && <CoverageNotice key={i.id} postalCode={i.postal_code} />}
       {primary && <div className={styles.actionBar}>{primary}</div>}
       {/* On-site booking, completed or paid: the cash widget carries the state (planned / declared);
-          the generic « aucun encaissement » line would contradict a declaration, so it is not shown. */}
-      {currentBookingStatus?.kind === "booking" && currentBookingStatus.payment.method === "on_site" && (i.status === "completed" || i.status === "paid") && (
+          the generic « aucun encaissement » line would contradict a declaration, so it is not shown.
+          Once the payment itself is known, the settlement line below is the only one (p6.13). */}
+      {currentBookingStatus?.kind === "booking" && currentBookingStatus.payment.method === "on_site" && (i.status === "completed" || (i.status === "paid" && payment?.status !== "paid")) && (
         <OnsiteSettlement
           key={`${session.profileId}|${i.id}`}
           interventionId={i.id}

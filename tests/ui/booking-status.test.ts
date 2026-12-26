@@ -71,7 +71,7 @@ test("settlement leaf: mounted only for a completed card-hold booking with an ac
 
 test("after-intervention: client widget on completed|paid replaces the generic line; NO artisan widget; refresh only while not paid", () => {
   const client = readFileSync("components/role/client-space.tsx", "utf8");
-  assert.match(client, /currentBookingStatus\.payment\.method === "on_site" && \(i\.status === "completed" \|\| i\.status === "paid"\) && \(\s*<OnsiteSettlement[\s\S]*?viewer="client"[\s\S]*?onSettled=\{i\.status === "paid" \? undefined : \(\) => void session\.refresh\(\)\}/);
+  assert.match(client, /currentBookingStatus\.payment\.method === "on_site" && \(i\.status === "completed" \|\| \(i\.status === "paid" && payment\?\.status !== "paid"\)\) && \(\s*<OnsiteSettlement[\s\S]*?viewer="client"[\s\S]*?onSettled=\{i\.status === "paid" \? undefined : \(\) => void session\.refresh\(\)\}/);
   assert.match(client, /currentBookingStatus\?\.kind === "booking" && !\(currentBookingStatus\.payment\.method === "on_site" && \(i\.status === "completed" \|\| i\.status === "paid"\)\) && \(\s*<p className=\{styles\.paymentLine\}/, "no contradictory sentence next to the cash widget");
   const artisan = readFileSync("components/role/artisan-space.tsx", "utf8");
   assert.doesNotMatch(artisan, /<OnsiteSettlement/, "platform-only: no artisan declaration widget for new operations");
