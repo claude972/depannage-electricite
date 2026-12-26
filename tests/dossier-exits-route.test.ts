@@ -75,3 +75,16 @@ test("cancel: after the artisan has left the client is told why", async () => {
   assert.equal(gone.status, 409);
   assert.match((await gone.json()).error, /déjà en route/);
 });
+test("report: a frozen report is refused with its reason, and a dated addendum is forwarded", async () => {
+  const COMMAND = "30000000-0000-4000-8000-000000000001";
+  const save = { action: "save_report", command_id: COMMAND, summary: "Remplacement du disjoncteur.", checks: [], signature_name: "Jean Essai" };
+  for (const [message, words] of [["report_locked_signed", /a signé ce compte rendu.*complément daté/], ["report_locked_paid", /dossier est réglé.*complément daté/], ["report_locked_dispute", /litige est en cours/]] as const) {
+    const response = await fixture({ save_intervention_report: { error: { code: "P0001", message } } }).operations(save);
+    assert.equal(response.status, 409);
+    assert.match((await response.json()).error, words);
+  }
+  const ok = fixture({ add_intervention_report_addendum: { data: { id: COMMAND } } });
+  assert.equal((await ok.operations({ action: "add_report_addendum", command_id: COMMAND, body: "court" })).status, 422);
+  assert.equal((await ok.operations({ action: "add_report_addendum", command_id: COMMAND, body: " Contrôle refait le lendemain. " })).status, 200);
+  assert.deepEqual(JSON.parse(JSON.stringify(ok.calls)), [{ name: "add_intervention_report_addendum", args: { p_id: JOB, p_command_id: COMMAND, p_body: "Contrôle refait le lendemain." } }]);
+});

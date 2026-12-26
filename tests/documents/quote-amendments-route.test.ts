@@ -92,3 +92,9 @@ test("origin, session, query parameters and server refusals are handled before o
   }
   assert.equal((await harness({ data: null }).post({ action: "accept", amendment_id: IDS.amendment })).status, 503);
 });
+test("an amendment over the site's approval threshold is refused with its real reason", async () => {
+  const h = harness({ error: { code: "P0001", message: "Amendment approval required" } as { code: string } });
+  const response = await h.post({ action: "accept", amendment_id: IDS.amendment });
+  assert.equal(response.status, 409);
+  assert.equal((await response.json()).error, "Cet avenant dépasse le seuil d’approbation du site : il doit être accepté par un approbateur de votre organisation.");
+});

@@ -49,6 +49,9 @@ export async function POST(request: Request) {
     }
     if (result.error?.code === "P0001" && result.error.message === "Amendment validity expired")
       throw new ApiError(409, "Cet avenant ne peut plus être accepté : sa validité est dépassée. L’artisan peut en proposer un nouveau.");
+    // The approval rule of the site still applies: named, never « refresh the page ».
+    if (result.error?.code === "P0001" && result.error.message === "Amendment approval required")
+      throw new ApiError(409, "Cet avenant dépasse le seuil d’approbation du site : il doit être accepté par un approbateur de votre organisation.");
     dbError(result.error);
     const amendment = checkedObject(result.data, "L’avenant n’a pas été confirmé.");
     // CLI-07: the other party is told in its notification centre (client: proposal / withdrawal;
