@@ -15,6 +15,7 @@ The hook returns `{ statusOf(id), canMarkRead, markRead(), refresh(), error, loa
 - **Fence:** reads are bound to the account (uid + generation) and the thread. A change aborts the reads in flight, and late replies are dropped.
 - **Errors:** an error or a missing reply confirms nothing.
 - **Marking as read:** `markRead()` sends `mark_read` in batches of 100, only for received messages known to be unread. A message becomes read only when the server's rows say so.
+- **Badge:** each confirmed batch sends `MESSAGES_READ_EVENT` on `window` with its number of messages, so the client's « Messages » badge goes down at once.
 - **Status of a message:**
   - own message: « Lu » only when the server returns `read: true`, and « Envoyé » when it is known as unread;
   - received message: read or unread, for the current account only;

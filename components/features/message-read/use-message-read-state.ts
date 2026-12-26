@@ -3,7 +3,7 @@
 // on window focus and on demand (never polling); guarded on account (uid + generation) + thread:
 // a change aborts the in-flight reads and late replies are dropped. Never any call in demo.
 import { useCallback, useEffect, useRef, useState } from "react";
-import { chunks, postReadState, statusFor, threadIds, type Context, type ReadMessage, type ReadStatus } from "./model";
+import { MESSAGES_READ_EVENT, chunks, postReadState, statusFor, threadIds, type Context, type ReadMessage, type ReadStatus } from "./model";
 
 export type MessageReadState = {
   statusOf: (messageId: string) => ReadStatus;
@@ -112,6 +112,7 @@ export function useMessageReadState({ context, interventionId, messages, demo, f
           for (const r of rows) if (r.read) map2.set(r.message_id, true);
           return { scope: at, map: map2 };
         });
+        window.dispatchEvent(new CustomEvent<number>(MESSAGES_READ_EVENT, { detail: rows.filter((r) => r.read).length }));
       }
     } finally {
       marking.current = false;

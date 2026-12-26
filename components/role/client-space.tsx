@@ -10,6 +10,7 @@ import { reportDeclarant } from "../app/report-declarant";
 import { ReportEvidenceSummary, ReportReceiptForm, canSignReport, dossierPhotos } from "../app/report-evidence";
 import { Fragment, useEffect, useRef, useState, type FormEvent } from "react";
 import type { Session } from "../app/session-types";
+import { MESSAGES_READ_EVENT, unreadLeft } from "../features/message-read/model";
 import {
   CATEGORIES,
   ROLE_NAMES,
@@ -242,9 +243,20 @@ export function ClientSpace({ session }: { session: Session }) {
   const activeCount = demo ? rows.filter((i) => isOpen(i.status)).length : session.data.client_counts?.active_interventions ?? 0;
   const demoIds = demo ? new Set(rows.map((i) => i.id)) : null;
   // Messages received and not yet read (the server counts them); the demonstration has no read state.
+  // Messages marked read since that count are taken off at once; a new count starts again from zero.
+  const clientCounts = session.data.client_counts;
+  const [readSince, setReadSince] = useState<{ counts: typeof clientCounts; count: number }>({ counts: undefined, count: 0 });
+  useEffect(() => {
+    const onRead = (event: Event) => {
+      const read = Number((event as CustomEvent<number>).detail) || 0;
+      setReadSince((previous) => ({ counts: clientCounts, count: (previous.counts === clientCounts ? previous.count : 0) + read }));
+    };
+    window.addEventListener(MESSAGES_READ_EVENT, onRead);
+    return () => window.removeEventListener(MESSAGES_READ_EVENT, onRead);
+  }, [clientCounts]);
   const received = demoIds
     ? session.data.messages.filter((m) => demoIds.has(m.intervention_id) && m.author_id !== session.profileId).length
-    : session.data.client_counts?.unread_messages ?? 0;
+    : unreadLeft(session.data.client_counts?.unread_messages, readSince.counts === session.data.client_counts ? readSince.count : 0);
   const goMessages = () => session.go("messages");
   // « Modifier » on the booking confirmation opens the regular form prefilled with the same draft.
   const [editBooking, setEditBooking] = useState(false);

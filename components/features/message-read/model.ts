@@ -73,6 +73,13 @@ export function statusFor(message: ReadMessage | undefined, uid: string | null, 
   if (message.author_id.toLowerCase() === uid.toLowerCase()) return known ? "read" : "sent";
   return known ? "read" : "unread";
 }
+/** Sent on `window` when the server confirms messages as read: the « Messages » badge follows at once,
+ *  without waiting for the next reload of the workspace (p2.1). `detail` is the number of messages. */
+export const MESSAGES_READ_EVENT = "dom-messages-read";
+/** Unread count of the badge: the server's count less what was read since it was received. */
+export function unreadLeft(counted: number | undefined, readSince: number): number {
+  return Math.max(0, (counted ?? 0) - readSince);
+}
 export const READ_COPY = {
   read: "Lu",
   sent: "Envoyé",
