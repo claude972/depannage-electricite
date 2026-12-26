@@ -21,6 +21,7 @@ import { deviceDrafts } from '@/lib/device-drafts';
 import { paymentReturnKey, withPaymentBrowserReturn } from '@/lib/payment-return';
 import { ApiFailure, api, useResource } from '@/lib/api';
 import { categories, commissionRate, creation, detail, euros, link, operations, paymentSettlement, phoneHref, settlementPayout, signature, success, timestamp } from '@/lib/contracts';
+import { appointmentMode } from '@/lib/dossier-visibility';
 import { CancelRequest, ReleaseMission } from '@/components/dossier-exit';
 import { ReportFollowUp } from '@/components/report-follow-up';
 import { ReviewOutcome } from '@/components/review-outcome';
@@ -66,6 +67,7 @@ function DossierScreen() {
   const sections = useRef({ quotes: 0, report: 0, travel: 0 });
   const showSection = (section: keyof typeof sections.current) => scroll.current?.scrollTo({ y: Math.max(0, sections.current[section] - 16), animated: true });
   const job=data.data?.intervention;
+  const slotMode=job&&ops.data?appointmentMode(job.status,ops.data.travel_stage):'hidden';
   const owner=Boolean(job?.client_id&&job.client_id===auth?.user.id), artisan=Boolean(job?.artisan_id&&job.artisan_id===auth?.user.id);
   // Empreinte de carte prise à la réservation : elle se finalise sur le site, jamais par un second paiement ici.
   const booking=useResource(id&&token&&owner&&job&&['requested','assigned','quoted','accepted','completed'].includes(job.status)?'/api/bookings/status?intervention_id='+id:null,bookingPayment,token,auth?.user.id);
@@ -213,10 +215,10 @@ function DossierScreen() {
       {artisan&&token&&['assigned','quoted'].includes(job.status)&&<ReleaseMission key={'release:'+id} id={id} token={token} onRefused={reload}/>}
 
       <ReadState loading={ops.loading} error={ops.error} onRetry={ops.reload}/>
-      {(artisan || owner) && auth && ops.data && ['assigned','quoted','accepted'].includes(job.status) ? <AppointmentEditor key={'rdv:'+auth.user.id+id} current={ops.data.appointment} busy={busy} save={saveAppointment} viewer={artisan?'artisan':'client'} viewerId={auth.user.id} artisanId={job.artisan_id} clientId={job.client_id} history={ops.data.history} /> : ops.data?.appointment ? <Card><Copy kind="subtitle">Rendez-vous</Copy><Copy selectable>{timestamp(ops.data.appointment.starts_at)} – {timestamp(ops.data.appointment.ends_at)}</Copy>
+      {(artisan || owner) && auth && ops.data && slotMode==='edit' ? <AppointmentEditor key={'rdv:'+auth.user.id+id} current={ops.data.appointment} busy={busy} save={saveAppointment} viewer={artisan?'artisan':'client'} viewerId={auth.user.id} artisanId={job.artisan_id} clientId={job.client_id} history={ops.data.history} /> : slotMode!=='hidden' && ops.data?.appointment ? <Card><Copy kind="subtitle">Rendez-vous</Copy><Copy selectable>{timestamp(ops.data.appointment.starts_at)} – {timestamp(ops.data.appointment.ends_at)}</Copy>
         {auth && appointmentOrigin(ops.data.appointment.updated_by, auth.user.id, job.artisan_id, job.client_id, false) && <Copy kind="muted">{appointmentOrigin(ops.data.appointment.updated_by, auth.user.id, job.artisan_id, job.client_id, false)}</Copy>}
         {ops.data.appointment.note?.trim()&&<><Copy kind="label">{ops.data.appointment.updated_by && ops.data.appointment.updated_by === job.client_id ? (owner ? 'Votre précision' : 'Précision du client') : 'Note de l’artisan'}</Copy><Copy selectable>{ops.data.appointment.note.trim()}</Copy></>}
-        {(owner || artisan) && <Copy kind="muted">Le créneau ne peut plus être modifié : l’intervention a démarré ou est clôturée.</Copy>}</Card>
+        {(owner || artisan) && <Copy kind="muted">{job.status==='accepted'?'L’artisan a signalé son départ. Le créneau ne peut plus être modifié.':'Le créneau ne peut plus être modifié. L’intervention a démarré ou est clôturée.'}</Copy>}</Card>
         : owner && ops.data && job.status === 'requested' ? <Card><Copy kind="subtitle">Rendez-vous</Copy><Copy kind="muted">Le créneau se fixe une fois un artisan attribué.</Copy></Card> : null}
       <View onLayout={event => { sections.current.quotes = event.nativeEvent.layout.y; }} style={{gap:16}}>
       {artisan&&auth&&job.status==='assigned'&&<QuoteEditor key={quoteDraftKey(auth.user.id,id)} draftKey={quoteDraftKey(auth.user.id,id)} busy={busy} urgent={job.urgency==='urgent'} onSend={(lines,tax_rate,onSaved)=>confirm('Envoyer le devis ?', 'Le client pourra examiner le devis et décider avant les travaux.',()=>action({action:'send_quote',lines,tax_rate},onSaved))}/>}
@@ -230,7 +232,7 @@ function DossierScreen() {
           {quote.status === 'accepted' && quote.accepted_total_cents !== undefined && quote.accepted_total_cents !== quote.total_cents && <Copy kind="muted">Devis initial TTC {euros(quote.total_cents)} · le total ci-dessous inclut les avenants acceptés.</Copy>}
         </>}
         <Copy>{quote.status === 'accepted' && quote.accepted_total_cents === undefined ? 'Montant accepté à vérifier — actualisez le dossier.' : `Total TTC ${euros(quote.status === 'accepted' ? quote.accepted_total_cents! : quote.total_cents)}`}</Copy>
-        {job.site_id && quote.status === 'sent' && <NativeApprovalWorkflow quoteId={quote.id}/>}
+        {job.site_id && job.status === 'quoted' && quote.status === 'sent' && <NativeApprovalWorkflow quoteId={quote.id}/>}
         {owner&&quote.status==='sent'&&job.status==='quoted'&&<>
           <Action label="Accepter ce devis" disabled={busy} onPress={()=>confirm('Accepter ce devis ?', `Le montant total est de ${euros(quote.total_cents)} TTC.`,()=>action({action:'accept_quote',quote_id:quote.id}))}/>
           <Field label="Motif du refus (obligatoire pour refuser)" value={reason} onChangeText={setReason} maxLength={2000}/>

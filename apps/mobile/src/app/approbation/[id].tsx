@@ -8,12 +8,14 @@ import { Action,Card,Copy,Field,ReadState,Screen } from '@/components/ui';
 import { api,ApiFailure,useResource } from '@/lib/api';
 import { useSession } from '@/lib/session';
 import { approvalDetail,approvalLabels } from '@/lib/management-contracts';
+import { mobileApprovalState } from '@/lib/dossier-visibility';
 import { categories,euros,timestamp } from '@/lib/contracts';
 export default function Approval(){const {id,organization_id}=useLocalSearchParams<{id:string;organization_id:string}>(),auth=useSession().session;return <ManagementAccess>{auth&&z.uuid().safeParse(id).success&&z.uuid().safeParse(organization_id).success?<Details key={auth.user.id+id} id={id} org={organization_id} token={auth.access_token}/>:<Screen><Copy>Approbation introuvable.</Copy></Screen>}</ManagementAccess>;}
 const decisionReceipt=z.object({result:z.unknown()});
 type Decision='approved'|'rejected';
 function Details({id,org,token}:{id:string;org:string;token:string}){
  const router=useRouter(),state=useResource(`/api/enterprise/approvals/${id}?organization_id=${org}`,approvalDetail,token),item=state.data?.approval;
+ const status=item&&mobileApprovalState(item);
  // Decision state lives here: the read below is replaced on reload, the outcome message must survive it.
  const [note,setNote]=useState(''),[busy,setBusy]=useState(false),[error,setError]=useState<string|null>(null),[notice,setNotice]=useState<string|null>(null),[denied,setDenied]=useState(false),[conflict,setConflict]=useState(false);
  const lock=useRef(false),noteRef=useRef<ComponentRef<typeof TextInput>>(null);
@@ -52,13 +54,13 @@ function Details({id,org,token}:{id:string;org:string;token:string}){
   {error&&<Card><Copy kind="error">{error}</Copy></Card>}
   <ReadState loading={state.loading} error={state.error} onRetry={state.reload}/>
   {item&&<>
-   <Copy kind="label">{approvalLabels[item.status]}</Copy><Copy kind="title">{item.site.name}</Copy>
+   <Copy kind="label">{status==='closed'?'Clôturée':approvalLabels[item.status]}</Copy><Copy kind="title">{item.site.name}</Copy>
    <Card><Copy kind="subtitle">{categories[item.intervention.category]}</Copy><Copy kind="label">Montant du devis proposé</Copy><Copy>{euros(item.quote.total_cents)} TTC</Copy><Copy kind="muted">Ce montant décrit le devis soumis à cette approbation. Le total accepté et le règlement sont suivis dans le dossier.</Copy></Card>
    <Copy>Demande du {timestamp(item.created_at)}</Copy>
    {item.decided_at&&<Copy>Décision du {timestamp(item.decided_at)}</Copy>}
    {Boolean(item.note)&&<Card><Copy kind="subtitle">Note de décision</Copy><Copy>{item.note}</Copy></Card>}
    {state.data?.rule&&<Copy kind="muted">Règle du site : {state.data.rule.required_role==='owner'?'propriétaire':'gestionnaire'} requis à partir de {euros(state.data.rule.threshold_cents)}.</Copy>}
-   {item.status==='pending'&&!denied&&<Card>
+   {status==='pending'&&!denied&&<Card>
     <Copy kind="subtitle">Votre décision</Copy>
     {conflict&&<Copy kind="muted">La décision n’a pas été acceptée dans cet état. Si un circuit d’approbation avancé est actif sur ce site, utilisez le circuit ci-dessous.</Copy>}
     <Field inputRef={noteRef} label="Commentaire (obligatoire pour refuser, facultatif pour approuver)" value={note} maxLength={2000} multiline editable={!busy} onChangeText={setNote}/>
@@ -66,7 +68,7 @@ function Details({id,org,token}:{id:string;org:string;token:string}){
     <Action secondary label="Refuser" disabled={busy} onPress={()=>ask('rejected',euros(item.quote.total_cents),item.site.name)}/>
     {busy&&<Copy>Enregistrement de la décision…</Copy>}
    </Card>}
-   <NativeApprovalWorkflow quoteId={item.quote_id}/>
+   {status==='closed'?<Copy kind="muted">Ce devis ne peut plus faire l’objet d’une décision.</Copy>:<NativeApprovalWorkflow quoteId={item.quote_id}/>}
    <Action label="Consulter le dossier de l’intervention" onPress={()=>router.push({pathname:'/dossier/[id]',params:{id:item.intervention.id}})}/>
   </>}
  </Screen>;
