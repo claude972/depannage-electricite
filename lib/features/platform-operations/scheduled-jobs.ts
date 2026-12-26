@@ -15,7 +15,7 @@ export function scheduledJobsCheck(jobs: ScheduledJob[] | null): JobsCheck {
   const byName = new Map(jobs.map(job => [job.name, job]));
   const stopped = Object.entries(REQUIRED_JOBS).filter(([name]) => byName.get(name)?.active !== true).map(([, words]) => words);
   const failed = Object.entries(REQUIRED_JOBS).filter(([name]) => byName.get(name)?.last_status === "failed").map(([, words]) => words);
-  if (stopped.length) return { key, label, state: "error", detail: `Tâche(s) à l’arrêt : ${stopped.join(", ")}. Les rappels correspondants ne partent pas.` };
+  if (stopped.length) return { key, label, state: "error", detail: `Tâche(s) à l’arrêt : ${stopped.join(", ")}. Ce qu’elles font n’est plus exécuté.` };
   if (failed.length) return { key, label, state: "error", detail: `Dernier passage en échec : ${failed.join(", ")}.` };
   return { key, label, state: "ok", detail: "Les tâches de rappel et de nettoyage sont actives." };
 }

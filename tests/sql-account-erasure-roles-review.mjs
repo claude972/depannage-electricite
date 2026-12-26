@@ -58,6 +58,12 @@ try {
   await db.exec("set session_replication_role = replica");
   await db.query("update public.artisan_profiles set company_name='Tech Essai',siret='12345678901234',available=true,application_status='approved' where user_id=$1", [technician.id]);
   await db.exec("set session_replication_role = origin");
+  // A quote accepted then rejected by the closure of its dossier still names the company.
+  assert.equal((await service("select public.account_erasure_scope($1) v", [technician.id])).artisan_financial_records, false);
+  await db.exec("set session_replication_role = replica");
+  await db.query("insert into public.quotes(intervention_id,artisan_id,lines,subtotal_cents,tax_cents,total_cents,tax_rate,status,accepted_at) values($1,$2,'[]',1000,85,1085,8.5,'rejected',now())", [job, technician.id]);
+  await db.exec("set session_replication_role = origin");
+  assert.equal((await service("select public.account_erasure_scope($1) v", [technician.id])).artisan_financial_records, true);
   const kept = await service("select public.erase_artisan_account($1,true) v", [technician.id]);
   assert.equal(kept.company_kept, true);
   assert.deepEqual(await one("select company_name,siret,available,application_status from public.artisan_profiles where user_id=$1", [technician.id]), { company_name: "Tech Essai", siret: "12345678901234", available: false, application_status: "suspended" });

@@ -74,8 +74,8 @@ try {
   console.log("PASS: reassignment reaches « accepted » and rejects the accepted quote");
 
   // 4. The administrator closes any dossier that is neither paid nor cancelled.
-  for (const status of ["requested", "assigned", "accepted", "in_progress", "completed"]) {
-    job = await fixture(status, status === "requested" || status === "assigned" ? {} : { quote: "accepted", amendment: status === "in_progress" });
+  for (const status of ["requested", "assigned", "quoted", "accepted", "in_progress", "completed"]) {
+    job = await fixture(status, status === "requested" || status === "assigned" ? {} : { quote: status === "quoted" ? "sent" : "accepted", amendment: status === "in_progress" });
     await refused(asUser(db, client, "select to_jsonb(public.admin_close_intervention($1,'Motif')) v", [job]), /42501/);
     await refused(asUser(db, admin, "select to_jsonb(public.admin_close_intervention($1,'')) v", [job]), /22023/);
     const closed = await asUser(db, admin, "select to_jsonb(public.admin_close_intervention($1,'Client injoignable depuis un mois')) v", [job]);

@@ -70,6 +70,16 @@ try {
   await refused(save(job, "Texte réécrit après le règlement."), /report_locked_paid/);
   assert.equal((await save(job, "Recherche de panne sur le circuit des prises.", before)).report_revision, saved.report_revision);
   assert.equal((await addendum(artisan, job, "Complément ajouté après le règlement du dossier.")).intervention_id, job);
+  // This client signed nothing: the notice does not speak of a signature.
+  const unsigned = (await one("select body from public.notifications where intervention_id=$1 and title='Complément au compte rendu'", [job])).body;
+  assert.doesNotMatch(unsigned, /signé/); assert.match(unsigned, /complément daté/);
+  assert.match(told[0].body, /Le compte rendu que vous avez signé reste inchangé/);
+  // An older dossier settled without any report: nothing to freeze, the first report is accepted once.
+  const old = await dossier("paid");
+  assert.equal(await lock(artisan, old), null);
+  await save(old, "Compte rendu écrit après le règlement.");
+  assert.equal(await lock(artisan, old), "paid");
+  await refused(save(old, "Une seconde écriture est refusée."), /report_locked_paid/);
 
   // Dispute under review: nothing is written, not even an addendum; closed, the addendum reopens.
   await db.exec("set session_replication_role = replica");

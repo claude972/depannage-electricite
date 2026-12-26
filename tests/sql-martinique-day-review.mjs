@@ -2,7 +2,8 @@
 // clock is never changed: the rules are checked against the local day computed by the database, and
 // the patched bodies are read back to prove that no UTC day comparison is left.
 import assert from "node:assert/strict";
-import { freshDatabase } from "./phase2-lot-a-http-harness.mjs";
+import { randomUUID } from "node:crypto";
+import { asUser, freshDatabase } from "./phase2-lot-a-http-harness.mjs";
 
 const db = await freshDatabase();
 const one = async (query, args = []) => (await db.query(query, args)).rows[0];
@@ -30,6 +31,30 @@ try {
   assert.match(snapshot, /i\.status<>'cancelled' and q\.accepted_at is not null and \(q\.accepted_at at time zone 'America\/Martinique'\)::date between/);
   assert.match(await body("enterprise_professional_overview"), /where q\.status='accepted' and i\.status<>'cancelled'/);
   console.log("PASS: validity, contract grids, availability rules and budget consumption use the Martinique day; cancelled dossiers commit nothing");
+
+  // The same rule, executed: a quote accepted on 31 December at 21:00 local time (1 January, 01:00 UTC)
+  // is spent on the year that ends that evening, and no longer counts once its dossier is cancelled.
+  const [owner, artisan] = [{ id: randomUUID() }, { id: randomUUID() }];
+  for (const [user, role] of [[owner, "manager"], [artisan, "artisan"]])
+    await db.query("insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values($1,$2,$3,now())", [user.id, `${user.id}@example.test`, JSON.stringify({ full_name: "Essai", role })]);
+  await db.exec("set session_replication_role = replica");
+  const org = (await one("insert into public.organizations(name,owner_id) values('Essai',$1) returning id", [owner.id])).id;
+  await db.query("insert into public.organization_members(organization_id,user_id,role) values($1,$2,'owner')", [org, owner.id]);
+  const site = (await one("insert into public.sites(organization_id,name,type,address,budget_cents) values($1,'Bureaux','office','1 rue Essai',100000) returning id", [org])).id;
+  const years = {};
+  for (const y of [2026, 2027]) years[y] = (await one("insert into public.organization_fiscal_years(organization_id,label,starts_on,ends_on,status,created_by) values($1,$2,$3,$4,'open',$5) returning id", [org, `Exercice ${y}`, `${y}-01-01`, `${y}-12-31`, owner.id])).id;
+  const job = (await one("insert into public.interventions(client_id,artisan_id,site_id,category,description,address,postal_code,city,urgency,estimate_min_cents,estimate_max_cents,status,report_evidence_required) values($1,$2,$3,'panel','Le tableau saute souvent.','1 rue Essai','97200','Fort-de-France','scheduled',1000,2000,'accepted',false) returning id", [owner.id, artisan.id, site])).id;
+  await db.query("insert into public.quotes(intervention_id,artisan_id,lines,subtotal_cents,tax_cents,total_cents,tax_rate,status,accepted_at) values($1,$2,'[]',1000,85,1085,8.5,'accepted','2027-01-01T01:00:00Z')", [job, artisan.id]);
+  const spent = async () => {
+    const rows = (await asUser(db, owner, "select public.site_operations_snapshot($1) v", [site])).budget_consumption;
+    const committed = (await asUser(db, owner, "select public.enterprise_professional_overview($1) v", [org])).amounts.accepted_commitment_cents;
+    return [2026, 2027].map(y => rows.find(r => r.fiscal_year_id === years[y]).accepted_cents).concat(committed);
+  };
+  assert.deepEqual(await spent(), [1085, 0, 1085]);
+  await db.query("update public.interventions set status='cancelled' where id=$1", [job]);
+  assert.deepEqual(await spent(), [0, 0, 0]);
+  await db.exec("set session_replication_role = origin");
+  console.log("PASS: an evening acceptance of 31 December stays in its year; a cancelled dossier commits nothing");
 
   // Invoice numbers carry the local year, and the counter keeps counting.
   const year = (await one("select extract(year from now() at time zone 'America/Martinique')::int y")).y;

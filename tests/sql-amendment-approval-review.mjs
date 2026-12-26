@@ -6,15 +6,15 @@ import { randomUUID } from "node:crypto";
 import { asUser, freshDatabase } from "./phase2-lot-a-http-harness.mjs";
 
 const db = await freshDatabase();
-const [owner, manager, artisan] = [1, 2, 3].map(() => ({ id: randomUUID() }));
+const [owner, manager, artisan, viewer] = [1, 2, 3, 4].map(() => ({ id: randomUUID() }));
 const one = async (query, args = []) => (await db.query(query, args)).rows[0];
 const lines = '[{"label":"Essai","quantity":1,"unit_price_cents":1000}]';
 const refused = (promise, pattern) => assert.rejects(promise, error => { assert.match(`${error.code} ${error.message}`, pattern); return true; });
 try {
-  for (const [user, role] of [[owner, "manager"], [manager, "manager"], [artisan, "artisan"]])
+  for (const [user, role] of [[owner, "manager"], [manager, "manager"], [artisan, "artisan"], [viewer, "manager"]])
     await db.query("insert into auth.users(id,email,raw_user_meta_data,email_confirmed_at) values($1,$2,$3,now())", [user.id, `${user.id}@example.test`, JSON.stringify({ full_name: "Essai", role })]);
   const org = (await one("insert into public.organizations(name,owner_id) values('Essai',$1) returning id", [owner.id])).id;
-  await db.query("insert into public.organization_members(organization_id,user_id,role) values($1,$2,'owner'),($1,$3,'manager')", [org, owner.id, manager.id]);
+  await db.query("insert into public.organization_members(organization_id,user_id,role) values($1,$2,'owner'),($1,$3,'manager'),($1,$4,'viewer')", [org, owner.id, manager.id, viewer.id]);
   const site = (await one("insert into public.sites(organization_id,name,type,address,budget_cents) values($1,'Bureaux','office','1 rue Essai',100000) returning id", [org])).id;
   // Accepted quote of `quote` cents and one proposed amendment of `extra` cents, written without triggers.
   async function proposed(quote, extra) {
@@ -60,6 +60,26 @@ try {
   assert.equal(await approvals(id), 1);
   await db.query("update public.advanced_approval_policies set steps=$2 where site_id=$1", [site, JSON.stringify([{ user_id: manager.id }])]);
   assert.equal((await decide(manager, await proposed(40000, 500000))).status, "accepted", "a named final approver");
+  // The final approver may be a read-only member, exactly as for a quote: no dead end, and the
+  // overview of the dossier announces the same rights as the command.
+  await db.query("update public.advanced_approval_policies set steps=$2 where site_id=$1", [site, JSON.stringify([{ role: "manager" }, { user_id: viewer.id }])]);
+  const rights = async (user, id) => {
+    const view = await asUser(db, user, "select public.quote_documents_overview((select intervention_id from public.quote_amendments where id=$1)) v", [id]);
+    const { can_decide, can_accept } = view.quotes[0].amendments[0].permissions;
+    return [can_decide, can_accept];
+  };
+  id = await proposed(40000, 500000);
+  assert.deepEqual([await rights(manager, id), await rights(viewer, id), await rights(artisan, id)], [[true, false], [true, true], [false, false]]);
+  await refused(decide(manager, id), /Amendment approval required/);
+  await refused(decide(artisan, id), /42501/);
+  assert.equal((await decide(viewer, id)).status, "accepted", "a read-only final approver");
+  assert.equal(await approvals(id), 1);
+  assert.deepEqual(await rights(viewer, id), [false, false], "already decided");
+  id = await proposed(40000, 5000);
+  assert.deepEqual([await rights(manager, id), await rights(viewer, id)], [[true, true], [false, false]]);
+  await refused(decide(viewer, id), /42501/);
+  assert.equal((await decide(manager, id)).status, "accepted");
+  assert.equal((await one("select has_function_privilege('authenticated','public.amendment_approval_state(uuid,uuid)','execute') v")).v, false);
   // A disabled circuit falls back to the simple rule.
   await db.query("update public.advanced_approval_policies set enabled=false where site_id=$1", [site]);
   await db.query("update public.approval_rules set required_role='owner' where site_id=$1", [site]);

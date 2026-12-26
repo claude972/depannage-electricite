@@ -50,6 +50,8 @@ export interface QuoteAmendment {
 }
 export interface AmendmentPermissions {
   can_decide: boolean;
+  /** False for a manager who may refuse but not accept: over the site's threshold an approver accepts. */
+  can_accept?: boolean;
   can_withdraw: boolean;
   can_generate: boolean;
 }

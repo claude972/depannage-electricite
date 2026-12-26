@@ -8,13 +8,14 @@ const ACCOUNT = "10000000-0000-4000-8000-000000000001", ADMIN = "10000000-0000-4
 const FACTS = { payment_customer: false, connected_account: false, owned_organizations: [] as string[], memberships: 0, artisan_open_missions: 0, artisan_financial_records: false, team_members: 0 };
 type Options = { role: string; facts?: Partial<typeof FACTS>; tables?: Record<string, Record<string, unknown>[]>; rpc?: Record<string, unknown> };
 function fakeAdmin(o: Options) {
-  const writes: string[] = [], rpcs: { name: string; args: unknown }[] = [], removed: string[][] = [];
+  const writes: string[] = [], rpcs: { name: string; args: unknown }[] = [], removed: string[][] = [], targets: Record<string, string[][]> = {};
   const tables: Record<string, Record<string, unknown>[]> = { profiles: [{ id: ACCOUNT, role: o.role }], platform_audit: [], ...o.tables };
   const from = (table: string) => {
     let op = "select";
     const q: Record<string, unknown> = {};
     const answer = () => ({ data: op === "select" || op === "update" || op === "delete" ? tables[table] ?? [] : [], error: null });
-    for (const name of ["select", "eq", "neq", "in", "order", "limit"]) q[name] = () => q;
+    for (const name of ["select", "eq", "neq", "order", "limit"]) q[name] = () => q;
+    q.in = (_column: string, ids: string[]) => { if (op === "update" || op === "delete") (targets[table] ??= []).push([...ids]); return q; };
     q.update = (values: unknown) => { op = "update"; writes.push(`update:${table}:${JSON.stringify(values)}`); return q; };
     q.delete = () => { op = "delete"; writes.push(`delete:${table}`); return q; };
     q.insert = (values: unknown) => { op = "insert"; writes.push(`insert:${table}:${JSON.stringify((values as { action?: string }).action ?? "")}`); return q; };
@@ -33,7 +34,7 @@ function fakeAdmin(o: Options) {
       updateUserById: async () => ({ data: { user: { user_metadata: { full_name: null } } }, error: null }),
     } },
   };
-  return { admin: admin as never, writes, rpcs, removed };
+  return { admin: admin as never, writes, rpcs, removed, targets };
 }
 const run = (f: ReturnType<typeof fakeAdmin>) => executeErasure(f.admin, { requestId: "r1", ticketId: "t1", accountId: ACCOUNT, actorId: ADMIN });
 
@@ -84,4 +85,18 @@ test("manager: leaves the organisations; the text of site dossiers is not erased
   assert.equal(steps.find(s => s.key === "memberships")?.count, 1);
   assert.equal(steps.find(s => s.key === "interventions")?.count, 0);
   assert.equal(f.writes.some(w => w.startsWith("update:interventions")), false);
+});
+test("files and dossiers of others are never erased with an account; an accepted quote keeps its dossier even once closed", async () => {
+  // Artisan: the photos he added to a client's dossier are that dossier's evidence.
+  const artisan = fakeAdmin({ role: "artisan", tables: { interventions: [{ id: "own", status: "cancelled", site_id: null }],
+    documents: [{ id: "own-photo", path: "u/own.jpg", intervention_id: "own" }, { id: "report-photo", path: "u/report.jpg", intervention_id: "someone-else" }, { id: "loose", path: "u/loose.jpg", intervention_id: null }] },
+    rpc: { erase_artisan_account: { company_kept: false, credential_files: [] } } });
+  await run(artisan);
+  assert.deepEqual(artisan.targets.documents, [["own-photo", "loose"]]);
+  // Client: the accepted quote was rejected by the closure; the dossier stays a commercial record.
+  const client = fakeAdmin({ role: "client", tables: { interventions: [{ id: "closed", status: "cancelled", site_id: null }, { id: "free", status: "cancelled", site_id: null }, { id: "site-job", status: "cancelled", site_id: "s1" }],
+    quotes: [{ id: "q1", intervention_id: "closed", status: "rejected", accepted_at: "2026-12-01T10:00:00Z" }, { id: "q2", intervention_id: "free", status: "rejected", accepted_at: null }] } });
+  assert.deepEqual((await erasurePlan(client.admin, ACCOUNT, ADMIN))!.counts, { addresses: 0, interventions_open: 0, interventions_kept: 1, interventions_erasable: 1 });
+  await run(client);
+  assert.deepEqual(client.targets.interventions, [["free"]]);
 });

@@ -61,16 +61,17 @@ export async function readExecutions(admin: Db, ticketIds: string[]): Promise<Ma
   return found;
 }
 
-/** Dossiers of the account that carry a financial record (kept) — any quote accepted or any payment. */
+/** Dossiers of the account that carry a financial record (kept) — any payment, or any quote that was
+ *  accepted one day: closing a dossier rejects its accepted quote, which stays a commercial record. */
 async function financialInterventionIds(admin: Db, interventionIds: string[]): Promise<Set<string>> {
   const kept = new Set<string>();
   if (!interventionIds.length) return kept;
-  const quotes = await admin.from("quotes").select("id,intervention_id,status").in("intervention_id", interventionIds).limit(5000);
+  const quotes = await admin.from("quotes").select("id,intervention_id,status,accepted_at").in("intervention_id", interventionIds).limit(5000);
   if (quotes.error) throw new Error("quotes unavailable");
   const quoteToIntervention = new Map<string, string>();
   for (const quote of quotes.data ?? []) {
     quoteToIntervention.set(quote.id as string, quote.intervention_id as string);
-    if (quote.status === "accepted") kept.add(quote.intervention_id as string);
+    if (quote.status === "accepted" || quote.accepted_at) kept.add(quote.intervention_id as string);
   }
   if (quoteToIntervention.size) {
     const payments = await admin.from("payments").select("quote_id").in("quote_id", [...quoteToIntervention.keys()]).limit(5000);
@@ -123,7 +124,7 @@ function planOf(scope: Scope, accountId: string, actorId: string): ErasurePlan {
   if (scope.role === "artisan" && facts.team_members) blockers.push(`Cet artisan dirige une équipe qui compte encore ${facts.team_members} membre${facts.team_members > 1 ? "s" : ""} : retirez-les d’abord de l’équipe.`);
   if (facts.owned_organizations.length) blockers.push(`Ce compte est propriétaire de l’organisation « ${facts.owned_organizations.join(" », « ")} » : la propriété doit d’abord être transférée à un autre membre.`);
   const kept = scope.interventions.filter(row => scope.kept.has(row.id)).length;
-  return { account_role: scope.role, eligible: blockers.length === 0, blockers, counts: { addresses: scope.addresses, interventions_open: open.length, interventions_kept: kept, interventions_erasable: scope.interventions.length - kept - open.filter(row => !scope.kept.has(row.id)).length } };
+  return { account_role: scope.role, eligible: blockers.length === 0, blockers, counts: { addresses: scope.addresses, interventions_open: open.length, interventions_kept: kept, interventions_erasable: scope.interventions.filter(row => !scope.kept.has(row.id) && !row.site_id && TERMINAL_STATUSES.includes(row.status)).length } };
 }
 
 export async function erasurePlan(admin: Db, accountId: string, actorId: string): Promise<ErasurePlan | null> {
@@ -261,8 +262,10 @@ export async function executeErasure(admin: Db, input: { requestId: string; tick
   await run("documents", "Photos et fichiers des dossiers sans paiement", async () => {
     const owned = must(await admin.from("documents").select("id,path,intervention_id").eq("owner_id", input.accountId).limit(2000));
     // Credential documents keep their row (review history); their files were removed above.
-    const siteDossiers = new Set(scope.interventions.filter(row => row.site_id).map(row => row.id));
-    const targets = ((owned.data ?? []) as { id: string; path: string; intervention_id: string | null }[]).filter(doc => !credentialDocuments.has(doc.id) && (!doc.intervention_id || (!scope.kept.has(doc.intervention_id) && !siteDossiers.has(doc.intervention_id))));
+    // Only the account's own dossiers are erased: the photos an artisan or a manager added to someone
+    // else's dossier (work report, amendment evidence) belong to that dossier and stay there.
+    const ownDossiers = new Set(erasable);
+    const targets = ((owned.data ?? []) as { id: string; path: string; intervention_id: string | null }[]).filter(doc => !credentialDocuments.has(doc.id) && (!doc.intervention_id || ownDossiers.has(doc.intervention_id)));
     if (!targets.length) return { count: 0 };
     const removed = must(await admin.from("documents").delete().in("id", targets.map(doc => doc.id)).select("id"));
     const removedIds = new Set((removed.data ?? []).map(doc => doc.id as string));
