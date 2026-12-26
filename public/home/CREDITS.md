@@ -13,4 +13,7 @@ artisan de la plateforme.
 | section-socket.jpg | 7647233 | Anastasia Shuraeva | b8678c0 |
 | section-outlet.jpg | 5691599 | Ksenia Chernaya | 00beb8d |
 
+Les fichiers `-480.webp` et `-960.webp` sont des copies réduites de ces mêmes photos
+(`scripts/photos-publiques.mjs`).
+
 Exclues : photos électroménager du prototype (Pexels 34054464, 34054474) — ne jamais utiliser.

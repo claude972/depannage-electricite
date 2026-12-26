@@ -1,6 +1,7 @@
 "use client";
 
 import { useRef, useState, type FormEvent, type KeyboardEvent } from "react";
+import { PublicPhoto } from "./public-photo";
 import { Icon } from "../app/icons";
 import { INTERVENTION_PROFILES, repairSituations, type RepairSituation } from "../../shared/intervention-profile";
 import { HOME_SUPPORT_PREVIEW } from "../../shared/support-contact";
@@ -242,10 +243,10 @@ export function PublicHome({ gated = false, handlers, supportWhatsAppPhone, show
             </div>
             {cards.length > 0 ? (
               <ul ref={rail} className={styles.situationList}>
-                {cards.map((card) => (
+                {cards.map((card, index) => (
                   <li key={card.title}>
                     <a href={card.href}>
-                      <img src={card.photo.src} width={card.photo.width} height={card.photo.height} alt="" decoding="async" style={{ objectPosition: card.position }} />
+                      <PublicPhoto src={card.photo.src} sizes="(max-width: 700px) 60vw, 300px" width={card.photo.width} height={card.photo.height} priority={index === 0} style={{ objectPosition: card.position }} />
                       <span><strong>{card.title}</strong><small>{card.description}</small></span>
                       <Icon name="arrow" size={17} />
                     </a>
@@ -280,7 +281,7 @@ export function PublicHome({ gated = false, handlers, supportWhatsAppPhone, show
         <section className={styles.matching} aria-labelledby="home-matching">
           <h2 id="home-matching">Comment on trouve votre électricien</h2>
           <div className={styles.matchingGrid}>
-            <img src="/home/section-real-panel.jpg" alt="Un électricien examine un tableau électrique" width={1200} height={900} loading="lazy" decoding="async" />
+            <PublicPhoto src="/home/section-real-panel.jpg" sizes="(max-width: 700px) 100vw, 560px" alt="Un électricien examine un tableau électrique" width={1200} height={900} />
             <div>
               <Details items={MATCHING} name="matching" />
               <button className={styles.primary} type="button" onClick={() => { chooseMode(2); scrollToSection("accueil-services"); }}>Lancer le diagnostic <Icon name="arrow" size={16} /></button>
@@ -316,7 +317,7 @@ export function PublicHome({ gated = false, handlers, supportWhatsAppPhone, show
             <p>Rejoignez notre réseau pour recevoir des propositions de mission selon votre secteur, vos compétences et vos disponibilités.</p>
             <button className={styles.bannerButton} {...act({ type: "view", view: "join" })}>Découvrir la candidature <Icon name="arrow" size={16} /></button>
           </div>
-          <img src="/home/hero-photo-2.jpg" alt="" width={1800} height={1350} loading="lazy" decoding="async" />
+          <PublicPhoto src="/home/hero-photo-2.jpg" sizes="(max-width: 700px) 100vw, 560px" width={1800} height={1350} />
         </section>
 
         <section id="accueil-conseils" className={styles.blog} aria-labelledby="home-blog">
@@ -326,7 +327,7 @@ export function PublicHome({ gated = false, handlers, supportWhatsAppPhone, show
           </div>
           <div className={styles.blogGrid}>{PUBLIC_ADVICE.map((article) => (
             <a key={article.id} href={`/conseils#${article.id}`}>
-              <img src={article.image} width={420} height={180} alt="" loading="lazy" decoding="async" />
+              <PublicPhoto src={article.image} sizes="(max-width: 700px) 100vw, 420px" width={420} height={180} />
               <div><small>{article.topic}</small><h3>{article.title}</h3><p>{article.summary}</p></div>
             </a>
           ))}</div>
