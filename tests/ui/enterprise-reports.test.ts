@@ -88,7 +88,7 @@ test("câblage : ReportsView en direct ⇒ JSON serveur seulement ; CSV même re
   assert.match(view, /useEnterpriseReport\(\{ enabled: live, context: session\.mutationContext, organizationId: orgId, siteId \}\)/);
   assert.match(view, /const url = reportQuery\(orgId, siteId, "csv"\);/, "CSV carries the same organization_id + site_id");
   assert.match(view, /disabled=\{busy \|\| \(live && !orgId\)\}/, "no organization ⇒ CSV disabled");
-  assert.match(view, /subtitle=\{live \? `Rapport consolidé de \$\{c\.activeSite \? c\.activeSite\.name : "tous les sites de l’organisation"\} · \$\{REPORT_COPY\.serverNote\}` : `Rapport consolidé de \$\{c\.activeSite \? c\.activeSite\.name : "tous les sites"\} · \$\{LOADED_NOTE\}`\}/);
+  assert.match(view, /subtitle=\{live \? `Rapport consolidé de \$\{c\.activeSite \? c\.activeSite\.name : "tous les sites de l’organisation"\} · \$\{REPORT_COPY\.serverNote\}` : `Rapport consolidé de \$\{c\.activeSite \? c\.activeSite\.name : "tous les sites"\}`\}/);
 });
 
 const PW = process.env.QA_PLAYWRIGHT_PATH || "/Users/claudebrafa/rea/node_modules/playwright-core";

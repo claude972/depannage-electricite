@@ -327,9 +327,9 @@ test("synthèse professionnelle (7c6eff1) : lecture stricte, fenêtre Martinique
   replies.push(res(401));
   c.query(ORG_B, S1); await tick();
   same([s.phase, s.data], ["forbidden", null], "401/403 ⇒ cleared");
-  assert.match(po.PRO_COPY.commitment("5 000,00 €"), /pas un solde disponible/);
+  assert.match(po.PRO_COPY.commitment("5 000,00 €"), /^Devis et avenants acceptés · sur 5 000,00 € de budget de référence$/);
   assert.match(po.PRO_COPY.commitment(null), /non renseigné/);
-  assert.match(po.PRO_COPY.deadlines("2026-11-06", "2026-12-06"), /du 6 nov\. 2026 au 6 déc\. 2026 \(heure de Martinique\), hors échéances dépassées/);
+  assert.match(po.PRO_COPY.deadlines("2026-11-06", "2026-12-06"), /du 6 nov\. 2026 au 6 déc\. 2026, hors retards$/);
   const src = readFileSync("components/role/enterprise-space.tsx", "utf8");
   assert.match(src, /useProfessionalOverview\(\{ enabled: !c\.demo, context: c\.session\.mutationContext, organizationId: c\.organization\?\.id \|\| null, siteId: c\.activeSite\?\.id \|\| null \}\)/);
   assert.match(src, /const proPending = pro\.state\.phase === "loading" \|\| pro\.state\.phase === "idle" \? "…" : "—";/, "loading / error never 0");
@@ -357,7 +357,7 @@ test("« Actualiser » : relit la même clé (liste, compteurs, synthèse) ; une
   const src = readFileSync("components/role/enterprise-space.tsx", "utf8");
   same((src.match(/data-professional-overview-error=""/g) ?? []).length, 1, "one grouped alert");
   same((src.match(/onClick=\{\(\) => pro\.retry\(\)\}/g) ?? []).length, 1, "one « Réessayer »");
-  assert.match(src, /\{!c\.demo && \(\n\s*<button type="button" className="button outline" onClick=\{refreshAll\} data-overview-refresh="">/, "no dashboard refresh in demo");
+  assert.match(src, /\{!c\.demo && \(\s*<div className=\{styles\.overviewRefresh\}>\s*<button type="button" className="button outline" onClick=\{refreshAll\} data-overview-refresh="">/, "no dashboard refresh in demo");
   assert.match(src, /\{refreshable && list\.live && \(/, "no list refresh in demo");
 });
 

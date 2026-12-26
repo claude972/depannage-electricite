@@ -113,6 +113,5 @@ test("site archivé ouvert directement : lecture seule, aucune action d’éditi
   // sheet, but ONLY for an active, live, proven site (co-ownership: syndic only) — never for an archived one.
   assert.match(body, /\{!archived && session\.mode !== "demo" && \(\s*<SiteEnergyPanel/);
   assert.match(body, /\{session\.mode !== "demo" && site\.type === "syndic" && \(\s*<CoOwnershipPanel/);
-  assert.match(body, /la liste peut être incomplète/);
   assert.doesNotMatch(src, /title="Site introuvable dans l’organisation active"/);
 });

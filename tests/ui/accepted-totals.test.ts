@@ -47,7 +47,7 @@ test("enterprise-space: siteFigures and the payment block use the accepted total
   const src = readFileSync("components/role/enterprise-space.tsx", "utf8");
   assert.match(src, /const committed = sum\(accepted\.map\(\(q\) => acceptedCommittedCents\(q\)\)\);/);
   // Server accepted total when present; a base-only value is labelled « Devis initial accepté », never « à régler ».
-  assert.match(src, /<span>Devis et avenants acceptés \(calcul serveur\)<\/span>\s*<strong>\{money\(acceptedQuote\.accepted_total_cents\)\}<\/strong>/);
+  assert.match(src, /<span>Devis et avenants acceptés<\/span>\s*<strong>\{money\(acceptedQuote\.accepted_total_cents\)\}<\/strong>/);
   assert.match(src, /const paid = sum\(paidRows\.map\(\(p\) => p\.total_cents\)\);/);
   assert.match(src, /remaining: budget - committed/);
 });
