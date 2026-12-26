@@ -5,6 +5,7 @@ import { Action, Card, Copy, ReadState, Screen } from '@/components/ui';
 import { useResource } from '@/lib/api';
 import { timestamp } from '@/lib/contracts';
 import { supportDetailFor } from '@/lib/support-contract';
+import { AdminSecondFactor } from '@/components/admin-second-factor';
 import { SupportReply } from '@/components/support-reply';
 import { useSession } from '@/lib/session';
 import { orderReference } from '../../../../../shared/order-reference';
@@ -14,7 +15,7 @@ export default function SupportFollowup(){
   const {ticket_id}=useLocalSearchParams<{ticket_id?:string}>(),session=useSession().session;
   const id=z.uuid().safeParse(ticket_id).data;
   if(!id||!session)return <Screen><Copy kind="error">Cette demande d’assistance ne peut pas être ouverte.</Copy></Screen>;
-  return <History key={`${session.user.id}:${session.access_token}:${id}`} id={id} token={session.access_token} actor={session.user.id}/>;
+  return <AdminSecondFactor><History key={`${session.user.id}:${session.access_token}:${id}`} id={id} token={session.access_token} actor={session.user.id}/></AdminSecondFactor>;
 }
 function History({id,token,actor}:{id:string;token:string;actor:string}){
   const router=useRouter(),schema=useMemo(()=>supportDetailFor(id),[id]);

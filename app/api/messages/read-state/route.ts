@@ -19,7 +19,7 @@ export async function POST(request: Request) {
   try {
     assertOrigin(request);
     if (new URL(request.url).search) throw new ApiError(422, "Paramètres inattendus.");
-    const { db } = await authenticatedClient();
+    const { db } = await authenticatedClient(request);
     const command = await validated(request, input);
     const mark = command.action === "mark_read";
     const result = await db.rpc("message_read_state", {

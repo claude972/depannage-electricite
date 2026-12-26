@@ -1,12 +1,14 @@
 import { Redirect, useRouter } from 'expo-router';
 import { StyleSheet, View } from 'react-native';
 import { ArtisanAvailability } from '@/components/artisan-availability';
+import { AdminSecondFactor } from '@/components/admin-second-factor';
 import { JobCard } from '@/components/job-card';
 import { PublicLink } from '@/components/mobile-public-content';
 import { Action, Card, Copy, ReadState, Screen } from '@/components/ui';
 import { useWorkspace } from '@/lib/use-workspace';
 
-export default function SpaceHome() {
+export default function SpaceHome() { return <AdminSecondFactor><Home /></AdminSecondFactor>; }
+function Home() {
   const router = useRouter();
   const state = useWorkspace();
   const profile = state.data?.profile;

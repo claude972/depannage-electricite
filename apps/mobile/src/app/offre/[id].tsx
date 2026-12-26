@@ -1,10 +1,11 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
+import { Alert } from 'react-native';
 import { z } from 'zod';
 import { Action, Card, Copy, Field, ReadState, Screen } from '@/components/ui';
 import { ApiFailure, api, useResource } from '@/lib/api';
 import { categories, creation, euros, success } from '@/lib/contracts';
-import { selectedOffer } from '@/lib/mission-offers';
+import { acceptRefusal, selectedOffer } from '@/lib/mission-offers';
 import { useSession } from '@/lib/session';
 import { OfferPhotoGallery } from '@/components/offer-photos';
 
@@ -31,9 +32,8 @@ export default function Offer() {
         router.replace({ pathname: '/dossier/[id]', params: { id } });
       }
     } catch (issue) {
-      // Mission prise entre-temps (attribution unique côté serveur) : le refus est expliqué, sans laisser croire à un problème de droits.
-      const taken = !decline && issue instanceof ApiFailure && [403,404,409].includes(issue.status);
-      setError(taken && issue.status !== 403 ? 'Cette mission n’est plus disponible : elle a été attribuée à un autre artisan ou retirée. Aucune attribution n’a été enregistrée pour vous.' : issue instanceof Error ? issue.message : 'Action indisponible.');
+      // Le serveur dit pourquoi : mission déjà prise, nombre de missions en cours atteint…
+      setError(!(issue instanceof Error) ? 'Action indisponible.' : decline ? issue.message : acceptRefusal(issue instanceof ApiFailure ? issue.status : undefined, issue.message));
       if (issue instanceof ApiFailure && [401,403,404,409].includes(issue.status)) state.reload();
     } finally { lock.current = false; setBusy(false); }
   }
@@ -59,7 +59,9 @@ export default function Offer() {
         <Action disabled={busy || !reason.trim()} label="Confirmer le refus" onPress={() => void submit(true)} />
         <Action disabled={busy} secondary label="Retour à l’offre" onPress={() => setDeclining(false)} />
       </Card> : <>
-        <Action disabled={busy} label={busy ? 'Attribution…' : 'Accepter la mission'} onPress={() => void submit(false)} />
+        <Action disabled={busy} label={busy ? 'Attribution…' : 'Accepter la mission'} onPress={() => Alert.alert('Accepter cette mission ?', 'Le dossier vous est attribué tout de suite et le client est prévenu. Il compte dans vos missions en cours.', [
+          { text: 'Revenir', style: 'cancel' }, { text: 'Accepter la mission', onPress: () => void submit(false) },
+        ])} />
         <Action disabled={busy} secondary label="Refuser cette offre" onPress={() => setDeclining(true)} />
       </>}
     </>}

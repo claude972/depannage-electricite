@@ -22,7 +22,7 @@ export function usePalette() {
   const connected = section === '(espace)' || section === 'notifications' || section === 'notification-preferences' || section === 'adresses' || section === 'mes-donnees' || section === 'planning' || section === 'versements' || section === 'rayon' || section === 'demande' || section === 'dossier' || section === 'offre' || section === 'organisation' || section === 'site' || section === 'annuaire' || section === 'contrat' || section === 'approbation';
   return connected && scheme === 'dark' ? darkPalette : publicPalette;
 }
-type ScreenScrollProps = Pick<ScrollViewProps, 'onContentSizeChange' | 'onScrollBeginDrag' | 'onScrollEndDrag' | 'onMomentumScrollEnd'>;
+type ScreenScrollProps = Pick<ScrollViewProps, 'onLayout' | 'onScroll' | 'scrollEventThrottle' | 'onContentSizeChange' | 'onScrollBeginDrag' | 'onScrollEndDrag' | 'onMomentumScrollEnd'>;
 export function Screen({ children, top=false, footer, scrollRef, refreshing=false, onRefresh, scrollProps }: PropsWithChildren<{ top?: boolean; footer?: ReactNode; scrollRef?: Ref<ScrollViewInstance>; refreshing?: boolean; onRefresh?: () => void; scrollProps?: ScreenScrollProps }>) {
   const palette = usePalette();
   const [section] = useSegments();
