@@ -194,5 +194,5 @@ test("wiring: admin-warranty mounts the editor (identity-keyed) next to the pane
   assert.match(admin, /<WarrantyCorrectivePanel\s+key=\{`corrective\|[^`]*\$\{warrantyEpoch\}[^`]*`\}/);
   const client = readFileSync("components/role/client-space.tsx", "utf8");
   assert.doesNotMatch(client, /garantie d’un an/);
-  assert.match(client, /Les conditions publiées figurent dans l’aide publique, section « Garantie »/);
+  assert.match(client, /Les conditions de garantie sont celles publiées dans l’aide publique, rubrique Garantie\. Tant qu’aucune n’est publiée, aucune demande de garantie ne peut être déposée\./);
 });

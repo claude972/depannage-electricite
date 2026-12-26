@@ -77,13 +77,13 @@ test("lecture publique : SIRET cohérent accepté, SIRET d’un autre SIREN refu
 test("mentions légales : la ligne SIRET n’existe qu’une fois publiée, jamais « à renseigner »", () => {
   const withSiret = text(page("legal", published({ ...PROFILE, siret: SIRET })));
   assert.match(withSiret, new RegExp(`Numéro SIRET de l’établissement : ${SIRET}`));
-  assert.ok(withSiret.indexOf("Numéro SIRET de l’établissement") > withSiret.indexOf("Numéro SIREN et numéro de TVA : 000000000"), "sous la ligne SIREN");
+  assert.ok(withSiret.indexOf("Numéro SIRET de l’établissement") > withSiret.indexOf("Numéro SIREN : 000000000"), "sous la ligne SIREN");
   assert.ok(withSiret.indexOf("Numéro SIRET de l’établissement") < withSiret.indexOf("Directeur ou directrice de la publication"), "dans le bloc Éditeur");
   // Rien de publié : le SIRET validé par le propriétaire (shared/commercial-facts.ts) accompagne son SIREN, jamais « à renseigner ».
   for (const state of [{ phase: "ready", published: null }, { phase: "error", published: null }, { phase: "loading", published: null }]) {
     const legal = text(page("legal", state));
-    assert.ok(legal.includes(`Numéro SIREN et numéro de TVA : ${VALIDATED_OPERATOR.siren} Numéro SIRET de l’établissement : ${VALIDATED_OPERATOR.siret} `), `${state.phase} : SIRET validé sous son SIREN`);
-    assert.doesNotMatch(legal, /SIRET de l’établissement : À renseigner/, `${state.phase} : aucune ligne SIRET en attente`);
+    assert.ok(legal.includes(`Numéro SIREN : ${VALIDATED_OPERATOR.siren} Numéro SIRET de l’établissement : ${VALIDATED_OPERATOR.siret} `), `${state.phase} : SIRET validé sous son SIREN`);
+    assert.doesNotMatch(legal, /numéro SIRET de l’établissement/, `${state.phase} : aucune ligne SIRET en attente`);
   }
   assert.ok(VALIDATED_OPERATOR.siret.startsWith(VALIDATED_OPERATOR.siren), "le SIRET validé prolonge le SIREN validé");
   // Un profil publié sans SIRET n’affiche pas le SIRET d’une autre entité (il doit prolonger le SIREN publié).

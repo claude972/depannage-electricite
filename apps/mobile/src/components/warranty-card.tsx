@@ -35,7 +35,7 @@ export function WarrantyCard({ id, token, actor }: { id: string; token: string; 
   const data = read.data;
   return <Card>
     <Copy kind="subtitle">Suivi après intervention</Copy>
-    <Copy kind="muted">{WARRANTY_SUMMARY} Les conditions publiées figurent dans l’aide.</Copy>
+    <Copy kind="muted">{WARRANTY_SUMMARY}</Copy>
     <ReadState loading={read.loading && !data} error={read.error} onRetry={read.reload} />
     {data?.cases.map(item => <View key={item.id} style={{ gap: 4 }}>
       <Copy kind="label">{states[item.status]} · {day(item.created_at)}</Copy>

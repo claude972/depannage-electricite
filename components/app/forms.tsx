@@ -1721,7 +1721,6 @@ export function AuthForm({
   onMode,
   busy,
   onSubmit,
-  onDemo,
   initial,
   initialRole,
 }: {
@@ -1738,7 +1737,6 @@ export function AuthForm({
     last_name?: string;
     phone?: string;
   }) => Promise<void>;
-  onDemo: () => void;
   /** Prefill from the service booking flow (email, name and phone typed there); never a
    *  password, and a full name is never split into first / last name. */
   initial?: { email?: string; first_name?: string; last_name?: string; phone?: string };
@@ -1764,23 +1762,6 @@ export function AuthForm({
   }, []);
   return (
     <div className="auth-layout">
-      <section className="auth-copy">
-        <span className="auth-mark">
-          <Icon name="bolt" size={52} />
-        </span>
-        <h1>
-          Votre intervention,
-          <br />
-          en toute clarté.
-        </h1>
-        <p>
-          Retrouvez vos demandes, vos devis et vos échanges dans un même espace.
-        </p>
-        <button className="text-button" onClick={onDemo}>
-          Explorer sans créer de compte
-          <Icon name="arrow" size={16} />
-        </button>
-      </section>
       <form
         className="panel auth-form"
         onSubmit={(e) => {
@@ -1799,7 +1780,7 @@ export function AuthForm({
           void onSubmit({ email, password, full_name: "", role });
         }}
       >
-        <h2 ref={formTitle} tabIndex={-1}>
+        <h1 ref={formTitle} tabIndex={-1}>
           {mode === "login"
             ? "Connexion"
             : mode === "signup"
@@ -1807,7 +1788,7 @@ export function AuthForm({
               : mode === "confirm"
                 ? "Recevoir un nouveau lien"
                 : "Réinitialiser mon mot de passe"}
-        </h2>
+        </h1>
         <p>
           {mode === "login"
             ? "Ravi de vous retrouver."
@@ -3556,8 +3537,7 @@ function WarrantyPanelBody({ interventionId, demo, role, context, ownerId, fetch
         <Icon name="shield" />
       </div>
       <p className="warranty-intro">
-        {WARRANTY_SUMMARY} Les conditions publiées figurent dans l’aide,
-        rubrique Garantie. Une demande se dépose depuis le dossier d’une
+        {WARRANTY_SUMMARY} Une demande se dépose depuis le dossier d’une
         intervention terminée.
       </p>
       {error && (

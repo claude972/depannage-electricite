@@ -7,7 +7,7 @@
 import { createContext, useContext, useEffect, useState, type ReactNode } from "react";
 import type { PublicSession } from "../app/session-types";
 import type { Category, Role, View } from "../app/types";
-import { Alerts, PageTitle, Unavailable } from "../app/ui";
+import { Alerts, PageTitle } from "../app/ui";
 import { AuthForm, RequestForm } from "../app/forms";
 import { Icon } from "../app/icons";
 import { InstallPanel } from "../app/install-panel";
@@ -33,7 +33,7 @@ import viewStyles from "./public-views.module.css";
 const PUBLIC_VIEWS: View[] = ["home", "new", "auth", "help", "pricing", "join", "join-organization", "demo", "about", "privacy", "legal"];
 
 // The PUBLISHED operator profile (never the draft) feeds the informational pages; while it loads,
-// fails or is not published, every field keeps « À renseigner par l’exploitant ».
+// fails or is not published, the missing fields are listed as « en cours de publication ».
 const OperatorContext = createContext<PublicProfileState | null>(null);
 // "join" reads the published network terms (PUB-07); nothing else is derived from it there.
 const OPERATOR_VIEWS: View[] = ["help", "pricing", "about", "privacy", "legal", "join"];
@@ -41,14 +41,12 @@ type Source = {
   fields: OperatorField[]; optional?: OperatorField[]; join?: string; /** Owner-validated fact with no profile field. */ fixed?: string;
   /** Once a profile is PUBLISHED: fields shown instead when `fields` (optional in the profile) are absent. */
   fallback?: OperatorField[];
-  /** Once a profile is PUBLISHED: sentence added when none of the `optional` fields is published. */
-  optionalAbsent?: string;
   /** Once a profile is PUBLISHED: the row is not listed (its content, if any, has its own block). */
   hiddenOncePublished?: boolean;
   /** Once a profile is PUBLISHED: the row is listed only when its (non-mandatory) value is published. */
   omittedWhenAbsent?: boolean;
 };
-/** A profile is published: it is the only source, and nothing is « à renseigner » any more — an
+/** A profile is published: it is the only source, and nothing is pending any more — an
  *  optional rubric the operator left out is either omitted or said to be « non publiée ». */
 const isPublished = (state: PublicProfileState | null | undefined): boolean => state?.phase === "ready" && state.published !== null;
 /** Published value for a field label, or null ⇒ pending. Required parts must all be published. */
@@ -59,12 +57,7 @@ function sourced(state: PublicProfileState | null, source: Source | undefined): 
   if (parts.some((p) => p === null) && source.fallback && isPublished(state)) parts = source.fallback.map((f) => publishedValue(state, f));
   if (parts.some((p) => p === null)) return null;
   const extra = (source.optional ?? []).map((f) => publishedValue(state, f)).filter((v): v is string => v !== null);
-  const value = [...(parts as string[]), ...extra].join(source.join ?? ", ");
-  return source.optionalAbsent && !extra.length && isPublished(state) ? `${value} (${source.optionalAbsent})` : value;
-}
-/** Pending notices only while nothing is published (a publication carries every minimum field). */
-function WhenUnpublished({ children }: { children: ReactNode }) {
-  return isPublished(useContext(OperatorContext)) ? null : <>{children}</>;
+  return [...(parts as string[]), ...extra].join(source.join ?? ", ");
 }
 function PublishedStamp() {
   const stamp = publishedStamp(useContext(OperatorContext));
@@ -156,7 +149,7 @@ export function PublicSite({ session, operatorProfile, supportWhatsAppPhone, sho
         <div className={formStyles.wrap}>
           {themedAlerts}
           <div className={formStyles.authSkin} data-public-skin="auth">
-            <AuthView session={session} initialRole={signupAs ?? undefined} />
+            <AuthView session={session} initialRole={signupAs ?? (session.param === "signup-artisan" ? "artisan" : undefined)} />
           </div>
         </div>
       </PublicChrome>
@@ -195,11 +188,12 @@ export function PublicSite({ session, operatorProfile, supportWhatsAppPhone, sho
   );
 }
 
-// ---- Real routes (/mentions-legales, /a-propos, /confidentialite and their aliases) -----------
-// PUB-08 / PUB-09: the same views as `/#legal`, `/#about` and `/#privacy`, mounted outside the
+// ---- Real routes (/mentions-legales, /a-propos, /confidentialite and their aliases, /aide,
+// /tarifs, /rejoindre) -----------
+// PUB-08 / PUB-09: the same views as `/#legal`, `/#about`, `/#help`…, mounted outside the
 // hash application so that the address itself answers (direct link, reload, no 404). No session:
 // every action leaves for the application (`/#…`) or for another real route.
-export const INFO_ROUTES = { about: "/a-propos", privacy: "/confidentialite", legal: "/mentions-legales" } as const;
+export const INFO_ROUTES = { about: "/a-propos", privacy: "/confidentialite", legal: "/mentions-legales", help: "/aide", pricing: "/tarifs", join: "/rejoindre" } as const;
 export type PublicInfoView = keyof typeof INFO_ROUTES;
 export const infoRouteHref = (view: HomeTargetView): string => (view in INFO_ROUTES ? INFO_ROUTES[view as PublicInfoView] : serviceChromeHref({ type: "view", view }));
 export function PublicInfoPage({ view, operatorProfile }: { view: PublicInfoView; /** Tests only. */ operatorProfile?: PublicProfileState }) {
@@ -218,6 +212,12 @@ export function PublicInfoPage({ view, operatorProfile }: { view: PublicInfoView
               <AboutView onNew={() => handlers.onNew()} onJoin={() => handlers.onNavigate("join")} onLogin={handlers.onLogin} />
             ) : view === "privacy" ? (
               <PrivacyView onHome={home} onLogin={handlers.onLogin} />
+            ) : view === "help" ? (
+              <HelpView onNew={() => handlers.onNew()} onLogin={handlers.onLogin} />
+            ) : view === "pricing" ? (
+              <PricingView onNew={() => handlers.onNew()} />
+            ) : view === "join" ? (
+              <JoinView onSignup={() => go("/#auth/signup-artisan")} onDemo={() => go("/#demo/artisan")} />
             ) : (
               <LegalView onHome={home} />
             )}
@@ -227,7 +227,7 @@ export function PublicInfoPage({ view, operatorProfile }: { view: PublicInfoView
     </PublicChrome>
   );
 }
-/** E79: an outage is never presented as « À renseigner par l’exploitant ». */
+/** E79: an outage is never presented as « en cours de publication ». */
 function OperatorProfileError({ onRetry }: { onRetry: () => void }) {
   return (
     <div className="alert error" role="alert" data-operator-profile-error="">
@@ -309,7 +309,7 @@ function AuthView({ session, initialRole }: { session: PublicSession; initialRol
           <span>Votre demande est conservée dans cet onglet : vous la relirez et confirmerez son envoi après connexion.</span>
         </div>
       )}
-      <AuthForm mode={session.authMode} onMode={(mode) => { session.setError(""); session.setNotice(""); session.setAuthMode(mode); }} busy={session.busy} onSubmit={async (values) => { if (session.authMode === "signup") await session.signUp(values); else if (session.authMode === "reset") await session.resetPassword(values.email); else if (session.authMode === "confirm") await session.resendConfirmation(values.email); else await session.signIn(values.email, values.password); }} onDemo={() => session.startDemo("client")} initial={session.booking?.contact ? { email: session.booking.contact.email, first_name: session.booking.contact.first_name, last_name: session.booking.contact.last_name, phone: session.booking.contact.phone } : session.pendingDraft?.contact_phone ? { phone: session.pendingDraft.contact_phone } : undefined} key={initialRole ?? "client"} initialRole={initialRole} />
+      <AuthForm mode={session.authMode} onMode={(mode) => { session.setError(""); session.setNotice(""); session.setAuthMode(mode); }} busy={session.busy} onSubmit={async (values) => { if (session.authMode === "signup") await session.signUp(values); else if (session.authMode === "reset") await session.resetPassword(values.email); else if (session.authMode === "confirm") await session.resendConfirmation(values.email); else await session.signIn(values.email, values.password); }} initial={session.booking?.contact ? { email: session.booking.contact.email, first_name: session.booking.contact.first_name, last_name: session.booking.contact.last_name, phone: session.booking.contact.phone } : session.pendingDraft?.contact_phone ? { phone: session.pendingDraft.contact_phone } : undefined} key={initialRole ?? "client"} initialRole={initialRole} />
     </div>
   );
 }
@@ -325,7 +325,7 @@ const CONTACT_SOURCES: Record<string, { field: OperatorField; href: (v: string) 
 };
 const CONTACT_UNPUBLISHED: Record<string, string> = {
   "Adresse e-mail de contact": "Aucune adresse e-mail de contact n’est publiée par l’exploitant.",
-  "Téléphone": "Aucun numéro de téléphone n’est publié par l’exploitant. Cette version ne fournit pas de ligne d’urgence.",
+  "Téléphone": "Aucun numéro de téléphone n’est publié par l’exploitant.",
 };
 function ContactBlock({ onLogin, headingId }: { onLogin: () => void; headingId: string }) {
   const operator = useContext(OperatorContext);
@@ -342,10 +342,10 @@ function ContactBlock({ onLogin, headingId }: { onLogin: () => void; headingId: 
           return (
             <div key={c.label} data-contact-channel={value ? "available" : unpublished ? "unpublished" : c.state}>
               <dt>{c.label} :</dt>
-              <dd>
+              <dd data-pending={c.state === "pending" && !value && !unpublished ? "" : undefined}>
                 {src && value ? <a href={src.href(value)} data-operator-value={src.field}>{value}</a>
                   : unpublished ? CONTACT_UNPUBLISHED[c.label]
-                  : c.state === "pending" ? <><strong>{PENDING}</strong> — {c.text}</> : c.text}
+                  : c.text}
               </dd>
             </div>
           );
@@ -365,7 +365,7 @@ function PrivacyText({ field, title }: { field: "privacy_retention" | "privacy_n
       <h3>{title}</h3>
       {value ? paragraphs(value).map((p, i) => <p key={i} style={{ whiteSpace: "pre-line" }}>{p}</p>)
         // Optional rubric left out of a published profile: stated as such, not as a pending field.
-        : <p>{isPublished(operator) ? "Non précisées dans les informations publiées par l’exploitant." : PENDING}</p>}
+        : <p>{isPublished(operator) ? "Non précisées dans les informations publiées par l’exploitant." : `${PENDING}.`}</p>}
     </div>
   );
 }
@@ -393,11 +393,11 @@ function NetworkTerms() {
     );
   return <PublishedBlock field="network_terms" title="Conditions du réseau publiées par l’exploitant" headingId="join-network-terms" />;
 }
-/** Full published privacy notice, or the existing honest placeholder while it is not published. */
+/** Full published privacy notice, or one honest sentence while it is not published. */
 function PrivacyNotice() {
   const value = publishedValue(useContext(OperatorContext), "privacy_notice");
   if (!value)
-    return <Unavailable title="Politique complète, contact DPO et préférences : à publier avant ouverture" reason="Les modalités d’accès, de rectification et de suppression, la durée de conservation, le contact du délégué à la protection des données et les préférences de confidentialité seront publiés avant l’ouverture commerciale." blocker="PUB-10" />;
+    return <p data-privacy-text="privacy_notice">La politique de confidentialité complète est en cours de publication. En attendant, connectez-vous et ouvrez « Mes données » depuis votre profil pour télécharger vos données ou demander leur effacement.</p>;
   return (
     <div className={styles.legalFields} data-privacy-text="privacy_notice" data-published="">
       <h3>Politique de confidentialité de l’exploitant</h3>
@@ -406,17 +406,28 @@ function PrivacyNotice() {
   );
 }
 
+/** Published or validated values one per row; the missing ones named once, in a single sentence. */
 function PendingFields({ fields, label, sources = {} }: { fields: string[]; label: string; sources?: Record<string, Source> }) {
   const operator = useContext(OperatorContext);
+  const rows = fields
+    .map((field) => ({ field, value: sourced(operator, sources[field]) }))
+    .filter(({ field, value }) => !(isPublished(operator) && (sources[field]?.hiddenOncePublished || (sources[field]?.omittedWhenAbsent && value === null))));
+  const shown = rows.filter((row) => row.value !== null);
+  const missing = rows.filter((row) => row.value === null).map((row) => row.field.charAt(0).toLowerCase() + row.field.slice(1));
   return (
-    <dl className={styles.legalFields} aria-label={label} data-pending-fields="">
-      {fields.filter((field) => !(isPublished(operator) && (sources[field]?.hiddenOncePublished || (sources[field]?.omittedWhenAbsent && sourced(operator, sources[field]) === null)))).map((field) => (
-        <div key={field}>
-          <dt>{field} :</dt>
-          <dd>{sourced(operator, sources[field]) ?? PENDING}</dd>
-        </div>
-      ))}
-    </dl>
+    <>
+      {shown.length > 0 && (
+        <dl className={styles.legalFields} aria-label={label} data-pending-fields="">
+          {shown.map(({ field, value }) => (
+            <div key={field}>
+              <dt>{field === SIREN_ROW && publishedValue(operator, "vat_number") === null ? "Numéro SIREN" : field} :</dt>
+              <dd>{value}</dd>
+            </div>
+          ))}
+        </dl>
+      )}
+      {missing.length > 0 && <p className={styles.footnote} data-pending="">{PENDING} : {missing.join(", ")}.</p>}
+    </>
   );
 }
 
@@ -633,7 +644,7 @@ function AboutView({ onNew, onJoin, onLogin }: { onNew: () => void; onJoin: () =
         <div className={styles.heroInner}>
           <div className={styles.heroCopy}>
             <h1 id="about-title" className={styles.title}>À propos de l’application</h1>
-            <p>Une application de dépannage électrique en Martinique. Cette page décrit ce qu’elle fait, pas plus.</p>
+            <p>Une application de dépannage électrique en Martinique : ce qu’elle vous permet de faire et qui l’exploite.</p>
           </div>
         </div>
       </section>
@@ -683,9 +694,6 @@ function AboutView({ onNew, onJoin, onLogin }: { onNew: () => void; onJoin: () =
           }}
         />
         <PublishedStamp />
-        <WhenUnpublished>
-          <Unavailable title="Équipe et coordonnées de contact à renseigner" reason="L’identité de l’exploitant est publiée ci-dessus. La présentation de l’équipe, l’adresse e-mail et le téléphone seront ajoutés par l’exploitant ; aucune information de substitution n’est affichée." blocker="PUB-09" />
-        </WhenUnpublished>
       </section>
       <div className={styles.narrowBlock}>
         <ContactBlock onLogin={onLogin} headingId="about-contact" />
@@ -712,7 +720,7 @@ function PrivacyView({ onHome, onLogin }: { onHome: () => void; onLogin: () => v
     <div className={`${styles.page} ${styles.document}`}>
       <Crumb onHome={onHome} current="Confidentialité" />
       <h1 className={styles.title}>Confidentialité</h1>
-      <p className={styles.subtitle}>Ce que l’application enregistre aujourd’hui, où, et ce qui reste à publier. Cette page décrit le produit réel ; la politique complète sera publiée avant l’ouverture commerciale.</p>
+      <p className={styles.subtitle}>Les données enregistrées par l’application, les services qui les reçoivent, vos réglages et vos droits.</p>
       <section className={styles.docSection} aria-labelledby="privacy-data">
         <h2 id="privacy-data">{numbered(0, sections[0])}</h2>
         <ul className={styles.docList}>
@@ -731,11 +739,11 @@ function PrivacyView({ onHome, onLogin }: { onHome: () => void; onLogin: () => v
       </section>
       <section className={styles.docSection} aria-labelledby="privacy-demo">
         <h2 id="privacy-demo">{numbered(2, sections[2])}</h2>
-        <p>La démonstration n’envoie rien à un serveur : ses exemples et vos modifications sont conservés uniquement dans ce navigateur (localStorage). Pour les effacer, utilisez le bouton « Réinitialiser » du bandeau de démonstration, ou supprimez les données de site de ce navigateur.</p>
+        <p>La démonstration n’envoie rien à un serveur : ses exemples et vos modifications sont conservés uniquement dans ce navigateur. Pour les effacer, utilisez le bouton « Réinitialiser » du bandeau de démonstration, ou supprimez les données de site de ce navigateur.</p>
       </section>
       <section className={styles.docSection} aria-labelledby="privacy-trackers">
         <h2 id="privacy-trackers">{numbered(3, sections[3])}</h2>
-        <p>Cette version ne contient aucun traceur publicitaire ni outil de mesure d’audience. Un brouillon de demande non envoyé peut être conservé localement dans votre navigateur jusqu’à votre connexion.</p>
+        <p>L’application ne contient aucun traceur publicitaire ni outil de mesure d’audience. Un brouillon de demande non envoyé peut être conservé localement dans votre navigateur jusqu’à votre connexion.</p>
       </section>
       <section className={styles.docSection} aria-labelledby="privacy-controls" data-privacy-controls="">
         <h2 id="privacy-controls">{numbered(4, sections[4])}</h2>
@@ -769,12 +777,12 @@ function PrivacyView({ onHome, onLogin }: { onHome: () => void; onLogin: () => v
 // ---- Legal notice (M63) ----------------------------------------------------------------------
 // The SIRET is optional: its row exists only once published (never as a pending field).
 const SIRET_ROW = "Numéro SIRET de l’établissement";
-const SIRET_AFTER = "Numéro SIREN et numéro de TVA";
+const SIREN_ROW = "Numéro SIREN et numéro de TVA";
 const LEGAL_SOURCES: Record<string, Record<string, Source>> = {
   "Éditeur": {
     "Raison sociale et forme juridique": { fields: ["legal_name", "legal_form"] },
     "Adresse du siège": { fields: ["hq_address"] },
-    "Numéro SIREN et numéro de TVA": { fields: ["siren"], optional: ["vat_number"], join: " · TVA ", optionalAbsent: "aucun numéro de TVA publié par l’exploitant" },
+    "Numéro SIREN et numéro de TVA": { fields: ["siren"], optional: ["vat_number"], join: " · TVA " },
     "Immatriculation": { fields: [], fixed: OPERATOR_REGISTRATION },
     [SIRET_ROW]: { fields: ["siret"] },
     "Directeur ou directrice de la publication": { fields: ["publication_director"] },
@@ -801,13 +809,13 @@ function LegalView({ onHome }: { onHome: () => void }) {
   const siretPublished = publishedValue(useContext(OperatorContext), "siret") !== null;
   const operator = useContext(OperatorContext);
   const adminPublished = operator?.phase === "ready" && operator.published !== null;
-  const rows = (fields: string[]) => (siretPublished ? fields.flatMap((field) => (field === SIRET_AFTER ? [field, SIRET_ROW] : [field])) : fields)
+  const rows = (fields: string[]) => (siretPublished ? fields.flatMap((field) => (field === SIREN_ROW ? [field, SIRET_ROW] : [field])) : fields)
     .filter((field) => !(adminPublished && field === "Immatriculation"));
   return (
     <div className={`${styles.page} ${styles.document}`}>
       <Crumb onHome={onHome} current="Mentions légales" />
       <h1 className={styles.title}>Mentions légales</h1>
-      <p className={styles.subtitle}>Identité de l’exploitant de la plateforme.{adminPublished ? "" : " Les rubriques encore signalées « à renseigner » seront complétées par l’exploitant."}</p>
+      <p className={styles.subtitle}>Identité de l’exploitant de la plateforme.</p>
       {LEGAL_SECTIONS.map((section, index) => (
         <section key={section.title} className={styles.docSection} aria-labelledby={`legal-section-${index}`}>
           <h2 id={`legal-section-${index}`}>{numbered(index, section.title)}</h2>
@@ -816,9 +824,6 @@ function LegalView({ onHome }: { onHome: () => void }) {
       ))}
       <PublishedStamp />
       <p className={styles.footnote} data-app-version="">{releaseLabel()}</p>
-      <WhenUnpublished>
-        <Unavailable title="Mentions légales à compléter" reason="L’identité de l’exploitant est publiée. L’adresse de contact, l’hébergeur, le numéro de TVA et le titulaire des droits restent à renseigner par l’exploitant ; aucune valeur de substitution n’est affichée." blocker="PUB-08" />
-      </WhenUnpublished>
     </div>
   );
 }
@@ -835,7 +840,7 @@ function JoinOrganizationView({ session }: { session: PublicSession }) {
       <h1 id="join-org-title">Invitation à rejoindre une organisation</h1>
       {valid ? (
         <>
-          <p>Un propriétaire d’organisation vous a transmis ce lien. Connectez-vous avec l’adresse email qui a reçu l’invitation : elle sera acceptée automatiquement après la connexion, puis l’organisation apparaîtra dans votre espace.</p>
+          <p>Un propriétaire d’organisation vous a transmis ce lien. Connectez-vous avec l’adresse e-mail qui a reçu l’invitation : elle sera acceptée automatiquement après la connexion, puis l’organisation apparaîtra dans votre espace.</p>
           <p>Le code n’est valable qu’une fois, pour l’adresse invitée, jusqu’à sa date d’expiration fixée par le propriétaire.</p>
           <div className={styles.inviteActions}>
             <button type="button" className="button primary" onClick={() => session.keepInvitation(session.param)}>Se connecter pour accepter</button>

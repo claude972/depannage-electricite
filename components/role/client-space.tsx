@@ -173,7 +173,7 @@ const FAQ: [string, string][] = [
   ],
   [
     "Que couvre la garantie ?",
-    "La garantie est portée par la plateforme : satisfaction, ré-intervention ou remboursement. Les conditions publiées figurent dans l’aide publique, section « Garantie ».",
+    "Les conditions de garantie sont celles publiées dans l’aide publique, rubrique Garantie. Tant qu’aucune n’est publiée, aucune demande de garantie ne peut être déposée.",
   ],
   [
     "Puis-je gérer plusieurs établissements ?",

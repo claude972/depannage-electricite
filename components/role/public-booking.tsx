@@ -429,7 +429,7 @@ export function BookingWizard({
                     {errors.slot && <small className={styles.error} role="alert">{errors.slot}</small>}
                   </fieldset>
                 )}
-                <Field label={REQUEST_DESCRIPTION_LABEL} hint="Ce que vous constatez. N’indiquez ici ni nom, ni téléphone, ni email.">
+                <Field label={REQUEST_DESCRIPTION_LABEL} hint="Ce que vous constatez. N’indiquez ici ni nom, ni téléphone, ni e-mail.">
                   <textarea value={state.notes} maxLength={1500} rows={4} onChange={(e) => set({ notes: e.target.value })} />
                 </Field>
                 <Field label={REQUEST_PHOTO_LABEL} hint="JPEG, PNG ou WebP, 4 Mo maximum. La photo est envoyée dans le dossier privé après confirmation." error={photoError || undefined}>

@@ -41,6 +41,9 @@ const withoutValidated = (view: string, t: string) => (VALIDATED_ON[view] ?? [])
 // Invented identifiers / contacts: SIREN (9) / SIRET (14) digit runs, emails, French phones, VAT ids, prices with « € » outside the indicative table.
 const INVENTED = [/\b\d{3}\s?\d{3}\s?\d{3}(?:\s?\d{5})?\b/, /[\w.+-]+@[\w-]+\.[a-z]{2,}/i, /\b0[1-9](?:[ .-]?\d{2}){4}\b/, /\+33\s?\d/, /\bFR\s?\d{2}\s?\d{9}\b/, /\b\d{2,5}\s?(?:rue|avenue|boulevard|bd|chemin)\b/i];
 
+/** Missing fields are named once per section: « Informations en cours de publication : adresse de contact, … ». */
+const pendingFields = (html: string) => [...html.matchAll(/data-pending="">([^<]*)<\/p>/g)].map((x) => x[1]).filter((x) => x.startsWith(`${PENDING} : `)).join(" ");
+
 test("aucune valeur légale ou commerciale inventée sur les pages publiques", () => {
   for (const view of VIEWS) {
     const t = withoutValidated(view, text(page(view)));
@@ -65,7 +68,7 @@ test("valeurs validées par le propriétaire affichées sur les pages prévues (
   const legal = text(page("legal"));
   assert.match(legal, new RegExp(`Raison sociale et forme juridique : ${V.legal_name}, ${V.legal_form} `));
   assert.ok(legal.includes(`Adresse du siège : ${V.hq_address} `));
-  assert.ok(legal.includes(`Numéro SIREN et numéro de TVA : ${V.siren} `), "SIREN alone: no VAT number is validated");
+  assert.ok(legal.includes(`Numéro SIREN : ${V.siren} `), "SIREN alone: no VAT number is validated");
   assert.ok(legal.includes(`Numéro SIRET de l’établissement : ${V.siret} `));
   assert.ok(legal.includes(`Immatriculation : ${OPERATOR_REGISTRATION} `));
   assert.ok(legal.includes(`Directeur ou directrice de la publication : ${V.publication_director} `));
@@ -93,13 +96,16 @@ test("états en attente explicites : exploitant (PUB-09), mentions (PUB-08), tar
   assert.ok(about.includes(`Personnes responsables : ${V.publication_director} `));
   assert.ok(about.includes(`Zone d’intervention couverte : ${V.service_area} `));
   // Not validated: team and contact details stay pending.
-  for (const f of ["Équipe", "Coordonnées de contact"]) assert.match(about, new RegExp(`${f} : ${PENDING}`));
-  assert.match(about, /Équipe et coordonnées de contact à renseigner/);
+  assert.equal(pendingFields(page("about")), `${PENDING} : équipe, coordonnées de contact.`);
   const legal = text(page("legal"));
   // Not validated: contact address, host (name, address, contact), rights holder; no VAT number either.
-  for (const f of ["Adresse de contact", "Nom de l’hébergeur", "Adresse", "Coordonnées de contact", "Titulaire des droits sur le nom, le logo et les contenus", "Contact pour l’exercice des droits"]) assert.match(legal, new RegExp(`${f} : ${PENDING}`), f);
+  assert.equal(pendingFields(page("legal")), [
+    "adresse de contact", "nom de l’hébergeur, adresse, coordonnées de contact",
+    "titulaire des droits sur le nom, le logo et les contenus", "contact pour l’exercice des droits",
+  ].map((f) => `${PENDING} : ${f}.`).join(" "));
   assert.doesNotMatch(legal, /· TVA/, "no VAT number shown");
-  assert.match(legal, /Mentions légales à compléter/);
+  // Said once, without the vocabulary of the project.
+  for (const view of VIEWS) assert.doesNotMatch(text(page(view)), /à renseigner|à compléter|cette version|localStorage|ouverture commerciale|pas plus/i, view);
   const pricing = text(page("pricing"));
   // The pricing rules are validated; nothing on that page is pending any more, and no travel fee is quoted.
   assert.ok(!pricing.includes(PENDING));
@@ -107,7 +113,7 @@ test("états en attente explicites : exploitant (PUB-09), mentions (PUB-08), tar
   assert.match(pricing, /le déplacement est détaillé sur le devis/);
   const privacy = text(page("privacy"));
   assert.ok(privacy.includes(`Responsable du traitement : ${V.privacy_controller} `));
-  assert.match(privacy, new RegExp(`Contact pour l’exercice des droits \\(accès, rectification, suppression\\) : ${PENDING}`));
+  assert.equal(pendingFields(page("privacy")), `${PENDING} : contact pour l’exercice des droits (accès, rectification, suppression).`);
 });
 
 test("contact (PUB-04) : canaux réels seulement, aucun faux formulaire d’envoi ; le rappel n’est décrit que par son formulaire vivant", () => {
@@ -117,8 +123,8 @@ test("contact (PUB-04) : canaux réels seulement, aucun faux formulaire d’envo
     assert.match(html, /data-contact-channel="available"/);
     assert.match(text(html), /Assistance en ligne : Une fois connecté, écrivez à l’assistance depuis votre espace/);
     assert.doesNotMatch(text(html), /Demande de rappel :|aucune demande de rappel n’est enregistrée/, "no static callback state (the live form informs)");
-    assert.match(text(html), new RegExp(`Adresse e-mail de contact : ${PENDING}`));
-    assert.match(text(html), new RegExp(`Téléphone : ${PENDING}`));
+    assert.match(text(html), /Adresse e-mail de contact : En cours de publication\./);
+    assert.match(text(html), /Téléphone : En cours de publication\./);
     const contact = html.slice(html.indexOf("data-public-contact"));
     assert.doesNotMatch(contact.slice(0, contact.indexOf("</section>")), /<form|<input|<textarea|type="submit"|Envoyer/, `${view}: no fake send form`);
   }
@@ -138,13 +144,15 @@ test("confidentialité (PUB-10) : traitements réels, tiers réellement appelés
   assert.match(t, /n’est plus lisible 60 secondes après sa mesure, puis elle est supprimée par une purge automatique du serveur, qui peut intervenir un peu plus tard/);
   assert.doesNotMatch(t, /effacée automatiquement 60 secondes/);
   assert.match(html, /data-privacy-third-parties=""/);
-  for (const name of ["Supabase", "Stripe", "OpenStreetMap \\(fonds de carte\\)", "IGN Géoplateforme"]) assert.match(t, new RegExp(`${name} :`), name);
+  for (const name of ["Hébergement du service", "Service d’envoi des e-mails", "Expo, puis Apple ou Google \\(notifications du téléphone\\)", "Stripe", "OpenStreetMap \\(fonds de carte\\)", "IGN Géoplateforme"]) assert.match(t, new RegExp(`${name} :`), name);
   assert.match(t, /tile\.openstreetmap\.org/);
   assert.match(t, /le point confirmé et le complément sont visibles dans le détail du dossier par le compte client et l’électricien qui lui est actuellement affecté/i);
   assert.match(t, /IGN Géoplateforme : le serveur transmet le texte de la recherche ou les coordonnées du point à situer/);
   assert.match(t, /Le dépôt d’une demande d’effacement ouvre un ticket/);
   assert.match(t, /Demande de rappel : si le formulaire est ouvert, le numéro saisi, le motif choisi et votre accord au rappel/);
-  assert.match(t, /Resend : si les notifications par e-mail sont ouvertes/);
+  assert.doesNotMatch(t, /Supabase|Resend/, "self-hosted: neither is a recipient any more");
+  assert.match(t, /Notifications du téléphone : si vous les activez/);
+  assert.match(t, /Application mobile : Profil → Supprimer mon compte/);
   assert.match(t, /OpenAI : si la préanalyse est ouverte et que vous la demandez/);
   assert.match(t, /déposer une demande d’effacement auprès de l’assistance/);
   assert.match(t, /aucun traceur publicitaire ni outil de mesure d’audience/);

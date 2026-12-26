@@ -2,7 +2,7 @@
 // Elles s’affichent sur les pages publiques (web et mobile) tant que le profil publié depuis
 // l’administration ne fournit pas la même rubrique ; une valeur publiée en administration prévaut.
 // Rien d’autre n’est déduit : les coordonnées de contact, l’hébergeur, le numéro de TVA et le
-// titulaire des droits restent « À renseigner par l’exploitant » jusqu’à leur saisie.
+// titulaire des droits restent « Informations en cours de publication » jusqu’à leur saisie.
 export const COMMERCIAL_FACTS_VALIDATED_ON = "2026-11-21";
 
 /** Identité de l’exploitant (mêmes clés que le profil opérateur publié). */
@@ -44,8 +44,8 @@ export const URGENCY_NOTICE = `Intervention en urgence : majoration de ${URGENCY
 /** Conditions du réseau artisans : seule la commission est arrêtée. */
 export const NETWORK_COMMISSION_TEXT = `Commission de la plateforme : ${PLATFORM_COMMISSION_PERCENT} % du montant de l’intervention réglé sur la plateforme.`;
 
-/** Garantie : portée par la plateforme (satisfaction, ré-intervention, remboursement). */
-export const WARRANTY_SUMMARY = "Garantie de la plateforme : satisfaction, ré-intervention ou remboursement.";
+/** Garantie : phrase vraie que des conditions soient publiées ou non ; rien n’est promis avant leur publication. */
+export const WARRANTY_SUMMARY = "Les conditions de garantie sont celles publiées dans l’aide, rubrique Garantie. Tant qu’aucune n’est publiée, aucune demande de garantie ne peut être déposée.";
 
 export function validatedOperatorValue(field: string): string | null {
   return Object.prototype.hasOwnProperty.call(VALIDATED_OPERATOR, field)

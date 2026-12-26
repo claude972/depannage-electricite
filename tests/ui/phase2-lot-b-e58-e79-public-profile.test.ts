@@ -1,7 +1,7 @@
 // E58 / E79 (registre phase 2) — PUB-08/09/10, ADM-08 : profil public de l’exploitant.
 // E58 : publication retirée ⇒ en naviguant À propos → Mentions légales, la page relit le profil
 //       publié (aucun ancien exploitant affiché).
-// E79 : panne (503) ⇒ un état d’erreur avec reprise, distinct de « À renseigner par l’exploitant ».
+// E79 : panne (503) ⇒ un état d’erreur avec reprise, distinct de « Informations en cours de publication ».
 // Vrai PublicSite monté (StrictMode, Chromium), fetch simulé (aucun réseau).
 import test from "node:test";
 import assert from "node:assert/strict";
