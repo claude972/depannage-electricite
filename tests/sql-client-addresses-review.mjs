@@ -40,7 +40,6 @@ r=await write('client',id,null,values,'save',create);ok(r.version===1,'lost resp
 ok((await db.query('select count(*)::int n from public.client_address_events')).rows[0].n===1,'no audit duplicate');
 ok((await as('client','select count(*)::int n from public.client_addresses')).rows[0].n===1,'own read');
 for(const actor of ['foreign','admin']){ok((await as(actor,'select count(*)::int n from public.client_addresses')).rows[0].n===0,'self-only even '+actor);ok((await as(actor,'select count(*)::int n from public.client_address_events')).rows[0].n===0,'audit self-only even '+actor);await denied(()=>write(actor,id,1,{...values,label:'Foreign'}),'P0002');await denied(()=>write(actor,id,null,values,'save',create),'P0001');}
-await denied(()=>write('client',other,null,values),'23505'); // explicit preferred conflict; no silent replacement
 await denied(()=>write('client',id,null,{...values,label:'Changed replay'},'save',create),'P0001');
 await denied(()=>write('client',other,null,values,'save',create),'P0001');
 for(const v of [{...values,first_name:''},{...values,last_name:'a'.repeat(101)},{...values,label:'bad\ncontrol'},{...values,address:'a'},{...values,city:''},{...values,country_code:'France'},{...values,postal_code:'bad!'},{...values,latitude:91,longitude:0,geo_source:'manual_pin'},{...values,latitude:14,longitude:null,geo_source:'manual_pin'},{...values,latitude:14,longitude:-61,geo_source:null},{...values,latitude:14,longitude:-61,geo_source:'verified_gps'},{...values,latitude:'14',longitude:-61,geo_source:'device_reported'},{...values,is_preferred:'true'},{...values,extra:true}])await denied(()=>write('client',other,null,v),'22023');
@@ -51,6 +50,19 @@ await denied(()=>write('client',id,1,values),'P0001');await denied(()=>write('cl
 const archive=crypto.randomUUID();r=await write('client',id,2,null,'archive',archive);ok(r.archived_at!==null&&!r.is_preferred&&r.version===3,'archive preserves history');r=await write('client',id,2,null,'archive',archive);ok(r.version===3,'archive replay');await denied(()=>write('client',id,3,values),'P0001');
 r=await write('client',other,1,{...geo,is_preferred:true});ok(r.version===2&&r.is_preferred,'explicit new preferred after archive');
 const foreign=await write('foreign',third,null,values);ok(foreign.user_id===ids.foreign&&foreign.is_preferred,'independent preference per user');
+// 20261226113700: another preferred address replaces the previous one of the SAME account, in one command.
+const swap=crypto.randomUUID(),fourth='20000000-0000-4000-8000-000000000004';
+r=await write('foreign',fourth,null,values,'save',swap);ok(r.is_preferred&&r.version===1,'new preferred address accepted while another is preferred');
+let rows=(await db.query('select id,is_preferred p,version v from public.client_addresses where user_id=$1 order by id',[ids.foreign])).rows;
+assert.deepEqual(rows,[{id:third,p:false,v:2},{id:fourth,p:true,v:1}]);checks++;
+r=await write('foreign',fourth,null,values,'save',swap);ok(r.version===1,'lost response replay after the switch');
+await denied(()=>write('foreign',third,1,values),'P0001'); // the replaced address moved by one version
+r=await write('foreign',third,2,values);ok(r.is_preferred&&r.version===3,'preference switched back in one command');
+await denied(()=>write('foreign',fourth,1,{...values,label:'Stale'}),'P0001');
+rows=(await db.query('select id,is_preferred p,version v from public.client_addresses where user_id=$1 order by id',[ids.foreign])).rows;
+assert.deepEqual(rows,[{id:third,p:true,v:3},{id:fourth,p:false,v:2}]);checks++;
+rows=(await db.query('select is_preferred p,version v from public.client_addresses where id=$1',[other])).rows;
+assert.deepEqual(rows,[{p:true,v:2}]);checks++; // the other account keeps its own preference
 // Quota serialization executes under the same profile row lock as preference writes.
 const generated=[];for(let n=0;n<49;n++){const a=crypto.randomUUID();generated.push(a);await write('client',a,null,{...values,label:'QA address '+n,is_preferred:false});}
 ok((await as('client','select count(*)::int n from public.client_addresses where archived_at is null')).rows[0].n===50,'fifty active addresses reached');
