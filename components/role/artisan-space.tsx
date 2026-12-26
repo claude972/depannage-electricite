@@ -98,7 +98,7 @@ import { BookingLocationRows } from "./booking-location-rows";
 import { useDetailPresence } from "./use-detail-presence";
 import { PointReadState } from "./detail-read-view";
 import { ArtisanPlanning } from "../features/planning/artisan-planning";
-import { CONTRACT_MESSAGES } from "../app/api";
+import { CONTRACT_MESSAGES, uploadDocument } from "../app/api";
 import { demoPlanning } from "../../lib/features/planning/demo";
 import { PLANNING_TIME_ZONE } from "../../lib/features/planning/types";
 import { anchorEntryVisible, leafScope, platformEntries } from "./anchors";
@@ -109,7 +109,9 @@ import { artisanSettlementView, type ArtisanSettlementView } from "../app/artisa
 import { AvailableMissionsPanel } from "../features/available-missions/available-missions-panel";
 import { CoverageNotice } from "../features/coverage/coverage-notice";
 import { artisanNotCoveredNotice, codesToCheck } from "../features/coverage/model";
-import type { MissionsOrder } from "../features/available-missions/available-missions-model";
+import { MISSIONS_COPY, type MissionsOrder } from "../features/available-missions/available-missions-model";
+import { SIRET_INVALID_MESSAGE, isValidSiret } from "../../shared/siret";
+import { applicationBlockerLabel, applicationBlockers } from "../../shared/artisan-application";
 import { MissionRadiusPanel } from "../features/mission-radius/mission-radius-panel";
 import { MissionHistoryPanel, historyLabel, type HistoryCounts, type HistoryItem } from "../features/mission-history/mission-history-panel";
 import type { MissionOffer } from "../features/available-missions/available-missions-model";
@@ -141,6 +143,8 @@ import { CredentialReminderPanel } from "../features/operational-reminders/opera
 import { useDossierPoll } from "../app/dossier-poll";
 import { AppointmentReminderPanel } from "../features/appointment-reminders/appointment-reminder-panel";
 import { ProviderTeamsPanel } from "../features/provider-teams/provider-teams-panel";
+import { useTeamWork, type TeamJob, type TeamWork } from "../features/provider-teams/team-work";
+import { ASSIGNMENT_LABEL } from "../features/provider-teams/model";
 import { ContractSourceLine } from "../features/quote-grid/quote-grid";
 import { PhotoReviewPanel } from "../features/photo-review/photo-review-panel";
 import { reviewImage } from "../features/photo-review/model";
@@ -293,10 +297,13 @@ function paymentFor(quotes: Quote[], payments: Payment[], interventionId: string
     : undefined;
   return { accepted, payment };
 }
-function approvalWording(status: ArtisanApplicationStatus | undefined): string {
+/** `refused`: definitive refusal in force (artisan_profiles.refused_at), which the status alone does not say. */
+export function approvalWording(status: ArtisanApplicationStatus | undefined, refused = false): string {
+  if (refused && status !== "approved" && status !== "suspended")
+    return "Votre candidature a été refusée par l’opérateur. Le motif figure dans votre dossier.";
   switch (status) {
     case "draft":
-      return "Votre candidature est en brouillon : elle n’a pas été soumise. Les missions disponibles restent consultables mais ne peuvent pas être acceptées.";
+      return "Votre candidature est en brouillon : elle n’a pas été envoyée. Complétez-la puis envoyez-la : les missions s’afficheront après validation par l’opérateur.";
     case "submitted":
       return "Votre candidature est soumise et attend l’examen de l’opérateur. Vous pourrez accepter des missions après approbation.";
     case "changes_requested":
@@ -308,6 +315,37 @@ function approvalWording(status: ArtisanApplicationStatus | undefined): string {
     default:
       return "Votre compte artisan n’est pas encore approuvé. Complétez et soumettez votre dossier de candidature pour pouvoir accepter des missions.";
   }
+}
+const isRefused = (dossier: ArtisanDossier | null) => Boolean(dossier?.artisan_profile?.refused_at);
+/** p3.7: the real reason why this account receives no offer, with the action that solves it.
+ *  undefined = not known here (the panel keeps its general sentence). */
+function offersBlockedReason(session: Session, dossier: ArtisanDossier | null, onCommand: (body: ArtisanCommand) => Promise<boolean>): ReactNode {
+  const profile = dossier?.artisan_profile;
+  if (session.mode !== "live" || !session.profile || !dossier) return undefined;
+  if (session.profile.artisan_approved !== true || !profile || profile.application_status === "suspended")
+    return (
+      <>
+        <p>{approvalWording(profile?.application_status, isRefused(dossier))}</p>
+        <button type="button" className="button outline" onClick={() => session.go("application")}>
+          {isRefused(dossier) ? "Voir le motif" : "Voir ma candidature"}
+        </button>
+      </>
+    );
+  if (profile.available === false)
+    return (
+      <>
+        <p>Votre compte est approuvé. Activez votre disponibilité pour recevoir des offres.</p>
+        <button
+          type="button"
+          className="button primary"
+          disabled={session.busy}
+          onClick={() => void onCommand({ action: "set_availability", available: true })}
+        >
+          Activer ma disponibilité
+        </button>
+      </>
+    );
+  return undefined;
 }
 type AppValues = {
   company_name: string;
@@ -341,6 +379,7 @@ function missingItems(v: AppValues): string[] {
   const out: string[] = [];
   if (v.company_name.trim().length < 2) out.push("Nom de la société");
   if (!/^\d{14}$/.test(v.siret)) out.push("SIRET à 14 chiffres");
+  else if (!isValidSiret(v.siret)) out.push("SIRET valide (vérifiez les 14 chiffres)");
   if (!v.legal_status) out.push("Statut juridique");
   if (!Number.isInteger(Number(v.employee_count)) || Number(v.employee_count) < 1)
     out.push("Effectif (au moins 1, vous compris)");
@@ -349,6 +388,14 @@ function missingItems(v: AppValues): string[] {
   if (!v.postal_codes.length) out.push("Au moins un code postal d’intervention");
   if (!v.categories.length) out.push("Au moins une compétence");
   return out;
+}
+/** p3.o1: compulsory documents still needed before submitting: the server's own list when it was read,
+ *  otherwise what the loaded credentials show. */
+export function missingCredentials(blockers: readonly string[] | null, states: readonly { title: string; state: Pick<CredentialState, "key"> }[]): string[] {
+  const labels = blockers
+    ? applicationBlockers(blockers).filter((code) => code !== "siret_key").map(applicationBlockerLabel).filter((label): label is string => label !== null)
+    : states.filter((s) => s.state.key !== "pending").map((s) => `${s.state.key === "expired" ? "pièce expirée" : "pièce manquante"} : ${s.title}`);
+  return labels.map((label) => label.charAt(0).toUpperCase() + label.slice(1));
 }
 const appKey = (v: AppValues) =>
   [
@@ -487,6 +534,22 @@ export function ArtisanSpace({ session }: { session: Session }) {
     session.go(view, param);
   };
 
+  // p4.3: invitations and missions given by a team, on the home page and at the top of « Missions ».
+  const teamWork = useTeamWork({
+    enabled: session.mode === "live" && !session.loading && ["overview", "missions"].includes(session.view),
+    userId: session.mutationContext.userId(),
+    generation: session.mutationContext.generation(),
+    refresh: `${session.view}|${session.refreshedAt}`,
+  });
+  const [teamTarget, setTeamTarget] = useState<{ teamId: string; jobId: string } | null>(null);
+  useEffect(() => {
+    if (session.view !== "missions") setTeamTarget(null);
+  }, [session.view]);
+  const openTeam = (job: TeamJob | null) => {
+    setTeamTarget(job ? { teamId: job.teamId, jobId: job.job.id } : null);
+    navigate("missions");
+  };
+
   const availability = <AvailabilityPanel session={session} dossier={dossier} pending={dossierPending} onCommand={command} />;
 
   let content: ReactNode;
@@ -500,20 +563,25 @@ export function ArtisanSpace({ session }: { session: Session }) {
             dossier={dossier}
             declinedIds={declinedIds}
             availability={availability}
+            teamWork={teamWork}
+            onOpenTeam={openTeam}
           />
         );
         break;
       case "missions":
         content = (
-          <>
-            <Missions session={session} declinedIds={declinedIds} onDeclined={onDeclined} availability={availability} available={dossier?.artisan_profile?.available ?? null} />
-            {/* ART-12: provider team (invitations, members, internal assignment, technician follow-up). */}
-            <ProviderTeamsPanel
-              key={`teams|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`}
-              context={session.mutationContext}
-              demo={session.mode === "demo"}
+            <Missions session={session} declinedIds={declinedIds} onDeclined={onDeclined} availability={availability} available={dossier?.artisan_profile?.available ?? null} ineligible={offersBlockedReason(session, dossier, command)}
+              teamsFirst={Boolean(teamTarget) || Boolean(teamWork && (teamWork.invitations || teamWork.missions.length))}
+              // ART-12: provider team (invitations, members, internal assignment, technician follow-up).
+              teams={
+                <ProviderTeamsPanel
+                  key={`teams|${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`}
+                  context={session.mutationContext}
+                  demo={session.mode === "demo"}
+                  target={teamTarget}
+                />
+              }
             />
-          </>
         );
         break;
       case "mission":
@@ -522,6 +590,7 @@ export function ArtisanSpace({ session }: { session: Session }) {
         content = (
           <MissionView
             session={session}
+            dossier={dossier}
             id={session.param}
             onDeclined={onDeclined}
           />
@@ -998,11 +1067,15 @@ function Overview({
   dossier,
   declinedIds,
   availability,
+  teamWork,
+  onOpenTeam,
 }: {
   session: Session;
   dossier: ArtisanDossier | null;
   declinedIds: string[];
   availability: ReactNode;
+  teamWork: TeamWork | null;
+  onOpenTeam: (job: TeamJob | null) => void;
 }) {
   const { data, profileId } = session;
   const now = new Date();
@@ -1029,13 +1102,13 @@ function Overview({
       {unapproved && (
         <div className="alert warning" role="status">
           <Icon name="shield" />
-          <span>{approvalWording(dossier?.artisan_profile?.application_status)}</span>
+          <span>{approvalWording(dossier?.artisan_profile?.application_status, isRefused(dossier))}</span>
           <button
             type="button"
             className="text-button"
             onClick={() => session.go("application")}
           >
-            Voir ma candidature
+            {isRefused(dossier) ? "Voir le motif" : "Voir ma candidature"}
           </button>
         </div>
       )}
@@ -1048,6 +1121,51 @@ function Overview({
         <PanelArt />
       </section>
       {availability}
+      {Boolean(teamWork?.invitations) && (
+        <div className="alert warning" role="status" data-team-invitations="">
+          <Icon name="info" />
+          <span>
+            {teamWork!.invitations === 1 ? "Vous avez reçu une invitation à rejoindre une équipe." : `Vous avez reçu ${teamWork!.invitations} invitations à rejoindre une équipe.`}
+          </span>
+          <button type="button" className="text-button" onClick={() => onOpenTeam(null)}>
+            Répondre
+          </button>
+        </div>
+      )}
+      {teamWork && teamWork.missions.length > 0 && (
+        <section aria-labelledby="overview-team" data-team-missions="">
+          <div className={styles.sectionHead}>
+            <h2 id="overview-team">Missions confiées par votre équipe</h2>
+          </div>
+          <div className={styles.rows}>
+            {teamWork.missions.map((m) => {
+              const c = category(m.job.category);
+              return (
+                <button key={m.job.id} type="button" className={styles.row} onClick={() => onOpenTeam(m)}>
+                  <span className={`${styles.rowIcon} ${styles[`tone_${c.id}`]}`}>
+                    <Icon name={c.icon} size={24} />
+                  </span>
+                  <span className={styles.rowBody}>
+                    <strong className={styles.rowTitle}>{c.label}</strong>
+                    <span className={styles.rowLine}>
+                      <span className={styles.rowMeta}>
+                        <Icon name="location" size={14} />
+                        <span className={styles.rowPlace}>{m.job.city}</span>
+                      </span>
+                      <Badge status={m.job.status} wording="artisan" />
+                    </span>
+                  </span>
+                  <span className={styles.rowRight}>
+                    <strong>{m.teamName}</strong>
+                    <span>{m.job.assignment ? ASSIGNMENT_LABEL[m.job.assignment.state] : ""}</span>
+                  </span>
+                  <Icon name="arrow" size={16} />
+                </button>
+              );
+            })}
+          </div>
+        </section>
+      )}
       <div className={styles.sectionHead}>
         <h2>Missions en cours</h2>
         <button type="button" className="text-button" onClick={() => session.go("missions")}>
@@ -1076,6 +1194,8 @@ function Overview({
             </div>
           </details>
         </>
+      ) : teamWork?.missions.length ? (
+        <p className={styles.sectionNote}>Aucune mission à votre nom : vos missions d’équipe sont listées ci-dessus.</p>
       ) : (
         <section className="panel">
           <Empty
@@ -1133,17 +1253,23 @@ function toDemoOffer(i: Intervention): MissionOffer {
     created_at: i.created_at,
   };
 }
-function Missions({ session, declinedIds, onDeclined, availability, available = null }: { session: Session; declinedIds: string[]; onDeclined(id: string): void; availability: ReactNode; /** ART-04: availability as last confirmed by the server; a change re-reads the offers. */ available?: boolean | null }) {
+function Missions({ session, declinedIds, onDeclined, availability, available = null, ineligible, teams, teamsFirst = false }: { session: Session; declinedIds: string[]; onDeclined(id: string): void; availability: ReactNode; /** ART-04: availability as last confirmed by the server; a change re-reads the offers. */ available?: boolean | null; /** p3.7: real reason why no offer is proposed. */ ineligible?: ReactNode; teams: ReactNode; /** p4.3: an invitation or an assigned mission is waiting. */ teamsFirst?: boolean }) {
   const [segment, setSegment] = useState<MissionSegment>("available");
   const demo = session.mode === "demo";
+  // Once above the offers, the team stays there while this page is open (no jump under the finger).
+  const [teamsOnTop, setTeamsOnTop] = useState(teamsFirst);
+  useEffect(() => {
+    if (teamsFirst) setTeamsOnTop(true);
+  }, [teamsFirst]);
   // Radius as CONFIRMED by the server for this identity; rev bumps when its version changes.
-  const [radius, setRadius] = useState<{ ident: string; version: number; active: boolean; rev: number } | null>(null);
+  const [radius, setRadius] = useState<{ ident: string; version: number; active: boolean; km?: number | null; commune?: string | null; rev: number } | null>(null);
   const ident = `${session.mutationContext.userId() ?? "-"}|${session.mutationContext.generation()}`;
   // The « nearest » choice belongs to the uid + generation that made it: another identity ⇒ chronological.
   const [choice, setChoice] = useState<{ ident: string; order: MissionsOrder }>({ ident, order: "oldest_first" });
   const order: MissionsOrder = choice.ident === ident ? choice.order : "oldest_first";
   const setOrder = (o: MissionsOrder) => setChoice({ ident, order: o });
   const [radiusCheck, setRadiusCheck] = useState(0);
+  const [radiusClear, setRadiusClear] = useState(0);
   const radiusDetails = useRef<HTMLDetailsElement>(null);
   const revealRadiusError = useCallback(() => {
     if (radiusDetails.current) radiusDetails.current.open = true;
@@ -1218,6 +1344,7 @@ function Missions({ session, declinedIds, onDeclined, availability, available = 
         subtitle={demo ? "Offres, dossiers en cours et terminés, sur les dossiers chargés." : "Offres disponibles, dossiers en cours et terminés."}
       />
       {availability}
+      {teamsOnTop && teams}
       <div className={styles.segmentsWrap}>
         <Segments label="Filtrer les missions" value={segment} options={options} onChange={setSegment} />
       </div>
@@ -1228,6 +1355,7 @@ function Missions({ session, declinedIds, onDeclined, availability, available = 
           demo={demo}
           context={session.mutationContext}
           recheck={radiusCheck}
+          clearRequest={radiusClear}
           onAttention={revealRadiusError}
           onConfirmed={(p) => {
             setRadius((prev) => ({ ident, ...p, rev: prev && prev.ident === ident && prev.version !== p.version ? prev.rev + 1 : prev?.rev ?? 0 }));
@@ -1244,6 +1372,10 @@ function Missions({ session, declinedIds, onDeclined, availability, available = 
           radiusVersion={confirmed?.version ?? null}
           onOrderChange={setOrder}
           onRadiusStale={() => setRadiusCheck((n) => n + 1)}
+          activeRadius={confirmed?.active && confirmed.km && confirmed.commune ? { km: confirmed.km, commune: confirmed.commune } : null}
+          onClearRadius={() => setRadiusClear((n) => n + 1)}
+          ineligible={ineligible}
+          refusalInBanner
           context={session.mutationContext}
           demo={demo}
           demoItems={demo ? offers.map(toDemoOffer) : undefined}
@@ -1305,6 +1437,7 @@ function Missions({ session, declinedIds, onDeclined, availability, available = 
       {session.mode === "demo" && (
         <DemoNote>Offres et dossiers de démonstration : aucun client réel n’est concerné.</DemoNote>
       )}
+      {!teamsOnTop && teams}
     </>
   );
 }
@@ -1312,18 +1445,25 @@ function Missions({ session, declinedIds, onDeclined, availability, available = 
 // ---- Mission (offer or work dossier) -----------------------------------------------------
 function MissionView({
   session,
+  dossier,
   id,
   onDeclined,
 }: {
   session: Session;
+  dossier: ArtisanDossier | null;
   id: string;
   onDeclined: (id: string) => void;
 }) {
   const i = session.data.interventions.find((x) => x.id === id);
   // Deep link to a mission absent from the cached workspace: one causal refresh before « introuvable ».
   const presence = useDetailPresence(session, "artisan-mission", id, Boolean(i));
+  // p5.o4: the server decides at once (one point read), instead of a button that can only fail.
+  const verify = presence.decision === "not_found" ? presence.openAnyway : undefined;
+  useEffect(() => {
+    verify?.();
+  }, [verify]);
   if (id && !i) {
-    if (presence.decision === "loading") return <Loader label="Recherche du dossier…" />;
+    if (presence.decision === "loading" || verify) return <Loader label="Recherche du dossier…" />;
     if (presence.decision === "detail" || presence.decision === "detail_loading" || presence.decision === "detail_error")
       return <PointReadState presence={presence} backLabel="Missions" onBack={() => session.go("missions")} bookingLocationContext={session.refreshContext} />;
     if (presence.decision === "error")
@@ -1336,41 +1476,47 @@ function MissionView({
         />
       );
   }
-  if (!id || !i)
+  if (!id || !i) {
+    const status = dossier?.artisan_profile?.application_status;
+    const unapproved = session.mode === "live" && session.profile?.artisan_approved === false;
     return (
       <>
         <PageTitle
           back={{ label: "Missions", onClick: () => session.go("missions") }}
-          title={presence.openAnyway ? "Dossier non chargé" : "Dossier introuvable"}
+          title={unapproved ? "Mission non accessible" : "Dossier non accessible"}
         />
         <section className="panel">
-          <Empty
-            icon="search"
-            title="Ce dossier n’est pas dans vos données chargées"
-            action={
-              <>
-                <button
-                  type="button"
-                  className="button outline"
-                  disabled={session.busy}
-                  onClick={() => void session.refresh()}
-                >
-                  <Icon name="refresh" />
-                  Actualiser mes données
+          {unapproved ? (
+            <Empty
+              icon="shield"
+              title="Les missions s’afficheront après validation de votre candidature"
+              action={
+                <button type="button" className="button outline" onClick={() => session.go("application")}>
+                  {isRefused(dossier) ? "Voir le motif" : "Voir ma candidature"}
                 </button>
-                {presence.openAnyway && (
-                  <button type="button" className="button outline" onClick={presence.openAnyway}>
-                    Ouvrir quand même
-                  </button>
-                )}
-              </>
-            }
-          >
-            Il a peut-être été attribué à un autre artisan ou retiré par le client.
-          </Empty>
+              }
+            >
+              {status === "submitted" && !isRefused(dossier)
+                ? "Votre candidature est en cours d’examen : les missions s’afficheront après validation."
+                : approvalWording(status, isRefused(dossier))}
+            </Empty>
+          ) : (
+            <Empty
+              icon="search"
+              title="Ce dossier ne vous est plus attribué"
+              action={
+                <button type="button" className="button outline" onClick={() => session.go("missions")}>
+                  Retour aux missions
+                </button>
+              }
+            >
+              S’il s’agissait d’une offre, elle a pu être prise par un autre artisan ou retirée par le client.
+            </Empty>
+          )}
         </section>
       </>
     );
+  }
   if (i.artisan_id === session.profileId) return <WorkDossier session={session} intervention={i} />;
   if (i.status === "requested" && !i.artisan_id)
     return <OfferView session={session} intervention={i} onDeclined={onDeclined} />;
@@ -1445,8 +1591,7 @@ function OfferView({
         <section className={`panel ${styles.tile}`}>
           <Unavailable
             title="Distance"
-            reason="Aucune source de mesure de position : la distance n’est pas calculée. Repérez-vous avec l’adresse du dossier."
-            blocker="géolocalisation non prévue dans cette version"
+            reason="La distance n’est pas calculée ici. Repérez-vous avec la commune ; l’adresse complète s’affiche après acceptation. Si vous avez enregistré un rayon d’intervention, une distance approximative figure dans la liste des offres."
           />
         </section>
         <section className={`panel ${styles.tile}`}>
@@ -1472,8 +1617,7 @@ function OfferView({
         <div className="alert warning" role="status">
           <Icon name="shield" />
           <span>
-            Votre compte n’est pas approuvé : l’acceptation est désactivée tant que l’opérateur
-            n’a pas validé votre candidature.
+            Vous pourrez accepter des missions quand l’opérateur aura validé votre candidature.
           </span>
           <button
             type="button"
@@ -1485,14 +1629,14 @@ function OfferView({
         </div>
       )}
       <div className={styles.offerActions}>
-        <button
-          type="button"
+        <ConfirmAction
+          label={session.busy ? "Acceptation…" : "Accepter la mission"}
+          message={MISSIONS_COPY.acceptConfirm}
+          confirmLabel="Oui, accepter la mission"
           className={`button primary large ${styles.block}`}
-          disabled={session.busy || blocked}
-          onClick={() => void session.action(i.id, "accept_mission")}
-        >
-          {session.busy ? "Acceptation…" : "Accepter la mission"}
-        </button>
+          busy={session.busy || blocked}
+          onConfirm={() => session.action(i.id, "accept_mission")}
+        />
         {!declining ? (
           <button
             type="button"
@@ -1669,7 +1813,7 @@ function WorkDossier({ session, intervention: i }: { session: Session; intervent
               onSet={(next) => operate({ action: "set_travel_stage", stage: next })}
             />
           )}
-          {canTravel && <TrackingAnchor session={session} variant="artisan" interventionId={i.id} authority={{ canWrite: true }} />}
+          {canTravel && <TrackingAnchor session={session} variant="artisan" interventionId={i.id} authority={{ canWrite: true }} arrived={stage === "on_site"} />}
           <QuotePanel
             session={session}
             intervention={i}
@@ -2921,8 +3065,8 @@ function Documents({
             <RetentionNotice audience="user" demo={session.mode === "demo"} />
             <div className={styles.credCards}>
               {states.map((s) => (
+                <Fragment key={s.kind}>
                 <CredentialCard
-                  key={s.kind}
                   title={s.title}
                   description={s.description}
                   state={s.state}
@@ -2939,23 +3083,25 @@ function Documents({
                     ) : undefined
                   }
                 />
+                {/* p3.5: the form opens right under the touched card. */}
+                {linking === s.kind && (
+                  <CredentialLinkForm
+                    kind={linking}
+                    title={s.title}
+                    documents={personal}
+                    demo={session.mode === "demo"}
+                    busy={session.busy}
+                    onCancel={() => setLinking(null)}
+                    onSubmit={async (body) => {
+                      const ok = await onCommand(body);
+                      if (ok) setLinking(null);
+                      return ok;
+                    }}
+                  />
+                )}
+                </Fragment>
               ))}
             </div>
-            {linking && (
-              <CredentialLinkForm
-                key={linking}
-                kind={linking}
-                documents={personal}
-                demo={session.mode === "demo"}
-                busy={session.busy}
-                onCancel={() => setLinking(null)}
-                onSubmit={async (body) => {
-                  const ok = await onCommand(body);
-                  if (ok) setLinking(null);
-                  return ok;
-                }}
-              />
-            )}
           </>
         )}
       </section>
@@ -3039,85 +3185,137 @@ function CredentialCard({
     </section>
   );
 }
-function CredentialLinkForm({
+/** p3.5: the file and its expiry date first, sent then linked in one action; a document already in
+ *  the private space stays possible as a second choice. */
+export function CredentialLinkForm({
   kind: initialKind,
+  title,
   documents,
   demo,
   busy,
   onCancel,
   onSubmit,
+  upload = (file) => uploadDocument(file, null),
 }: {
   kind: CredentialKind;
+  title: string;
   documents: StoredDocument[];
   demo: boolean;
   busy: boolean;
   onCancel: () => void;
   onSubmit: (body: ArtisanCommand) => Promise<boolean>;
+  /** Existing private upload (POST /api/documents, no dossier); replaced in tests. */
+  upload?: (file: File) => Promise<{ id: string }>;
 }) {
+  const [source, setSource] = useState<"file" | "existing">("file");
+  const [file, setFile] = useState<File | null>(null);
+  /** File already stored whose link failed: a retry links it, never sends it twice. */
+  const [stored, setStored] = useState<{ file: File; id: string } | null>(null);
   const [kind, setKind] = useState<CredentialKind>(initialKind);
   const [documentId, setDocumentId] = useState(documents[0]?.id ?? "");
   const [expires, setExpires] = useState("");
   const [error, setError] = useState("");
-  function submit(e: FormEvent<HTMLFormElement>) {
+  const [sending, setSending] = useState(false);
+  const heading = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    heading.current?.scrollIntoView({ block: "start" });
+    heading.current?.focus({ preventScroll: true });
+  }, []);
+  const working = busy || sending;
+  async function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
-    if (!documentId) {
-      setError("Choisissez un document déjà déposé.");
+    if (working) return;
+    setError("");
+    if (source === "existing") {
+      if (!documentId) return setError("Choisissez un document déjà déposé.");
+      await onSubmit({ action: "link_credential", document_id: documentId, kind, expires_on: expires || null });
       return;
     }
-    setError("");
-    void onSubmit({ action: "link_credential", document_id: documentId, kind, expires_on: expires || null });
+    if (!file) return setError("Choisissez le fichier à envoyer.");
+    setSending(true);
+    try {
+      const id = stored?.file === file ? stored.id : (await upload(file)).id;
+      setStored({ file, id });
+      const ok = await onSubmit({ action: "link_credential", document_id: id, kind: initialKind, expires_on: expires || null });
+      if (!ok) setError("Le fichier est bien enregistré, mais il n’a pas encore été ajouté à votre dossier. Réessayez : il ne sera pas envoyé une seconde fois.");
+    } catch (cause) {
+      setError(cause instanceof Error && cause.message ? cause.message : "Le fichier n’a pas pu être envoyé. Réessayez.");
+    } finally {
+      setSending(false);
+    }
   }
   return (
-    <form className={`panel ${styles.linkForm}`} onSubmit={submit} aria-labelledby="link-credential">
-      <h2 id="link-credential" style={{ marginBottom: 6 }}>
-        Relier un justificatif
+    <form className={`panel ${styles.linkForm}`} onSubmit={(e) => void submit(e)} aria-labelledby="link-credential" noValidate>
+      <h2 id="link-credential" ref={heading} tabIndex={-1} style={{ marginBottom: 6 }}>
+        {title}
       </h2>
       <p className={styles.sectionNote}>
-        Choisissez un document déjà déposé dans votre espace privé, puis précisez sa nature et sa
-        date d’expiration. Le document remplace le précédent du même type.
+        Le document reste privé : seul l’opérateur l’examine. Il remplace le précédent du même type.
       </p>
-      {documents.length === 0 ? (
-        <Unavailable
-          title="Aucun document personnel déposé"
-          reason={
-            demo
-              ? "Le dépôt de fichiers est désactivé dans la démonstration ; le lien de justificatif ne peut pas être illustré."
-              : "Déposez d’abord le fichier dans « Pièces et justificatifs » ci-dessous (sans dossier associé), puis revenez le relier."
-          }
-        />
+      {demo ? (
+        <Unavailable title="Envoi de fichier désactivé" reason="Aucun fichier n’est envoyé dans la démonstration." />
       ) : (
         <>
-          <Field label="Document déposé" error={error}>
-            <select value={documentId} onChange={(e) => setDocumentId(e.target.value)} required>
-              {documents.map((d) => (
-                <option key={d.id} value={d.id}>
-                  {d.name} — {date(d.created_at)}
-                </option>
-              ))}
-            </select>
-          </Field>
-          <Field label="Nature du justificatif">
-            <select value={kind} onChange={(e) => setKind(e.target.value as CredentialKind)}>
-              {(Object.keys(CREDENTIAL_KIND_LABEL) as CredentialKind[]).map((k) => (
-                <option key={k} value={k}>
-                  {CREDENTIAL_KIND_LABEL[k]}
-                </option>
-              ))}
-            </select>
-          </Field>
+          {source === "file" ? (
+            <Field label="Fichier" hint="PDF ou photo (JPEG, PNG, WebP), 4 Mo au plus." error={error || undefined}>
+              <input
+                type="file"
+                accept="application/pdf,image/jpeg,image/png,image/webp"
+                disabled={working}
+                onChange={(e) => {
+                  setFile(e.target.files?.[0] ?? null);
+                  setError("");
+                }}
+              />
+            </Field>
+          ) : (
+            <>
+              <Field label="Document déjà déposé" error={error || undefined}>
+                <select value={documentId} onChange={(e) => setDocumentId(e.target.value)} disabled={working}>
+                  {documents.map((d) => (
+                    <option key={d.id} value={d.id}>
+                      {d.name} — {date(d.created_at)}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+              <Field label="Nature du document">
+                <select value={kind} onChange={(e) => setKind(e.target.value as CredentialKind)} disabled={working}>
+                  {(Object.keys(CREDENTIAL_KIND_LABEL) as CredentialKind[]).map((k) => (
+                    <option key={k} value={k}>
+                      {CREDENTIAL_KIND_LABEL[k]}
+                    </option>
+                  ))}
+                </select>
+              </Field>
+            </>
+          )}
           <Field label="Date d’expiration (facultative)" hint="Laissez vide si le document n’expire pas.">
-            <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} />
+            <input type="date" value={expires} onChange={(e) => setExpires(e.target.value)} disabled={working} />
           </Field>
         </>
       )}
       <div className={styles.formActions}>
-        {documents.length > 0 && (
-          <button type="submit" className="button primary" disabled={busy}>
-            {busy ? "Enregistrement…" : "Relier le document"}
+        {!demo && (
+          <button type="submit" className="button primary" disabled={working}>
+            {working ? "Enregistrement…" : source === "file" ? "Envoyer le document" : "Utiliser ce document"}
           </button>
         )}
-        <button type="button" className="text-button" onClick={onCancel}>
-          {documents.length ? "Annuler" : "Fermer"}
+        {!demo && documents.length > 0 && (
+          <button
+            type="button"
+            className="button outline"
+            disabled={working}
+            onClick={() => {
+              setError("");
+              setSource(source === "file" ? "existing" : "file");
+            }}
+          >
+            {source === "file" ? "Choisir un document déjà déposé" : "Envoyer un nouveau fichier"}
+          </button>
+        )}
+        <button type="button" className="text-button" disabled={working} onClick={onCancel}>
+          {demo ? "Fermer" : "Annuler"}
         </button>
       </div>
     </form>
@@ -3225,6 +3423,7 @@ function Application({
           session={session}
           profile={profile}
           credentialStates={credentialStates}
+          blockers={dossier.application_blockers?.submission ?? null}
           onCommand={onCommand}
         />
       )}
@@ -3235,10 +3434,13 @@ function ApplicationForm({
   session,
   profile,
   credentialStates,
+  blockers,
   onCommand,
 }: {
   session: Session;
   profile: ArtisanProfile | null;
+  /** What the server would refuse at submission (GET /api/artisan application_blockers), if read. */
+  blockers: string[] | null;
   credentialStates: { kind: CredentialKind; title: string; state: CredentialState }[];
   onCommand: (body: ArtisanCommand) => Promise<boolean>;
 }) {
@@ -3252,12 +3454,13 @@ function ApplicationForm({
   const [touched, setTouched] = useState(false);
   const status: ArtisanApplicationStatus = profile?.application_status ?? "draft";
   const meta = APPLICATION_STATUS[status];
-  const missing = missingItems(values);
+  const missing = [...missingItems(values), ...(session.mode === "live" ? missingCredentials(blockers, credentialStates) : [])];
   const dirty = appKey(values) !== appKey(appValuesFrom(profile));
   const busy = session.busy;
   // ADM-02: a definitive refusal keeps the status "changes_requested" but the server refuses any new
   // submission (409) until the operator reopens the application; the decisions notice reports it.
   const [refused, setRefused] = useState(false);
+  const siretRefused = Boolean(values.siret) && !isValidSiret(values.siret) && values.siret !== (profile?.siret ?? "");
   const canSubmit = (status === "draft" || status === "changes_requested") && !refused;
   // Dossier edits are refused by the platform while work is active or completed but unpaid
   // (contract CL-BE-001): count them from the loaded dossiers to explain the rule up front.
@@ -3297,6 +3500,7 @@ function ApplicationForm({
   async function saveDraft() {
     setTouched(true);
     if (employeeError(values.employee_count)) return false; // E05: refused here, in French, no POST
+    if (siretRefused) return false; // p3.3: a wrong number is never recorded (one already recorded may stay)
     return onCommand(saveBody());
   }
   async function submitApplication() {
@@ -3404,14 +3608,18 @@ function ApplicationForm({
           </Field>
           <Field
             label="SIRET (obligatoire)"
-            hint="14 chiffres, sans espace."
-            error={touched && !/^\d{14}$/.test(values.siret) ? "Le SIRET doit comporter exactement 14 chiffres." : undefined}
+            hint="14 chiffres ; les espaces sont retirés automatiquement."
+            error={
+              touched && !/^\d{14}$/.test(values.siret)
+                ? "Le SIRET doit comporter exactement 14 chiffres."
+                : values.siret.length === 14 && !isValidSiret(values.siret)
+                  ? SIRET_INVALID_MESSAGE
+                  : undefined
+            }
           >
             <input
               required
               inputMode="numeric"
-              pattern="[0-9]{14}"
-              maxLength={14}
               value={values.siret}
               onChange={(e) => set("siret", e.target.value.replace(/\D/g, "").slice(0, 14))}
             />
@@ -3458,6 +3666,29 @@ function ApplicationForm({
         </Field>
       </section>
 
+      <section className={`panel ${styles.sectionCard}`} aria-labelledby="app-s3">
+        <div className={styles.sectionTitle}>
+          <span className={styles.sectionNum} aria-hidden="true">3</span>
+          <h2 id="app-s3">Pièces justificatives</h2>
+        </div>
+        {credentialStates.map((c) => (
+          <div key={c.kind} className={styles.readonlyRow}>
+            <span>{c.title}</span>
+            <Tag tone={c.state.tone}>{c.state.label}</Tag>
+          </div>
+        ))}
+        <p className={styles.sectionNote} style={{ marginTop: 10 }}>
+          Ces trois pièces, en cours de validité, sont nécessaires pour envoyer votre candidature.
+          Elles s’ajoutent depuis vos documents ; l’opérateur les examine.
+        </p>
+        <button type="button" className={styles.inlineLink} onClick={() => session.go("documents")}>
+          Gérer mes documents
+          <Icon name="arrow" size={15} />
+        </button>
+      </section>
+
+      </div>
+      <div className={styles.appColumn}>
       <section className={`panel ${styles.sectionCard}`} aria-labelledby="app-s4">
         <div className={styles.sectionTitle}>
           <span className={styles.sectionNum} aria-hidden="true">4</span>
@@ -3538,29 +3769,6 @@ function ApplicationForm({
             </p>
           )}
         </fieldset>
-      </section>
-
-      </div>
-      <div className={styles.appColumn}>
-      <section className={`panel ${styles.sectionCard}`} aria-labelledby="app-s3">
-        <div className={styles.sectionTitle}>
-          <span className={styles.sectionNum} aria-hidden="true">3</span>
-          <h2 id="app-s3">Pièces justificatives</h2>
-        </div>
-        {credentialStates.map((c) => (
-          <div key={c.kind} className={styles.readonlyRow}>
-            <span>{c.title}</span>
-            <Tag tone={c.state.tone}>{c.state.label}</Tag>
-          </div>
-        ))}
-        <p className={styles.sectionNote} style={{ marginTop: 10 }}>
-          Les pièces se déposent et se relient depuis vos documents. Elles peuvent être transmises
-          avant ou après la soumission ; l’opérateur les examine.
-        </p>
-        <button type="button" className={styles.inlineLink} onClick={() => session.go("documents")}>
-          Gérer mes documents
-          <Icon name="arrow" size={15} />
-        </button>
       </section>
 
       <section className={`panel ${styles.sectionCard}`} aria-labelledby="app-s5">
