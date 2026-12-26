@@ -4,6 +4,7 @@ import { authenticatedClient, adminClient, ApiError, assertOrigin, dbError } fro
 import { uuid, validated } from "@/lib/supabase/validation";
 import { stripeClient, appUrl, commissionBps } from "@/lib/supabase/stripe";
 import { safeCheckoutUrl } from "@/lib/shared/stripe-checkout-url";
+import { recipientTransfersActive } from "./payout-account";
 
 /** Second Checkout on a settled dossier (stale tab, double submit after the payment). */
 export const CHECKOUT_ALREADY_SETTLED = "Ce dossier est déjà réglé. Aucun nouveau paiement n’a été lancé et rien de plus n’a été débité.";
@@ -74,8 +75,7 @@ async function recipientNotReady(admin:Db,quote:string):Promise<never>{
 }
 type CheckoutStripe=ReturnType<typeof stripeClient>;
 async function transfersActive(stripe:CheckoutStripe,accountId:string){
- const account=await stripe.v2.core.accounts.retrieve(accountId,{include:["configuration.recipient"]});
- return account.id===accountId&&account.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status==="active";
+ return recipientTransfersActive(await stripe.v2.core.accounts.retrieve(accountId,{include:["configuration.recipient"]}),accountId);
 }
 async function reconcile(admin:Db,l:CheckoutLedger,state:"expired"|"awaiting_bank"|"needs_review"){const r=await admin.rpc("reconcile_platform_checkout",{p_id:l.id,p_actor:l.actor_id,p_session:l.session_id,p_state:state});dbError(r.error)}
 function checkSession(s:any,l:CheckoutContext,live:boolean){

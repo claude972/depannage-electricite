@@ -2,6 +2,7 @@ import { z } from "zod";
 import { refusedApplications } from "@/lib/features/credential-reviews/refused-applications";
 import { authenticatedClient, adminClient, apiError, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
 import { stripeClient } from "@/lib/supabase/stripe";
+import { readPayoutAccount } from "@/lib/features/payments/payout-account";
 import { uuid, validated } from "@/lib/supabase/validation";
 const schema = z.object({
   user_id: uuid,
@@ -38,17 +39,9 @@ async function artisanFile(userId: string) {
   if (!account.data || account.data.role !== "artisan") throw new ApiError(404, "Cet artisan est introuvable.");
   const rows = decisionRows.safeParse(log.data);
   if (!rows.success) throw unavailable();
-  const accountId: string | null = account.data.stripe_account_id ?? null;
   // Same readiness rule as the checkout: the recipient transfer capability must be active.
-  let transfers: "active" | "inactive" | "unknown" | null = null;
-  if (accountId) {
-    try {
-      const remote = await stripeClient().v2.core.accounts.retrieve(accountId, { include: ["configuration.recipient"] });
-      transfers = remote.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status === "active" ? "active" : "inactive";
-    } catch { transfers = "unknown"; }
-  }
   return {
-    payment_account: { linked: Boolean(accountId), transfers },
+    payment_account: await readPayoutAccount(account.data.stripe_account_id ?? null, stripeClient),
     decisions: rows.data.map(row => ({ id: row.id, actor_id: row.actor_id, decided_at: row.created_at, action: row.payload.application_decision, reason: row.payload.reason, application_version: row.payload.application_version, ...(row.payload.definitive ? { definitive: true } : {}), ...(row.payload.reopened ? { reopened: true } : {}) })),
   };
 }

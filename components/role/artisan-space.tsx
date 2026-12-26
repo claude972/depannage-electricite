@@ -3,6 +3,7 @@ import { RefundNotice } from "../features/payment-refunds/refund-notice";
 import { ArtisanPayoutsPanel } from "../features/artisan-payouts/payouts-panel";
 import { ReviewContestationPanel } from "../features/review-contestation/review-contestation-panel";
 import { DemoBanner } from "../app/demo-banner";
+import { PayoutAccountStatus } from "../app/payout-account-status";
 // Artisan space (role "artisan"). Presentational: every mutation goes through `session`.
 // Master references: M35 (shell + dashboard), M67 (offer), M34 (quote), M14 (documents),
 // M65 (application), M36 (profile). Structure is reproduced, example figures are not.
@@ -3906,9 +3907,7 @@ function Profile({
           <Icon name="euro" size={18} />
           Configurer mes règlements Stripe
         </button>
-        <p className={styles.sectionNote}>
-          Compte artisan approuvé requis ; état du compte actualisé à votre retour.
-        </p>
+        <PayoutAccountStatus demo={session.mode !== "live"} className={styles.sectionNote} />
       </div>
       {availability}
       <section className={`panel ${styles.accountLinks}`} aria-label="Mon compte">
