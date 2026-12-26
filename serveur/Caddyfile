@@ -1,6 +1,17 @@
 {
 	admin off
 	auto_https off
+	# Journal général (erreurs de la porte) : mêmes précautions que « journal » plus bas.
+	log default {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp `\?.*` ""
+				request>headers delete
+			}
+		}
+	}
 	# Le port n'est joignable que par la machine et par le Caddy partagé : on croit l'adresse
 	# du visiteur que ce dernier transmet, lue de droite à gauche.
 	servers {
@@ -12,6 +23,29 @@
 (vers) {
 	reverse_proxy {args[0]} {
 		header_up X-Real-IP {client_ip}
+	}
+}
+
+# Une ligne par requête, sans l'adresse complète : la clé et les jetons des liens passent dans ses paramètres.
+(journal) {
+	log {
+		output stdout
+		format filter {
+			wrap json
+			fields {
+				request>uri regexp `\?.*` ""
+				request>headers delete
+				resp_headers delete
+				request>remote_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+				request>client_ip ip_mask {
+					ipv4 24
+					ipv6 48
+				}
+			}
+		}
 	}
 }
 
@@ -39,6 +73,7 @@ http://{$HOTE_SITE} {
 		max_size 60MB
 	}
 	header -Server
+	import journal
 	import vers site:3000
 }
 
@@ -47,14 +82,18 @@ http://{$HOTE_API} {
 		max_size 60MB
 	}
 	header -Server
+	import journal
 	header X-Content-Type-Options nosniff
+	header Strict-Transport-Security "max-age=31536000"
 
 	handle_path /auth/v1/* {
+		encode zstd gzip
 		import cors
 		import cle
 		import vers comptes:9999
 	}
 	handle_path /rest/v1/* {
+		encode zstd gzip
 		import cors
 		import cle
 		import vers api:3000

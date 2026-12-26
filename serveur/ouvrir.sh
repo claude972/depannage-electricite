@@ -3,6 +3,7 @@
 . "$(dirname "$0")/commun.sh"
 D=/opt/stack/infra/caddy; F=$D/Caddyfile; M=$D/domdepannage.caddy; LIGNE='import /etc/caddy/domdepannage.caddy'
 C=(docker exec stack-caddy-1 caddy)
+for nom in PASSERELLE_PARTAGEE PORT_LOCAL HOTE_SITE HOTE_API; do [ -n "$(lire_env $nom)" ] || erreur "$nom manque dans $ENV_FICHIER ; rien n'a été modifié"; done
 CIBLE="$(lire_env PASSERELLE_PARTAGEE):$(lire_env PORT_LOCAL)"
 VOULU="$(printf '%s, %s {\n\treverse_proxy %s\n}' "$(lire_env HOTE_SITE)" "$(lire_env HOTE_API)" "$CIBLE")"
 if grep -qxF "$LIGNE" "$F" && [ "$(cat "$M" 2>/dev/null)" = "$VOULU" ]; then echo "déjà relié"; exit 0; fi

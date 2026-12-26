@@ -45,19 +45,24 @@ services:
         NEXT_PUBLIC_APP_URL: https://${HOTE_SITE}
         NEXT_PUBLIC_SUPPORT_WHATSAPP_PHONE: ${NEXT_PUBLIC_SUPPORT_WHATSAPP_PHONE:-}
     # Stripe, envoi des notifications… : dans ce fichier, jamais dans le dépôt.
-    env_file: [{ path: ./secrets-site.env, required: false }]
+    env_file: [{ path: "${FICHIER_SECRETS_SITE:-./secrets-site.env}", required: false }]
     environment:
       SUPABASE_SERVICE_ROLE_KEY: ${SERVICE_ROLE_KEY:?}
       NOTIFICATION_DELIVERY_SECRET: ${NOTIFICATION_DELIVERY_SECRET:?}
       # `porte` écrit elle-même l'adresse du visiteur dans X-Real-IP.
       TRUSTED_PROXY: "1"
-      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-recette}
+      APP_ENVIRONMENT: ${APP_ENVIRONMENT:-production}
+      # Commission et garantie : décisions du propriétaire (docs/DECISIONS.md). Ces valeurs l'emportent sur
+      # secrets-site.env : les changer dans .env. La garantie n'ouvre qu'une fois ses conditions publiées en base.
+      PLATFORM_FEE_BPS: ${PLATFORM_FEE_BPS:-1000}
+      WARRANTY_REQUESTS_ENABLED: ${WARRANTY_REQUESTS_ENABLED:-true}
       # Invitations par e-mail : mêmes réglages que les e-mails de compte ; vides, le lien se transmet à la main.
       SMTP_HOST: ${SMTP_HOST:-}
       SMTP_PORT: ${SMTP_PORT:-587}
       SMTP_USER: ${SMTP_USER:-}
       SMTP_PASS: ${SMTP_PASS:-}
       SMTP_EXPEDITEUR: ${SMTP_EXPEDITEUR:-}
+    # Le site seul, sans la base : une panne de base ne doit pas faire relancer le site (voir /api/health et surveiller.sh).
     healthcheck:
       test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3000/legal').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
       interval: 10s
@@ -100,7 +105,7 @@ services:
       GOTRUE_API_PORT: "9999"
       API_EXTERNAL_URL: https://${HOTE_API}/auth/v1
       GOTRUE_DB_DRIVER: postgres
-      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${POSTGRES_PASSWORD}@base:5432/postgres
+      GOTRUE_DB_DATABASE_URL: postgres://supabase_auth_admin:${MDP_COMPTES:-${POSTGRES_PASSWORD}}@base:5432/postgres
       GOTRUE_SITE_URL: https://${HOTE_SITE}
       GOTRUE_URI_ALLOW_LIST: https://${HOTE_SITE}/auth/confirm,https://${HOTE_SITE}/auth/reset-password
       GOTRUE_DISABLE_SIGNUP: "false"
@@ -110,7 +115,9 @@ services:
       GOTRUE_JWT_DEFAULT_GROUP_NAME: authenticated
       GOTRUE_JWT_ISSUER: https://${HOTE_API}/auth/v1
       GOTRUE_JWT_EXP: "3600"
-      GOTRUE_PASSWORD_MIN_LENGTH: "8"
+      GOTRUE_PASSWORD_MIN_LENGTH: "10"
+      # Une session volée ne suffit pas pour changer le mot de passe. Sans effet sur « mot de passe oublié » ni sur un compte sans mot de passe.
+      GOTRUE_SECURITY_UPDATE_PASSWORD_REQUIRE_CURRENT_PASSWORD: "true"
       GOTRUE_MFA_TOTP_ENROLL_ENABLED: "true"
       GOTRUE_MFA_TOTP_VERIFY_ENABLED: "true"
       GOTRUE_EXTERNAL_EMAIL_ENABLED: "true"
@@ -145,7 +152,7 @@ services:
     depends_on:
       base: { condition: service_healthy }
     environment:
-      PGRST_DB_URI: postgres://authenticator:${POSTGRES_PASSWORD}@base:5432/postgres
+      PGRST_DB_URI: postgres://authenticator:${MDP_API:-${POSTGRES_PASSWORD}}@base:5432/postgres
       PGRST_DB_SCHEMAS: public
       PGRST_DB_EXTRA_SEARCH_PATH: public,extensions
       PGRST_DB_ANON_ROLE: anon
@@ -163,7 +170,7 @@ services:
       ANON_KEY: ${ANON_KEY}
       SERVICE_KEY: ${SERVICE_ROLE_KEY}
       AUTH_JWT_SECRET: ${JWT_SECRET}
-      DATABASE_URL: postgres://supabase_storage_admin:${POSTGRES_PASSWORD}@base:5432/postgres
+      DATABASE_URL: postgres://supabase_storage_admin:${MDP_FICHIERS:-${POSTGRES_PASSWORD}}@base:5432/postgres
       STORAGE_PUBLIC_URL: https://${HOTE_API}
       REQUEST_ALLOW_X_FORWARDED_PATH: "true"
       FILE_SIZE_LIMIT: "52428800"

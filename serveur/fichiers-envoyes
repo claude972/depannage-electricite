@@ -1,0 +1,15 @@
+app
+components
+lib
+public
+shared
+scripts
+supabase
+types
+serveur
+package.json
+package-lock.json
+next.config.ts
+instrumentation.ts
+tsconfig.json
+next-env.d.ts

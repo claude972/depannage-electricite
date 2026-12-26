@@ -1,0 +1,28 @@
+# Pile jetable de restaurer.sh : la base seule, sans port, sans sortie vers l'extérieur, tâches planifiées coupées.
+services:
+  base:
+    image: ${IMAGE_BASE:?}
+    mem_limit: 2g
+    cpus: 1
+    pids_limit: 512
+    security_opt: ["no-new-privileges:true"]
+    networks: [isole]
+    environment:
+      POSTGRES_HOST: /var/run/postgresql
+    volumes:
+      - ./base/pg_hba.conf:/etc/postgresql/domdepannage_hba.conf:ro
+      - donnees:/var/lib/postgresql/data
+      - reglages-base:/etc/postgresql-custom
+      - fichiers:/restauration-fichiers
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "postgres", "-h", "localhost"]
+      interval: 5s
+      timeout: 5s
+      retries: 60
+    command: ["postgres", "-c", "config_file=/etc/postgresql/postgresql.conf", "-c", "hba_file=/etc/postgresql/domdepannage_hba.conf", "-c", "log_min_messages=warning", "-c", "cron.launch_active_jobs=off"]
+networks:
+  isole: { internal: true }
+volumes:
+  donnees:
+  reglages-base:
+  fichiers:
