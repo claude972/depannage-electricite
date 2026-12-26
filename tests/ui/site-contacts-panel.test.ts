@@ -36,7 +36,7 @@ test("formulaire : valeurs exactes du contrat, téléphone ou email requis, erre
   const f = { ...m.newContactForm(ID(9)), first_name: " Camille ", last_name: "Durand", role_label: "Gardienne", phone: " 0696 12 34 56 ", email: "", note: " Badge ", is_primary: true };
   same((m.contactFormToCommand(f, CMD(1)) as { command: Model.SaveContact }).command, { action: "save", id: ID(9), command_id: CMD(1), expected_version: null, values: { first_name: "Camille", last_name: "Durand", role_label: "Gardienne", phone: "0696 12 34 56", email: null, note: "Badge", is_primary: true } });
   const none = (m.contactFormToCommand({ ...f, phone: "", email: "" }, CMD(2)) as { errors: Model.ContactErrors }).errors;
-  assert.equal(none.reach, "Renseignez un téléphone ou un email.");
+  assert.equal(none.reach, "Renseignez un téléphone ou un e-mail.");
   const errs = (m.contactFormToCommand({ ...f, first_name: "", role_label: "", phone: "12", email: "pas-un-email" }, CMD(3)) as { errors: Model.ContactErrors }).errors;
   same(Object.keys(errs).sort(), ["email", "first_name", "phone", "role_label"]);
   const edit = m.editContactForm(m.parseContactsPage(page([rec(4, { version: 3, email: "a@b.fr", phone: null })]), SITE, true)!.records[0]);
