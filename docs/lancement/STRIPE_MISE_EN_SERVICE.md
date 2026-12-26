@@ -14,7 +14,7 @@ Il vous faut :
 - **Stripe Connect activé** sur ce compte (c'est ce qui permet de verser leur part aux artisans). Sans Connect, les artisans ne peuvent pas être payés, donc les clients ne peuvent pas régler en ligne : le script vous prévient ;
 - votre **clé secrète** Stripe. Elle se trouve dans le tableau de bord Stripe, dans la partie réservée aux développeurs (« Clés API »). Elle commence par `sk_test_` (test) ou `sk_live_` (réel) ;
 - le **pays légal** des comptes de versement des artisans, en deux lettres (le script propose celui de votre compte Stripe) ;
-- le **taux de commission** de la plateforme, en pourcentage. C'est votre décision : le script ne choisit pas à votre place. Il doit être le même que dans Administration > Finance.
+- le **taux de commission** de la plateforme, en pourcentage. C'est votre décision. Le script propose entre crochets le taux déjà réglé (10 % si aucun ne l'est) : Entrée l'accepte, sinon tapez le vôtre. Il doit être le même que dans Administration > Finance.
 
 Ne donnez jamais votre clé secrète à quelqu'un, ni par e-mail, ni dans une discussion.
 
@@ -77,7 +77,8 @@ Relancez `./stripe.sh` avec la clé réelle (`sk_live_…`) et tapez `REEL`.
 Stripe sépare complètement le test et le réel. Le script efface donc de l'application, après une sauvegarde :
 
 - les comptes de versement des artisans créés en test : **chaque artisan doit refaire « Configurer mes règlements »** ;
-- les paiements commencés et non terminés : le client pourra recommencer.
+- les paiements commencés et non terminés : le client pourra recommencer ;
+- les demandes par empreinte de carte restées inachevées en test : le client pourra refaire sa demande.
 
 Les paiements déjà réglés restent dans l'historique.
 

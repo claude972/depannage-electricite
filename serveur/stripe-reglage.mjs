@@ -42,28 +42,37 @@ export async function verifier(stripe) {
 
 const identiques = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
 
-/** Crée (ou garde) une destination. Le secret n'est donné par Stripe qu'à la création. */
-export async function destination(stripe, existantes, { url, evenements, connect, garder, version }) {
-  const memes = existantes.filter(e => e.url === url);
-  const bonne = memes.find(e => e.status === "enabled" && e.api_version === version && identiques(e.enabled_events ?? [], evenements));
-  if (garder && bonne && memes.length === 1) return { secret: null, creee: false };
-  // Une destination de ce site dont le secret n'est pas connu ici ne sert à rien : elle est remplacée.
-  for (const ancienne of memes) await stripe.webhookEndpoints.del(ancienne.id);
-  const creee = await stripe.webhookEndpoints.create({
-    url, enabled_events: evenements, api_version: version, description: "DomDépannage",
-    ...(connect ? { connect: true } : {}),
-  });
-  if (!/^whsec_[A-Za-z0-9_]{8,255}$/.test(creee?.secret ?? "")) throw Object.assign(Error("secret absent"), { code: "secret_absent" });
-  return { secret: creee.secret, creee: true };
-}
-
+/** Crée (ou garde) les deux destinations de ce site. Le secret n'est donné par Stripe qu'à la création :
+ * une destination dont le secret n'est pas connu ici ne sert à rien, elle est remplacée. Les nouvelles
+ * sont créées d'abord, les anciennes supprimées ensuite : un échec laisse les confirmations en marche. */
 export async function destinations(stripe, site, garder, version) {
   if (!/^https:\/\/[A-Za-z0-9.-]+$/.test(site)) throw Object.assign(Error("adresse du site invalide"), { code: "site_invalide" });
   const existantes = [];
   for await (const e of stripe.webhookEndpoints.list({ limit: 100 })) { existantes.push(e); if (existantes.length >= 500) break; }
-  const a = adresses(site);
-  const plateforme = await destination(stripe, existantes, { url: a.plateforme, evenements: EVENEMENTS_PLATEFORME, connect: false, garder: garder.plateforme, version });
-  const connect = await destination(stripe, existantes, { url: a.connect, evenements: EVENEMENTS_CONNECT, connect: true, garder: garder.connect, version });
+  const a = adresses(site), creees = [], remplacees = [];
+  async function destination(url, evenements, connect, aGarder) {
+    const memes = existantes.filter(e => e.url === url);
+    const bonne = memes.find(e => e.status === "enabled" && e.api_version === version && identiques(e.enabled_events ?? [], evenements));
+    if (aGarder && bonne && memes.length === 1) return { secret: null, creee: false };
+    const creee = await stripe.webhookEndpoints.create({
+      url, enabled_events: evenements, api_version: version, description: "DomDépannage",
+      ...(connect ? { connect: true } : {}),
+    });
+    creees.push(creee.id);
+    if (!/^whsec_[A-Za-z0-9_]{8,255}$/.test(creee.secret ?? "")) throw Object.assign(Error("secret absent"), { code: "secret_absent" });
+    remplacees.push(...memes.map(e => e.id));
+    return { secret: creee.secret, creee: true };
+  }
+  let plateforme, connect;
+  try {
+    plateforme = await destination(a.plateforme, EVENEMENTS_PLATEFORME, false, garder.plateforme);
+    connect = await destination(a.connect, EVENEMENTS_CONNECT, true, garder.connect);
+  } catch (erreur) {
+    for (const id of creees) await stripe.webhookEndpoints.del(id).catch(() => {});
+    throw erreur;
+  }
+  // Une ancienne qui resterait n'empêche rien : son secret n'est plus accepté, le prochain passage la retire.
+  for (const id of remplacees) await stripe.webhookEndpoints.del(id).catch(() => {});
   return { plateforme, connect };
 }
 

@@ -19,6 +19,8 @@ lire_etat_base() {
   [[ "$ENREGISTRE" =~ ^(aucun|true|false)$ && "$COMPTES" =~ ^[0-9]+$ && "$OUVERTS" =~ ^[0-9]+$ ]] || erreur "L'état des paiements dans la base est illisible. Rien n'a été modifié."
 }
 oui_non() { [ -n "$1" ] && echo oui || echo non; }
+# 1000 -> 10 ; 1250 -> 12,50
+pour_cent() { [[ "$1" =~ ^[0-9]{1,5}$ ]] || return 0; printf %s "$((10#$1 / 100))"; [ $((10#$1 % 100)) -eq 0 ] || printf ',%02d' $((10#$1 % 100)); }
 
 etat() {
   local cle; cle="$(secret STRIPE_SECRET_KEY)"
@@ -28,7 +30,7 @@ etat() {
   echo "Paiements réels autorisés        : $([ "$(secret STRIPE_LIVE_PAYMENTS_ENABLED)" = true ] && echo oui || echo non)"
   echo "Secret des confirmations         : $(oui_non "$(secret STRIPE_WEBHOOK_SECRET)")"
   echo "Secret des comptes artisans      : $(oui_non "$(secret STRIPE_CONNECT_WEBHOOK_SECRET)")"
-  echo "Commission (centièmes de %)      : $(secret PLATFORM_FEE_BPS)"
+  echo "Commission de la plateforme (%)  : $(pour_cent "$(secret PLATFORM_FEE_BPS)")"
   echo "Pays des comptes artisans        : $(secret STRIPE_CONNECT_COUNTRY)"
   echo "Remboursements depuis le site    : $(oui_non "$(secret PLATFORM_REFUND_POLICY_VERSION)")"
   echo "Comptes de versement d'artisans  : $COMPTES"
@@ -64,7 +66,12 @@ esac
 
 # Changer de mode : ce qui a été créé avec l'ancienne clé n'existe pas pour la nouvelle.
 lire_etat_base
-REMISE=false
+REMISE=false; A_NOTER=""; ANCIEN_MODE="$(mode_de "$(secret STRIPE_SECRET_KEY)")"
+# Clé posée à la main avant ce script : la base n'a pas noté le mode, l'ancienne clé le dit.
+if [ "$ENREGISTRE" = aucun ] && [ "$ANCIEN_MODE" != aucun ]; then
+  [ "$ANCIEN_MODE" = reel ] && ENREGISTRE=true || ENREGISTRE=false
+  A_NOTER="$ENREGISTRE"
+fi
 if [ "$ENREGISTRE" != aucun ] && [ "$ENREGISTRE" != "$VIF" ] && [ $((COMPTES + OUVERTS)) -gt 0 ]; then
   echo "Vous passez du mode $(nom_mode "$ENREGISTRE") au mode $(nom_mode "$VIF")."
   echo "Stripe sépare complètement les deux modes. Seront donc effacés de l'application :"
@@ -86,7 +93,7 @@ PAYS="$(printf %s "${PAYS:-$DEFAUT}" | tr a-z A-Z)"
 BPS_REGLAGE="$(sql -At -c "select value->>'bps' from public.platform_settings where key='commission_bps'" 2>/dev/null || true)"
 BPS_DEFAUT="$(secret PLATFORM_FEE_BPS)"; BPS_DEFAUT="${BPS_DEFAUT:-${BPS_REGLAGE:-1000}}"
 [[ "$BPS_DEFAUT" =~ ^[0-9]{1,4}$ ]] || BPS_DEFAUT=1000
-POUR_CENT_DEFAUT="$((BPS_DEFAUT / 100))"; [ $((BPS_DEFAUT % 100)) -eq 0 ] || POUR_CENT_DEFAUT="$POUR_CENT_DEFAUT.$(printf '%02d' $((BPS_DEFAUT % 100)))"
+POUR_CENT_DEFAUT="$(pour_cent "$BPS_DEFAUT")"
 read -r -p "Commission de la plateforme sur chaque paiement, en % [$POUR_CENT_DEFAUT] : " POUR_CENT
 POUR_CENT="${POUR_CENT:-$POUR_CENT_DEFAUT}"; POUR_CENT="${POUR_CENT/,/.}"
 [[ "$POUR_CENT" =~ ^([0-9]{1,2})(\.([0-9]{1,2}))?$ ]] || erreur "Cette commission n'est pas valable (exemples : 10 ou 12,5). Rien n'a été modifié."
@@ -94,7 +101,7 @@ ENTIER="${BASH_REMATCH[1]}"; DECIMALES="${BASH_REMATCH[3]:-}"; [ ${#DECIMALES} -
 BPS=$((10#$ENTIER * 100 + 10#${DECIMALES:-0}))
 [ "$BPS" -le 5000 ] || erreur "La commission est plafonnée à 50 %. Rien n'a été modifié."
 [ -z "$BPS_REGLAGE" ] || [ "$BPS_REGLAGE" = "$BPS" ] ||
-  echo "⚠ Le réglage de commission de l'application (Administration > Finance) indique $BPS_REGLAGE centièmes de % : mettez les deux d'accord, sinon Finance signalera un écart."
+  echo "⚠ Le réglage de commission de l'application (Administration > Finance) indique $(pour_cent "$BPS_REGLAGE") % : mettez les deux d'accord, sinon Finance signalera un écart."
 
 echo "Remboursements depuis l'application (facultatif, peut se décider plus tard)."
 read -r -p "Quand vous remboursez un client, reprendre aussi le versement fait à l'artisan ? (o/n, Entrée = plus tard) : " REPONSE
@@ -108,7 +115,7 @@ case "$REPONSE" in
 esac
 
 # Les deux adresses où Stripe confirme les paiements. Le script les crée lui-même : pas de secret à recopier.
-ANCIEN_MODE="$(mode_de "$(secret STRIPE_SECRET_KEY)")"; GARDER_P=non; GARDER_C=non
+GARDER_P=non; GARDER_C=non
 if [ "$ANCIEN_MODE" = "$MODE" ]; then
   [[ ! "$(secret STRIPE_WEBHOOK_SECRET)" =~ ^whsec_ ]] || GARDER_P=oui
   [[ ! "$(secret STRIPE_CONNECT_WEBHOOK_SECRET)" =~ ^whsec_ ]] || GARDER_C=oui
@@ -139,11 +146,12 @@ printf 'STRIPE_SECRET_KEY=%s\nSTRIPE_WEBHOOK_SECRET=%s\nSTRIPE_CONNECT_WEBHOOK_S
   "$CLE" "$WH_P" "$WH_C" "$VIF" "$BPS" "$PAYS" >> "$N"
 [ -z "$REMB" ] || printf 'PLATFORM_REFUND_POLICY_VERSION=%s\nPLATFORM_REFUND_REVERSE_TRANSFER=%s\nPLATFORM_REFUND_APPLICATION_FEE=%s\n' "$(date +%F)" "$REMB" "$REMB_FRAIS" >> "$N"
 # Le mode est noté dans la base : cartes enregistrées proposées au paiement, et ménage au changement de mode.
-RESTE="$(sql -At -c "select (public.set_stripe_mode($VIF,$REMISE))->>'needs_reset'")" || erreur "La base a refusé le changement de mode. Rien n'a été enregistré sur ce serveur."
+[ -z "$A_NOTER" ] || sql -At -c "select public.set_stripe_mode($A_NOTER,false)" >/dev/null || erreur "La base n'a pas pu noter l'ancien mode. Rien n'a été enregistré sur ce serveur."
+RESTE="$(sql -At -c "select (public.set_stripe_mode($VIF,$REMISE))->>'needs_reset'")" || erreur "La base a refusé le changement de mode (le plus souvent : l'encaissement d'une empreinte de carte est en cours). Rien n'a été enregistré sur ce serveur ; réessayez quand il est terminé."
 [ "$RESTE" = false ] || erreur "La base a changé pendant le réglage. Rien n'a été enregistré sur ce serveur ; relancez le script."
 mv "$N" "$SECRETS"; chmod 600 "$SECRETS"
-dc up -d --no-build --wait site
-dc restart porte >/dev/null
+{ dc up -d --no-build --wait site && dc restart porte >/dev/null; } ||
+  erreur "Les réglages sont enregistrés, mais le site n'a pas redémarré correctement. Relancez ./stripe.sh ou prévenez le développeur."
 echo "✓ Stripe est branché en mode $(nom_mode "$VIF")."
 echo "  Contrôle : Administration > État des opérations, lignes « Prestataire de paiement »."
 echo "  L'empreinte de carte reste fermée. Les artisans ouvrent leur compte de versement depuis leur profil."

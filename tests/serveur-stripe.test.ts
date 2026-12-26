@@ -137,7 +137,7 @@ test("paiement.7 : les événements demandés à Stripe sont exactement ceux que
   assert.deepEqual(adresses("https://s.example"), { plateforme: "https://s.example/api/payments/webhook", connect: "https://s.example/api/payments/webhook?source=connect" });
 });
 
-function fakeStripe(existing: Record<string, unknown>[] = [], o: { sessions?: unknown; account?: unknown; v2?: unknown } = {}) {
+function fakeStripe(existing: Record<string, unknown>[] = [], o: { sessions?: unknown; account?: unknown; v2?: unknown; createFailsAt?: number } = {}) {
   const calls: [string, unknown][] = []; let n = 0;
   return { calls, client: {
     checkout: { sessions: { list: async () => { if (o.sessions instanceof Error) throw o.sessions; return o.sessions ?? { data: [] }; } } },
@@ -146,7 +146,7 @@ function fakeStripe(existing: Record<string, unknown>[] = [], o: { sessions?: un
     webhookEndpoints: {
       list: () => ({ async *[Symbol.asyncIterator]() { yield* existing; } }),
       del: async (id: string) => { calls.push(["del", id]); },
-      create: async (p: Record<string, unknown>) => { calls.push(["create", p]); return { id: "we_new" + ++n, secret: `whsec_CREATED${n}0000` }; },
+      create: async (p: Record<string, unknown>) => { if (n + 1 === o.createFailsAt) throw Error("provider down"); calls.push(["create", p]); return { id: "we_new" + ++n, secret: `whsec_CREATED${n}0000` }; },
     },
   } };
 }
@@ -177,10 +177,28 @@ test("paiement.7 : destinations créées avec la version d’API de la biblioth�
   const r = await destinations(kept.client, "https://s.example", { plateforme: true, connect: true }, V);
   assert.deepEqual(r.plateforme, { secret: null, creee: false });
   assert.equal(r.connect.creee, true, "version d’API différente : remplacée");
-  assert.deepEqual(kept.calls.map(c => c[0] === "del" ? c[1] : "create"), ["we_c", "create"]);
+  assert.deepEqual(kept.calls.map(c => c[0] === "del" ? c[1] : "create"), ["create", "we_c"], "la nouvelle existe avant que l’ancienne disparaisse");
   // Secret inconnu ici : la destination de ce site est remplacée, jamais celle d’un autre site.
   const unknown = fakeStripe(current);
   await destinations(unknown.client, "https://s.example", { plateforme: false, connect: false }, V);
   assert.deepEqual(unknown.calls.filter(c => c[0] === "del").map(c => c[1]), ["we_p", "we_c"]);
   await assert.rejects(destinations(fakeStripe().client, "http://s.example/path", { plateforme: false, connect: false }, V));
+});
+
+test("paiement.7 : création interrompue ⇒ les anciennes destinations restent, la nouvelle à moitié faite est retirée", async () => {
+  const f = fakeStripe([{ id: "we_p", url: "https://s.example/api/payments/webhook", status: "enabled", api_version: "2020-01-01", enabled_events: [] }], { createFailsAt: 2 });
+  await assert.rejects(destinations(f.client, "https://s.example", { plateforme: true, connect: true }, V));
+  assert.deepEqual(f.calls.filter(c => c[0] === "del").map(c => c[1]), ["we_new1"]);
+});
+
+test("paiement.o1 : clé de test posée à la main avant le script ⇒ le passage au réel est reconnu et nettoyé", () => {
+  const before = `STRIPE_SECRET_KEY=${TEST_KEY}\nPLATFORM_FEE_BPS=1250\n`;
+  const r = run([LIVE_KEY, "REEL", "OUI", "", "", ""], { state: "aucun 2 0", secrets: before });
+  assert.equal(r.status, 0, r.out); assert.match(r.out, /2 compte\(s\) de versement/);
+  assert.ok(r.log.indexOf("SQL set_stripe_mode(false,false)") >= 0 && r.log.indexOf("SQL set_stripe_mode(false,false)") < r.log.indexOf("SQL set_stripe_mode(true,true)"));
+  assert.equal(value(r.secrets, "PLATFORM_FEE_BPS"), "1250", "la commission proposée est celle en place");
+  // Sans clé auparavant : rien à reconnaître, rien n’est effacé.
+  const fresh = run([LIVE_KEY, "REEL", "", "", ""], { state: "aucun 2 0" });
+  assert.equal(fresh.status, 0, fresh.out); assert.match(fresh.log, /SQL set_stripe_mode\(true,false\)/); assert.doesNotMatch(fresh.log, /\(false,false\)/);
+  assert.match(run([], { args: ["etat"], state: "false 2 0", secrets: before }).out, /Commission de la plateforme \(%\)\s+: 12,50/);
 });
