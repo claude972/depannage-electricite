@@ -2,7 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { z } from "zod";
 import { authenticatedClient, apiError, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
-import { deliver, organizationMessage } from "@/lib/features/email/invitation";
+import { deliver, organizationMessage, smtpConfiguration } from "@/lib/features/email/invitation";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -22,6 +22,8 @@ export async function GET(request: Request) {
     const { db } = await authenticatedClient(request);
     const result = await db.rpc("organization_member_overview", { p_organization_id: organizationId });
     dbError(result.error);
+    // Known only by this server's settings, never by the database.
+    if (result.data?.permissions) result.data.permissions.automated_invitation_email = smtpConfiguration(process.env) !== null;
     return Response.json(result.data, { headers: privateHeaders });
   } catch (error) { return apiError(error); }
 }

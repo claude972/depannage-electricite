@@ -26,6 +26,8 @@ export type NotificationCenterProps = {
   context?: { generation(): number; userId(): string | null };
   /** E55: called after a CONFIRMED mark so the host re-reads its dependants (bell summary). */
   onMarked?: () => void;
+  /** Link of the notification e-mails (#notifications/preferences): the preferences open at once. */
+  initialPreferences?: boolean;
 };
 const PAGE_SIZE = 25;
 const when = (value: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "America/Martinique", day: "numeric", month: "short", hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(new Date(value));
@@ -33,7 +35,7 @@ const when = (value: string) => new Intl.DateTimeFormat("fr-FR", { timeZone: "Am
 export function NotificationCenter(props: NotificationCenterProps) {
   return <CenterBody key={scopeKey(props.scope)} {...props} />;
 }
-function CenterBody({ state, unavailableMessage, scope, client, demo, onNavigate, context, onMarked }: NotificationCenterProps) {
+function CenterBody({ state, unavailableMessage, scope, client, demo, onNavigate, context, onMarked, initialPreferences = false }: NotificationCenterProps) {
   const [unreadOnly, setUnreadOnly] = useState(false);
   const [list, setList] = useState<ListState>(demo ? reducePage({ status: "loading", items: [] }, demo.page, false) : { status: "loading", items: [] });
   const [reloadKey, setReloadKey] = useState(0);
@@ -41,7 +43,7 @@ function CenterBody({ state, unavailableMessage, scope, client, demo, onNavigate
   const [pending, setPending] = useState<string | null>(null);
   const [itemError, setItemError] = useState<{ id: string; message: string } | null>(null);
   const [notice, setNotice] = useState("");
-  const [showPreferences, setShowPreferences] = useState(false);
+  const [showPreferences, setShowPreferences] = useState(initialPreferences);
   const available = state === "available";
   const writable = scope.authority.canWrite && !demo;
   // Fence of every list read: a filter switch, a reload or an unmount bumps `gen`; a reply (and its

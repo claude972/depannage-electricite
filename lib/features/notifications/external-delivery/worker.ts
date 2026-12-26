@@ -6,11 +6,13 @@ export type Outcome = { outcome: "accepted"; reference: string } | { outcome: "r
  * retry window, even after a timeout or crash. Resolve verified delivery endpoints privately; never accept
  * an address/token from the caller. An endpoint change must not redirect a replay to a new target.
  * `accepted` means provider acceptance, NOT delivery/read. Retryable proves no acceptance.
+ * SMTP cannot deduplicate: its adapter says so (`singleSend`) and the database never sends again
+ * an « smtp » item that may have left.
  */
 export interface IdempotentAdapter {
   channel: Channel;
   provider: string;
-  durableIdempotency: true;
+  durableIdempotency: true | "singleSend";
   send(input: { deliveryId: string; leaseToken: string; recipientId: string; idempotencyKey: string; title: string; body: string; signal: AbortSignal }): Promise<Outcome>;
 }
 export interface RpcClient {
@@ -43,11 +45,11 @@ async function emit(adapter: IdempotentAdapter, deliveryId: string, leaseToken: 
  */
 export async function processExternalNotifications(db: RpcClient, adapter: IdempotentAdapter, options: { limit?: number; timeoutMs?: number } = {}) {
   const limit = options.limit ?? 10, timeoutMs = options.timeoutMs ?? 10000;
-  if (!adapter || adapter.durableIdempotency !== true || !["email", "push"].includes(adapter.channel) || !/^[a-zA-Z0-9_.-]{1,80}$/.test(adapter.provider)) throw new Error("A durable idempotent email/push adapter is required");
+  if (!adapter || (adapter.durableIdempotency !== true && !(adapter.durableIdempotency === "singleSend" && adapter.provider === "smtp")) || !["email", "push"].includes(adapter.channel) || !/^[a-zA-Z0-9_.-]{1,80}$/.test(adapter.provider)) throw new Error("A durable idempotent email/push adapter is required");
   if (!Number.isInteger(limit) || limit < 1 || limit > 25 || !Number.isInteger(timeoutMs) || timeoutMs < 1 || timeoutMs > 10000) throw new Error("Invalid delivery bounds");
   const report = { processed: 0, accepted: 0, uncertain: 0, skipped: 0, unconfirmed: 0 };
   for (let i = 0; i < limit; i++) {
-    const lease = claim.parse(await call(db, "claim_external_notification", { p_channel: adapter.channel, p_provider: adapter.provider, p_idempotent: true }));
+    const lease = claim.parse(await call(db, "claim_external_notification", { p_channel: adapter.channel, p_provider: adapter.provider, p_idempotent: adapter.durableIdempotency === true }));
     if (!lease) break;
     report.processed++;
     if ("skipped" in lease) { report.skipped++; continue; }

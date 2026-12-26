@@ -15,7 +15,7 @@ test("nom libre : ni lien ni saut de ligne dans un e-mail signé DomDépannage",
 test("messages : lien exact, date de Martinique, nom douteux omis", () => {
   const m = organizationMessage({ to: "b@exemple.test", organization: "voir evil.com", url: "https://site.test/#join-organization/abc", expiresAt: "2026-12-31T02:00:00Z" });
   assert.match(m.text, /https:\/\/site\.test\/#join-organization\/abc/); assert.match(m.text, /30 décembre 2026/); assert.doesNotMatch(m.text, /evil/);
-  assert.match(teamMessage({ to: "b@exemple.test", origin: "https://site.test", expiresAt: "2026-12-31T12:00:00Z" }).text, /https:\/\/site\.test\/#auth/);
+  assert.match(teamMessage({ to: "b@exemple.test", origin: "https://site.test", expiresAt: "2026-12-31T12:00:00Z" }).text, /https:\/\/site\.test\/#auth\/team/);
 });
 test("envoi : échec ou absence de réglage ⇒ lien à transmettre ; au plus 20 par heure", async () => {
   const m = { to: "b@exemple.test", subject: "s", text: "t" };

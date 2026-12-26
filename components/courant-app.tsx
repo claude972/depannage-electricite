@@ -72,7 +72,9 @@ import {
   loginLanding,
   membershipRole,
   monthPeriods,
+  invitationNotice,
   parseHash,
+  teamLink,
   parseReturnParams,
   paymentReturnLink,
   paymentReturnMessage,
@@ -749,6 +751,13 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       }
       // End of the service booking wizard: « Créer mon compte » opens the account form on creation.
       if (mode === "public" && parsed.view === "auth" && parsed.param === "signup") setAuthMode("signup");
+      if (mode === "live" && parsed.view === "auth" && parsed.param === "team") {
+        const link = teamLink(role);
+        window.history.replaceState(null, "", `#${buildHash(link.view, link.param)}`);
+        setParam(link.param);
+        setView(link.view);
+        return;
+      }
       const followFromAccount = mode === "live" && parsed.view === "auth" && parsed.param === "requests";
       const sitesFromAccount = mode === "live" && parsed.view === "auth" && parsed.param === "sites";
       // The sign-in page of someone already signed in is their space (or the request waiting there).
@@ -2622,7 +2631,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       if (ctx.alive()) await refresh();
       ctx.notice(
         body.action === "create_invitation"
-          ? "Invitation créée. Transmettez le code vous-même : aucun email n’est envoyé automatiquement."
+          ? invitationNotice(created?.delivery)
           : "Modification enregistrée.",
       );
     });

@@ -127,13 +127,25 @@ export function buildHash(view: View, param?: string): string {
 export function isPublicView(view: View) {
   return PUBLIC_VIEWS.includes(view) || view === "forbidden";
 }
+/** Message shown once an organization invitation is saved: says whether an e-mail really left. */
+export function invitationNotice(delivery: "email_sent" | "manual_share" | undefined): string {
+  return delivery === "email_sent"
+    ? "Invitation créée. Un e-mail avec le lien vient de partir ; vous pouvez aussi transmettre le code vous-même."
+    : "Invitation créée. Aucun e-mail n’est parti : transmettez le code ou le lien vous-même.";
+}
 /** A signed-in destination reached by hash: a non-public view with its parameter. */
 export type DeepLink = { view: View; param: string };
+/** Where the team invitations received by e-mail (#auth/team) are answered. */
+export function teamLink(role: Role | null): DeepLink {
+  if (role === "artisan") return { view: "missions", param: "" };
+  return role === "client" ? { view: "profile", param: "parametres" } : { view: homeFor(role, "live"), param: "" };
+}
 /** A hash that names a signed-in view (e.g. #detail/<id>), whatever the current mode; else null. */
 export function protectedLink(hash: string): DeepLink | null {
   const parsed = parseHash(hash);
   if (parsed.view === "auth" && parsed.param === "requests") return { view: "requests", param: "" };
   if (parsed.view === "auth" && parsed.param === "sites") return { view: "sites", param: "" };
+  if (parsed.view === "auth" && parsed.param === "team") return { view: "profile", param: "team" };
   return parsed.view && !isPublicView(parsed.view) ? { view: parsed.view, param: parsed.param } : null;
 }
 // Landing of a login chain (WEB-DEEPLINK-LOGIN-001). A signed-in view already in the address bar
@@ -141,8 +153,10 @@ export function protectedLink(hash: string): DeepLink | null {
 // visitor opened before going to the login form; otherwise null (role home). Never a view the
 // role may not open: the role guard decides, the server still re-checks every read.
 export function loginLanding(currentHash: string, pending: DeepLink | null, role: Role | null): DeepLink | null {
-  for (const link of [protectedLink(currentHash), pending])
+  for (const link of [protectedLink(currentHash), pending]) {
+    if (link?.view === "profile" && link.param === "team") return teamLink(role);
     if (link && canAccess(link.view, role, "live")) return link;
+  }
   return null;
 }
 /** FIN-03: the dossier named by a payment return (well-formed id only), as a login deep link. The

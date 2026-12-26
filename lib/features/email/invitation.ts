@@ -16,17 +16,34 @@ export function smtpConfiguration(env: Environment) {
   return { host: env.SMTP_HOST, port, user: env.SMTP_USER, pass: env.SMTP_PASS, from: env.SMTP_EXPEDITEUR! };
 }
 
+export type SmtpConfiguration = NonNullable<ReturnType<typeof smtpConfiguration>>;
+
+export function smtpTransport(config: SmtpConfiguration) {
+  return createTransport({
+    host: config.host, port: config.port, secure: config.port === 465,
+    // Un mot de passe ne part jamais en clair.
+    requireTLS: Boolean(config.user) && config.port !== 465,
+    ...(config.user ? { auth: { user: config.user, pass: config.pass } } : {}),
+    connectionTimeout: 6000, greetingTimeout: 6000, socketTimeout: 8000,
+  });
+}
+
+/** Connexion et mot de passe seulement, aucun e-mail. Rend null si tout va bien, sinon la raison en français. */
+export async function smtpProblem(config: SmtpConfiguration): Promise<string | null> {
+  const transport = smtpTransport(config);
+  try {
+    await transport.verify();
+    return null;
+  } catch (error) {
+    return (error as { code?: unknown } | null)?.code === "EAUTH" ? "le mot de passe du compte d’envoi est refusé" : "le serveur d’envoi ne répond pas correctement";
+  } finally { transport.close(); }
+}
+
 export function smtpSender(env: Environment): Sender | null {
   const config = smtpConfiguration(env);
   if (!config) return null;
   return async (message) => {
-    const transport = createTransport({
-      host: config.host, port: config.port, secure: config.port === 465,
-      // Un mot de passe ne part jamais en clair.
-      requireTLS: Boolean(config.user) && config.port !== 465,
-      ...(config.user ? { auth: { user: config.user, pass: config.pass } } : {}),
-      connectionTimeout: 6000, greetingTimeout: 6000, socketTimeout: 8000,
-    });
+    const transport = smtpTransport(config);
     try {
       const sent = await transport.sendMail({ from: { name: "DomDépannage", address: config.from }, ...message });
       return sent.accepted.length === 1;
@@ -58,7 +75,7 @@ export function teamMessage(input: { to: string; origin: string; expiresAt: stri
   return {
     to: input.to,
     subject: "Invitation à rejoindre une équipe d’artisan",
-    text: `Bonjour,\n\nUn artisan vous invite à rejoindre son équipe sur DomDépannage.\n\nConnectez-vous, ou créez un compte, avec cette adresse e-mail. L’invitation vous attend dans votre profil :\n${input.origin}/#auth\n\nElle expire le ${day(input.expiresAt)}.\n\n${end}`,
+    text: `Bonjour,\n\nUn artisan vous invite à rejoindre son équipe sur DomDépannage.\n\nPour répondre, ouvrez ce lien et connectez-vous, ou créez un compte, avec cette adresse e-mail :\n${input.origin}/#auth/team\n\nVous retrouverez aussi l’invitation dans « Missions » avec un compte artisan, dans « Paramètres du compte » avec un compte particulier.\n\nElle expire le ${day(input.expiresAt)}.\n\n${end}`,
   };
 }
 
