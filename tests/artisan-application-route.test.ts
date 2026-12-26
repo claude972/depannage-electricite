@@ -74,6 +74,7 @@ test("p3.o1: a submission refused for its SIRET or documents says what is missin
   assert.equal((await response.json()).error, "Votre candidature ne peut pas encore être envoyée : le SIRET n’est pas valide (vérifiez les 14 chiffres) ; pièce manquante : extrait Kbis ou inscription au registre ; pièce expirée : assurance responsabilité civile professionnelle. Complétez votre dossier puis soumettez-la à nouveau.");
   assert.deepEqual(applicationBlockers("credential_missing:qualification,unknown,credential_missing:other"), ["credential_missing:qualification"]);
   assert.equal(applicationBlockersText(["credential_missing:qualification"]), "pièce manquante : diplôme ou qualification en électricité");
+  assert.equal(applicationBlockersText(applicationBlockers("credential_refused:registration")), "pièce refusée ou à corriger : extrait Kbis ou inscription au registre");
 });
 
 test("p3.o1: the dossier says what still blocks the submission and the approval; unreadable, the dossier is still shown", async () => {

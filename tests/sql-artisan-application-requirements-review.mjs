@@ -42,6 +42,15 @@ try {
   await refused(asUser(db, u.other, "select public.read_artisan_application_blockers($1) v", [u.artisan.id]), /42501/);
   const today = (await one("select public.martinique_today()::text v")).v;
   await link(u.artisan, "liability", today);
+  // A document the administration refused or sent back is not in force, until it is accepted or replaced.
+  const review = async (kind, decision, version) => asUser(db, u.admin, "select public.review_artisan_credential($1,$2,$3,$4,'Motif de contrôle de la pièce.') v",
+    [(await one("select id from public.artisan_credentials where user_id=$1 and kind=$2 order by created_at desc,id desc limit 1", [u.artisan.id, kind])).id, randomUUID(), version, decision]);
+  await review("qualification", "rejected", 0);
+  await refused(submit(u.artisan), /requirements not met credential_refused:qualification$/);
+  await link(u.artisan, "qualification", null);
+  await review("registration", "changes_requested", 0);
+  await refused(submit(u.artisan), /requirements not met credential_refused:registration$/);
+  await review("registration", "accepted", 1);
   assert.equal((await submit(u.artisan)).application_status, "submitted");
   console.log("PASS: an application is submitted only with a right SIRET and the three required documents, the last linked one of each kind not expired");
 
@@ -58,9 +67,13 @@ try {
   await db.query("update public.artisan_credentials set expires_on='2020-01-01' where user_id=$1 and kind='liability' and expires_on=$2::date", [u.artisan.id, today]);
   await refused(decide(u.artisan, "approve"), /Required credentials missing or expired credential_expired:liability$/);
   await db.query("update public.artisan_credentials set expires_on=null where user_id=$1 and kind='liability' and expires_on='2020-01-01' and created_at=(select max(created_at) from public.artisan_credentials where user_id=$1 and kind='liability')", [u.artisan.id]);
+  await review("liability", "rejected", 0);
+  await refused(decide(u.artisan, "approve"), /Required credentials missing or expired credential_refused:liability$/);
+  await review("liability", "accepted", 1);
   assert.equal((await decide(u.artisan, "approve")).success, true);
   // An approved account is not judged again: suspension and reinstatement keep working.
-  await db.query("update public.artisan_credentials set expires_on='2020-01-01' where user_id=$1", [u.artisan.id]);
+  await db.query("update public.artisan_credentials set expires_on='2020-01-01' where user_id=$1 and kind='qualification' and not exists(select 1 from public.artisan_credential_reviews r where r.credential_id=id)", [u.artisan.id]);
+  assert.deepEqual((await asUser(db, u.admin, "select public.read_artisan_application_blockers($1) v", [u.artisan.id])).approval, ["credential_expired:qualification"]);
   assert.equal((await decide(u.artisan, "suspend", "Contrôle en cours sur votre dossier.")).success, true);
   assert.equal((await decide(u.artisan, "reinstate")).success, true);
   console.log("PASS: approval needs the three documents in force; older dossiers are sent back, approved accounts are left as they are");

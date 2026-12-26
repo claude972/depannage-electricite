@@ -1,6 +1,6 @@
 // What still prevents an artisan application from being submitted or approved, as the database
-// reports it (public.artisan_application_blockers, migration 20261226120002), and how it is said.
-export const APPLICATION_BLOCKER = /^(?:siret_key|credential_(?:missing|expired):(?:registration|liability|qualification))$/;
+// reports it (public.artisan_application_blockers, migrations 20261226120002 and 20261226120101), and how it is said.
+export const APPLICATION_BLOCKER = /^(?:siret_key|credential_(?:missing|expired|refused):(?:registration|liability|qualification))$/;
 const CREDENTIAL: Record<string, string> = {
   registration: "extrait Kbis ou inscription au registre",
   liability: "assurance responsabilité civile professionnelle",
@@ -12,6 +12,7 @@ export function applicationBlockerLabel(code: string): string | null {
   if (!CREDENTIAL[kind]) return null;
   if (state === "credential_missing") return `pièce manquante : ${CREDENTIAL[kind]}`;
   if (state === "credential_expired") return `pièce expirée : ${CREDENTIAL[kind]}`;
+  if (state === "credential_refused") return `pièce refusée ou à corriger : ${CREDENTIAL[kind]}`;
   return null;
 }
 /** Codes sent by the database (comma-separated detail of the refusal, or an array). Unknown codes are dropped. */

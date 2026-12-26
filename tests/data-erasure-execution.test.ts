@@ -54,15 +54,19 @@ test("plan: every role but the administrator can be erased; each blocker is name
   assert.equal(refused.kind, "refused");
 });
 test("client: all addresses go through the server command; the provider record is reported as kept", async () => {
-  const f = fakeAdmin({ role: "client", facts: { payment_customer: true }, tables: { client_addresses: [{ id: "a1" }, { id: "a2" }], interventions: [{ id: "perso", status: "cancelled", site_id: null }] }, rpc: { erase_client_addresses: 2 } });
+  const f = fakeAdmin({ role: "client", facts: { payment_customer: true }, tables: { client_addresses: [{ id: "a1" }, { id: "a2" }], interventions: [{ id: "perso", status: "cancelled", site_id: null }] }, rpc: { erase_client_addresses: 2, erase_billing_contact: { erased: 1, kept: false } } });
   const outcome = await run(f);
   assert.equal(outcome.kind, "executed");
   const steps = outcome.kind === "executed" ? outcome.execution.steps : [];
   assert.deepEqual(steps.find(s => s.key === "addresses"), { key: "addresses", label: "Adresses enregistrées (y compris celles déjà supprimées par le titulaire)", count: 2, status: "done" });
+  assert.deepEqual(steps.find(s => s.key === "billing_contact"), { key: "billing_contact", label: "Coordonnées de facturation", count: 1, status: "done" });
+  const waiting = await run(fakeAdmin({ role: "client", rpc: { erase_billing_contact: { erased: 0, kept: true } } }));
+  const kept = waiting.kind === "executed" ? waiting.execution.steps.find(s => s.key === "billing_contact") : null;
+  assert.equal(kept?.status, "kept"); assert.match(kept!.detail!, /attend encore sa facture/);
   assert.equal(steps.some(s => s.key === "addresses_archived"), false, "no address is left « non effectué »");
   assert.equal(steps.find(s => s.key === "payment_customer")?.status, "kept");
   assert.equal(steps.some(s => s.key === "artisan_profile" || s.key === "memberships"), false);
-  assert.deepEqual(f.rpcs.map(r => r.name), ["account_erasure_scope", "erase_client_addresses"]);
+  assert.deepEqual(f.rpcs.map(r => r.name), ["account_erasure_scope", "erase_client_addresses", "erase_billing_contact"]);
   assert.equal(f.writes.at(-1), 'insert:platform_audit:"account_erasure_executed"');
 });
 test("artisan: professional file, planning and credential files; company kept when accepted quotes name it", async () => {

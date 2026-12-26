@@ -80,7 +80,8 @@ await denied(()=>as('client',"select public.set_own_billing_contact('Autre','4 r
 own=await scalar('client',"select public.set_own_billing_contact('Client synthétique QA','6 rue de test QA',1)v");
 ok(own.contact.version===2&&own.contact.address==='6 rue de test QA','own contact revised with its version');
 ok((await db.query("select count(*)::int n from public.platform_billing_contacts where subject_id<>$1",[ids.client])).rows[0].n===0,'only its own row');
-ok((await db.query("select details from public.platform_audit where action='billing_contact_updated' order by id desc limit 1")).rows[0].details.by_subject===true,'journal says the client did it');
+const journal=(await db.query("select details from public.platform_audit where action='billing_contact_updated' order by id desc limit 1")).rows[0].details;
+ok(JSON.stringify(Object.keys(journal).sort())==='["by_subject","version"]'&&journal.by_subject===true&&journal.version===2,'journal says the client did it, without copying its name or address');
 r=await ready('service',a.payment.id);
 ok(r.ready===true&&r.preview.recipient.name==='Client synthétique QA'&&r.preview.billing_subject.recorded===true,'the client contact makes the invoice ready');
 // The finance operator still revises it, with the current version.
@@ -139,6 +140,31 @@ const exempt=await issue('service',z.payment.id);
 await as('artisan',"select public.set_artisan_vat_exemption_note('Autre mention de test QA')");
 facts=await scalar('client','select public.invoice_facts($1)v',[exempt.id]);
 ok(facts.vat_exemption_note==='TVA non applicable — mention de test QA'&&facts.service_completed_at!==null,'note and date of the work frozen at issuance, later edits do not reach the invoice');
+
+// p6.7 — an organisation without billing details, billed through its requester: only that person, who
+// alone may open the invoice, is told; the other managers of the site are not.
+const other=(await db.query("insert into public.organizations(name,owner_id)values('Organisation sans coordonnées QA',$1)returning id",[ids.owner])).rows[0].id;
+for(const[name,role]of [['owner','owner'],['outside','manager']])await db.query('insert into public.organization_members values($1,$2,$3)',[other,ids[name],role]);
+const bare=(await db.query("insert into public.sites(organization_id,name,type,address)values($1,'Site QA 2','office','Adresse synthétique QA')returning id",[other])).rows[0].id;
+const e=await fixture('outside',bare);
+await scalar('outside',"select public.set_own_billing_contact('Gestionnaire QA','10 rue de test QA')v");
+const direct=await issue('service',e.payment.id);
+const reached=(await db.query("select recipient_id,organization_id from public.notifications where payload->>'invoice_id'=$1",[direct.id])).rows;
+ok(direct.recipient.subject_kind==='profile'&&reached.length===1&&reached[0].recipient_id===ids.outside&&reached[0].organization_id===null,'invoice made out to one person: only that person is told');
+ok((await scalar('outside','select public.customer_invoice_document($1)v',[direct.id])).invoice.id===direct.id,'the person told can open it');
+await denied(()=>as('owner','select public.customer_invoice_document($1)',[direct.id]),'P0002');
+
+// Erasure of an account: its billing details are blanked once every settled dossier has its invoice.
+const erase=async id=>(await service('select public.erase_billing_contact($1)v',[id])).rows[0].v;
+for(const actor of ['client','admin'])await denied(()=>as(actor,'select public.erase_billing_contact($1)',[ids.client]),'42501');
+ok(JSON.stringify(await erase(ids.artisan))==='{"kept":false,"erased":0}','nothing recorded, nothing to erase');
+const waiting=await fixture('client');
+ok(JSON.stringify(await erase(ids.client))==='{"kept":true,"erased":0}','a settled dossier without its invoice keeps the details');
+await issue('service',waiting.payment.id);
+ok(JSON.stringify(await erase(ids.client))==='{"kept":false,"erased":1}','every invoice issued: details erased');
+const blank=(await db.query("select legal_name,address,siret,vat_number from public.platform_billing_contacts where subject_kind='profile' and subject_id=$1",[ids.client])).rows[0];
+ok(blank.legal_name==='Compte effacé'&&blank.address==='Adresse effacée'&&blank.siret===null&&blank.vat_number===null,'neutral values');
+ok((await scalar('admin','select public.customer_invoice_document($1)v',[personal.id]).catch(()=>null))===null&&(await db.query('select recipient from public.platform_invoices where id=$1',[personal.id])).rows[0].recipient.name==='Client synthétique QA','the invoice already issued keeps its own');
 
 // p6.9 — where the warranty of a dossier stands, with the rule request_warranty applies.
 const state=async(actor,id)=>scalar(actor,'select public.warranty_availability($1)v',[id]);

@@ -182,6 +182,13 @@ export async function executeErasure(admin: Db, input: { requestId: string; tick
     return { count: count(erased.data as number) };
   });
 
+  // Name and address recorded for the invoices; those printed on issued invoices are kept with them.
+  await run("billing_contact", "Coordonnées de facturation", async () => {
+    const erased = (must(await admin.rpc("erase_billing_contact", { p_account: input.accountId })).data ?? {}) as { erased?: number | null; kept?: unknown };
+    if (erased.kept === true) return { count: 0, status: "kept", detail: "conservées : un dossier réglé de ce compte attend encore sa facture" };
+    return { count: count(erased.erased) };
+  });
+
   // 1 bis. Professional side of the account, before the notifications are removed.
   let credentialFiles: string[] = [];
   let credentialDocuments = new Set<string>();
