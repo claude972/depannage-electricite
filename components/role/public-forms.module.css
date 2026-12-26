@@ -440,11 +440,11 @@
   .page {
     padding-top: 20px;
   }
-  .requestSkin h1,
-  .authSkin h1 {
+  .requestSkin h1 {
     font-size: 28px;
   }
   .requestSkin h2,
+  .authSkin h1,
   .authSkin h2 {
     font-size: 21px;
   }
