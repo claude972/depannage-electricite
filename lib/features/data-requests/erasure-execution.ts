@@ -5,19 +5,23 @@
 // platform_audit, action `account_erasure_executed`, target = the request's support ticket, details =
 // { request_id, account_id, steps, kept }. A request is « executed » when such a row exists.
 //
-// What is erased or anonymised (personal data of a « particulier » account):
-//   profile identity and phone · saved addresses · free text written by the account (dossier
+// Roles covered: « particulier », artisan and manager. An administrator account is never erased from
+// the application. What is erased or anonymised:
+//   profile identity and phone · saved addresses, archived ones included · free text written by the account (dossier
 //   descriptions and addresses of dossiers without any payment, messages, support messages and
 //   subjects, review text, warranty descriptions) · booking drafts · notifications and preferences ·
 //   photos and files of dossiers without payment · the sign-in identity (e-mail replaced, account
 //   disabled, sessions revoked).
+// An artisan also loses approval, availability, planning, the files of the credentials and — when no
+// accepted quote names the company — the company details. A manager leaves the organisations they
+// do not own (an owner must transfer ownership first).
 // What is KEPT, because accounting and tax rules require it: payments, invoices and credit notes,
 // accepted quotes, and the dossiers that gave rise to a payment (with their documents). The audit
 // journals are kept too (they hold identifiers and action codes, no free text).
 //
 // Every step is attempted independently and reported: a step that the database refuses is listed as
 // « non effectué » with its reason, never silently skipped. The sign-in identity is disabled last.
-import { randomBytes, randomUUID } from "node:crypto";
+import { randomBytes } from "node:crypto";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
 
 export const ERASURE_ACTION = "account_erasure_executed";
@@ -79,23 +83,32 @@ async function financialInterventionIds(admin: Db, interventionIds: string[]): P
   return kept;
 }
 
-type Scope = { role: string; interventions: { id: string; status: string }[]; kept: Set<string>; activeAddresses: { id: string; version: number }[]; archivedAddresses: number };
+/** Facts read by public.account_erasure_scope (private schemas, cross-table counts). */
+type Facts = { payment_customer: boolean; connected_account: boolean; owned_organizations: string[]; memberships: number; artisan_open_missions: number; artisan_financial_records: boolean; team_members: number };
+type Scope = { role: string; interventions: { id: string; status: string; site_id: string | null }[]; kept: Set<string>; addresses: number; facts: Facts };
 async function readScope(admin: Db, accountId: string): Promise<Scope | null> {
   const profile = await admin.from("profiles").select("id,role").eq("id", accountId).maybeSingle();
   if (profile.error) throw new Error("profile unavailable");
   if (!profile.data) return null;
-  const [interventions, addresses] = await Promise.all([
-    admin.from("interventions").select("id,status").eq("client_id", accountId).limit(5000),
-    admin.from("client_addresses").select("id,version,archived_at").eq("user_id", accountId).limit(500),
+  const [interventions, addresses, facts] = await Promise.all([
+    admin.from("interventions").select("id,status,site_id").eq("client_id", accountId).limit(5000),
+    admin.from("client_addresses").select("id").eq("user_id", accountId).limit(500),
+    admin.rpc("account_erasure_scope", { p_account: accountId }),
   ]);
-  if (interventions.error || addresses.error) throw new Error("account scope unavailable");
-  const rows = (interventions.data ?? []) as { id: string; status: string }[];
+  if (interventions.error || addresses.error || facts.error || !facts.data) throw new Error("account scope unavailable");
+  const rows = (interventions.data ?? []) as { id: string; status: string; site_id: string | null }[];
+  const read = facts.data as Partial<Facts>;
   return {
     role: profile.data.role as string,
     interventions: rows,
     kept: await financialInterventionIds(admin, rows.map(row => row.id)),
-    activeAddresses: (addresses.data ?? []).filter(row => row.archived_at === null).map(row => ({ id: row.id as string, version: row.version as number })),
-    archivedAddresses: (addresses.data ?? []).filter(row => row.archived_at !== null).length,
+    addresses: (addresses.data ?? []).length,
+    facts: {
+      payment_customer: read.payment_customer === true, connected_account: read.connected_account === true,
+      owned_organizations: Array.isArray(read.owned_organizations) ? read.owned_organizations.filter((name): name is string => typeof name === "string") : [],
+      memberships: count(read.memberships), artisan_open_missions: count(read.artisan_open_missions),
+      artisan_financial_records: read.artisan_financial_records === true, team_members: count(read.team_members),
+    },
   };
 }
 
@@ -103,10 +116,14 @@ function planOf(scope: Scope, accountId: string, actorId: string): ErasurePlan {
   const open = scope.interventions.filter(row => !TERMINAL_STATUSES.includes(row.status));
   const blockers: string[] = [];
   if (accountId === actorId) blockers.push("Vous ne pouvez pas exécuter l’effacement de votre propre compte.");
-  if (scope.role !== "client") blockers.push("L’exécution depuis l’application couvre les comptes particuliers. Pour un artisan, un gestionnaire ou un administrateur, les obligations professionnelles (missions, factures, pièces) imposent un traitement manuel.");
-  if (open.length) blockers.push(`${open.length} dossier${open.length > 1 ? "s" : ""} de ce compte ${open.length > 1 ? "sont" : "est"} encore en cours ou non réglé${open.length > 1 ? "s" : ""} : clôturez ou annulez d’abord ${open.length > 1 ? "ces dossiers" : "ce dossier"}.`);
+  if (!["client", "artisan", "manager"].includes(scope.role)) blockers.push("Le compte d’un administrateur ne s’efface pas depuis l’application : retirez d’abord son rôle d’administration.");
+  if (open.length) blockers.push(`${open.length} dossier${open.length > 1 ? "s" : ""} de ce compte ${open.length > 1 ? "sont" : "est"} encore en cours ou non réglé${open.length > 1 ? "s" : ""} : clôturez ou annulez d’abord ${open.length > 1 ? "ces dossiers" : "ce dossier"} (un administrateur peut clôturer un dossier avec un motif).`);
+  const { facts } = scope;
+  if (scope.role === "artisan" && facts.artisan_open_missions) blockers.push(`${facts.artisan_open_missions} mission${facts.artisan_open_missions > 1 ? "s" : ""} attribuée${facts.artisan_open_missions > 1 ? "s" : ""} à cet artisan ${facts.artisan_open_missions > 1 ? "sont" : "est"} encore en cours ou non réglée${facts.artisan_open_missions > 1 ? "s" : ""} : terminez ou clôturez d’abord ${facts.artisan_open_missions > 1 ? "ces missions" : "cette mission"}.`);
+  if (scope.role === "artisan" && facts.team_members) blockers.push(`Cet artisan dirige une équipe qui compte encore ${facts.team_members} membre${facts.team_members > 1 ? "s" : ""} : retirez-les d’abord de l’équipe.`);
+  if (facts.owned_organizations.length) blockers.push(`Ce compte est propriétaire de l’organisation « ${facts.owned_organizations.join(" », « ")} » : la propriété doit d’abord être transférée à un autre membre.`);
   const kept = scope.interventions.filter(row => scope.kept.has(row.id)).length;
-  return { account_role: scope.role, eligible: blockers.length === 0, blockers, counts: { addresses: scope.activeAddresses.length + scope.archivedAddresses, interventions_open: open.length, interventions_kept: kept, interventions_erasable: scope.interventions.length - kept - open.filter(row => !scope.kept.has(row.id)).length } };
+  return { account_role: scope.role, eligible: blockers.length === 0, blockers, counts: { addresses: scope.addresses, interventions_open: open.length, interventions_kept: kept, interventions_erasable: scope.interventions.length - kept - open.filter(row => !scope.kept.has(row.id)).length } };
 }
 
 export async function erasurePlan(admin: Db, accountId: string, actorId: string): Promise<ErasurePlan | null> {
@@ -115,8 +132,7 @@ export async function erasurePlan(admin: Db, accountId: string, actorId: string)
 }
 
 /** A short-lived session of the account itself, obtained by the server from the auth administration
- *  API. It exists only to run the account's own commands that no other role may run (saved addresses
- *  are writable by their owner alone) and to revoke every session of the account. */
+ *  API. It exists only to revoke every session of the account. */
 async function accountSession(admin: Db, accountId: string): Promise<Db | null> {
   const url = process.env.NEXT_PUBLIC_SUPABASE_URL, key = process.env.NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY;
   if (!url || !key) return null;
@@ -154,24 +170,41 @@ export async function executeErasure(admin: Db, input: { requestId: string; tick
     }
   };
   const must = <T extends { error: { message?: string } | null }>(result: T): T => { if (result.error) throw new Error(result.error.message ?? "refus de la base"); return result; };
-  const erasable = scope.interventions.filter(row => !scope.kept.has(row.id)).map(row => row.id);
+  // A dossier opened for a site belongs to its organisation: its text is not the account's to erase.
+  const erasable = scope.interventions.filter(row => !scope.kept.has(row.id) && !row.site_id).map(row => row.id);
   const keptIds = scope.interventions.filter(row => scope.kept.has(row.id)).map(row => row.id);
 
-  // 1. Saved addresses: only their owner may write them, so they are overwritten then archived under
-  //    a session of the account obtained by the server.
-  const self = scope.activeAddresses.length ? await accountSession(admin, input.accountId).catch(() => null) : null;
-  await run("addresses", "Adresses enregistrées", async () => {
-    if (!scope.activeAddresses.length) return { count: 0 };
-    if (!self) throw new Error("session du compte indisponible : adresses non effacées");
-    let done = 0;
-    for (const address of scope.activeAddresses) {
-      const saved = must(await self.rpc("write_client_address", { p_id: address.id, p_command_id: randomUUID(), p_expected_version: address.version, p_action: "save", p_values: { label: "Adresse effacée", first_name: "Effacé", last_name: "Effacé", address: "Adresse effacée", postal_code: "00000", city: "Effacé", country_code: "FR", latitude: null, longitude: null, geo_source: null, is_preferred: false } }));
-      must(await self.rpc("write_client_address", { p_id: address.id, p_command_id: randomUUID(), p_expected_version: (saved.data as { version: number }).version, p_action: "archive", p_values: null }));
-      done++;
-    }
-    return { count: done };
+  // 1. Saved addresses, archived ones included: erased by a command reserved to the server.
+  await run("addresses", "Adresses enregistrées (y compris celles déjà supprimées par le titulaire)", async () => {
+    if (!scope.addresses) return { count: 0 };
+    const erased = must(await admin.rpc("erase_client_addresses", { p_account: input.accountId }));
+    return { count: count(erased.data as number) };
   });
-  if (scope.archivedAddresses) steps.push({ key: "addresses_archived", label: "Adresses déjà archivées avant la demande", status: "failed", count: scope.archivedAddresses, detail: "non modifiables : la base n’autorise aucune écriture sur une adresse archivée" });
+
+  // 1 bis. Professional side of the account, before the notifications are removed.
+  let credentialFiles: string[] = [];
+  let credentialDocuments = new Set<string>();
+  if (scope.role === "artisan") {
+    const linked = await admin.from("artisan_credentials").select("document_id").eq("user_id", input.accountId).limit(500);
+    if (!linked.error) credentialDocuments = new Set((linked.data ?? []).map(row => row.document_id as string));
+    await run("artisan_profile", "Fiche professionnelle (approbation et disponibilité retirées, planning supprimé)", async () => {
+      const erased = must(await admin.rpc("erase_artisan_account", { p_account: input.accountId, p_keep_company: scope.facts.artisan_financial_records }));
+      const result = (erased.data ?? {}) as { company_kept?: boolean; credential_files?: unknown };
+      credentialFiles = Array.isArray(result.credential_files) ? result.credential_files.filter((path): path is string => typeof path === "string" && path.length > 0) : [];
+      return { count: 1, status: "done", detail: result.company_kept ? "raison sociale, SIRET et adresse de l’entreprise conservés : ils figurent sur des devis acceptés" : "raison sociale, SIRET et adresse de l’entreprise effacés" };
+    });
+    await run("artisan_credentials", "Fichiers des justificatifs professionnels", async () => {
+      if (!credentialFiles.length) return { count: 0 };
+      const purged = await admin.storage.from("intervention-documents").remove(credentialFiles);
+      if (purged.error) throw new Error("le stockage a refusé la suppression des fichiers des justificatifs");
+      return { count: credentialFiles.length, detail: "fichiers supprimés ; l’historique des contrôles garde leur référence, sans le fichier" };
+    });
+  }
+  if (scope.role === "manager") await run("memberships", "Appartenance aux organisations", async () => {
+    if (!scope.facts.memberships) return { count: 0 };
+    const left = must(await admin.rpc("remove_account_memberships", { p_account: input.accountId }));
+    return { count: count(left.data as number) };
+  });
 
   // 2. Free text written by the account.
   await run("interventions", "Descriptions et adresses des dossiers sans paiement", async () => {
@@ -227,7 +260,9 @@ export async function executeErasure(admin: Db, input: { requestId: string; tick
   // 5. Files: those of dossiers without payment, and files attached to no dossier.
   await run("documents", "Photos et fichiers des dossiers sans paiement", async () => {
     const owned = must(await admin.from("documents").select("id,path,intervention_id").eq("owner_id", input.accountId).limit(2000));
-    const targets = ((owned.data ?? []) as { id: string; path: string; intervention_id: string | null }[]).filter(doc => !doc.intervention_id || !scope.kept.has(doc.intervention_id));
+    // Credential documents keep their row (review history); their files were removed above.
+    const siteDossiers = new Set(scope.interventions.filter(row => row.site_id).map(row => row.id));
+    const targets = ((owned.data ?? []) as { id: string; path: string; intervention_id: string | null }[]).filter(doc => !credentialDocuments.has(doc.id) && (!doc.intervention_id || (!scope.kept.has(doc.intervention_id) && !siteDossiers.has(doc.intervention_id))));
     if (!targets.length) return { count: 0 };
     const removed = must(await admin.from("documents").delete().in("id", targets.map(doc => doc.id)).select("id"));
     const removedIds = new Set((removed.data ?? []).map(doc => doc.id as string));
@@ -243,13 +278,17 @@ export async function executeErasure(admin: Db, input: { requestId: string; tick
   // 6. What is kept, stated as such.
   steps.push({ key: "kept_financial", label: "Dossiers ayant donné lieu à un devis accepté, un paiement ou une facture (conservés avec leurs documents)", status: "kept", count: keptIds.length });
 
+  // The payment provider keeps its own records: nothing is deleted there from here, and it is said.
+  if (scope.facts.payment_customer) steps.push({ key: "payment_customer", label: "Fiche client chez le prestataire de paiement", status: "kept", count: 1, detail: "à supprimer chez le prestataire de paiement : aucune suppression automatique" });
+  if (scope.facts.connected_account) steps.push({ key: "connected_account", label: "Compte de versement chez le prestataire de paiement", status: "kept", count: 1, detail: "à clôturer chez le prestataire de paiement : aucune suppression automatique" });
+
   // 7. Profile identity, then the sign-in identity (last: nothing else can fail after it).
   await run("profile", "Identité et téléphone du profil", async () => {
     const updated = must(await admin.from("profiles").update({ full_name: ERASED_NAME, first_name: null, last_name: null, phone: "" }).eq("id", input.accountId).select("id"));
     return { count: updated.data?.length ?? 0 };
   });
   await run("sessions", "Sessions ouvertes du compte", async () => {
-    const session = self ?? (await accountSession(admin, input.accountId).catch(() => null));
+    const session = await accountSession(admin, input.accountId).catch(() => null);
     if (!session) throw new Error("session du compte indisponible : les sessions expirent d’elles-mêmes, la connexion est désactivée");
     const out = await session.auth.signOut({ scope: "global" });
     if (out.error) throw new Error(out.error.message);
