@@ -15,7 +15,7 @@ function invoice(patch: Partial<Invoice> = {}): Invoice {
     reason: "", issued_by: id(6), issued_at: "2026-10-31T12:00:00+00:00", ...patch,
   };
 }
-function harness(options: { authenticated?: boolean; scopes?: string[]; superAdmin?: boolean; rows?: Invoice[]; providerError?: string; scopeError?: string; facts?: unknown; factsError?: boolean } = {}) {
+function harness(options: { authenticated?: boolean; scopes?: string[]; superAdmin?: boolean; rows?: Invoice[]; providerError?: string; scopeError?: string; facts?: unknown; factsError?: string } = {}) {
   const calls: { path: string; query: URLSearchParams; method: string }[] = [];
   const mockFetch: typeof fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
@@ -24,7 +24,7 @@ function harness(options: { authenticated?: boolean; scopes?: string[]; superAdm
       ? Response.json({ code: options.scopeError, message: "PRIVATE PROVIDER ERROR" }, { status: 503 })
       : Response.json({ super_admin: options.superAdmin ?? false, scopes: options.scopes ?? ["finance_read"], super_admin_count: null });
     // The dates frozen beside the invoice at issuance (migration 20261226120004): a stable read.
-    if (url.pathname.endsWith("/rpc/invoice_facts")) return options.factsError ? Response.json({ code: "P0002", message: "PRIVATE" }, { status: 404 }) : Response.json(options.facts ?? null);
+    if (url.pathname.endsWith("/rpc/invoice_facts")) return options.factsError ? Response.json({ code: options.factsError, message: "PRIVATE" }, { status: 404 }) : Response.json(options.facts ?? null);
     assert.ok(url.pathname.endsWith("/platform_invoices"), "only immutable invoice rows may be read");
     assert.equal(init?.method ?? "GET", "GET", "rendering never mutates the register");
     if (options.providerError) return Response.json({ code: options.providerError, message: "PRIVATE PROVIDER ERROR" }, { status: 500 });
@@ -116,12 +116,17 @@ test("provider failure and revoked finance scope produce private errors without 
   }
 });
 
-test("p6.10: the dates frozen at issuance reach the PDF; unreadable, the document is the one of before", async () => {
+test("p6.10: the dates frozen at issuance reach the PDF; unreadable, no document leaves with other contents", async () => {
   const text = async (options: Parameters<typeof harness>[0]) => Buffer.from(await (await harness(options).get()).arrayBuffer()).toString("latin1");
   const plain = await text({});
   assert.ok(plain.includes("Aucun \\351tat de r\\350glement") && !plain.includes("R\\351gl\\351e le"));
   const dated = await text({ facts: { service_completed_at: "2026-12-25T15:30:00+00:00", payment_settled_at: "2026-12-25T16:00:00+00:00", payment_method: "stripe", vat_exemption_note: null } });
   assert.ok(dated.includes("Prestation r\\351alis\\351e le 25/12/2026") && dated.includes("R\\351gl\\351e le 25/12/2026 par carte bancaire sur la plateforme."));
-  assert.equal(await text({ factsError: true }), plain);
+  for (const [code, status] of [["XX000", 503], ["42501", 403]] as const) {
+    const refused = await harness({ factsError: code }).get();
+    assert.equal(refused.status, status); assert.doesNotMatch(await refused.text(), /PRIVATE|%PDF/);
+  }
+  // A database without the command yet (deployment in progress) serves the document of before.
+  assert.equal(await text({ factsError: "PGRST202" }), plain);
   assert.equal(await text({ facts: { payment_settled_at: "n/a", payment_method: "cash" } }), plain);
 });

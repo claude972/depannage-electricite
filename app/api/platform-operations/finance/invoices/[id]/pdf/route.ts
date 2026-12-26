@@ -31,8 +31,10 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         throw new InvoicePdfError("La facture liée à l’avoir est incohérente ou indisponible.");
       related = { number: parent.data.number };
     } else if (invoice.related_invoice_id !== null) throw new InvoicePdfError("Le lien de cette facture est incohérent.");
-    // Dates of the work and of the settlement frozen at issuance; older invoices have none.
+    // Dates of the work and of the settlement frozen at issuance; older invoices have none. Unreadable,
+    // the document is refused: the same number must never be downloaded with two different contents.
     const read = invoice.kind === "invoice" ? await db.rpc("invoice_facts", { p_id: id }) : null;
+    if (read?.error && read.error.code !== "PGRST202") dbError(read.error);
     const facts = read && !read.error ? invoiceFacts(read.data) : null;
     let bytes: Uint8Array<ArrayBuffer>;
     try {
