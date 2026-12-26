@@ -57,6 +57,7 @@ Pièges connus :
 - `next-env.d.ts` change à chaque construction : `git checkout next-env.d.ts` avant d'enregistrer.
 - Les revues `tests/sql-phase2-lot-a-*` se lancent une par une ; elles échouent en parallèle.
 - Les tests ont besoin de `PGLITE_MODULE=/Volumes/DomDepannage/depannage-essais/outils/node_modules/@electric-sql/pglite/dist/index.js`.
+- Les tests avec navigateur ont aussi besoin de `QA_PLAYWRIGHT_PATH=/Volumes/DomDepannage/depannage-essais/outils/node_modules/playwright` et `QA_CHROMIUM_PATH="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"`.
 
 ## 5. Mise en ligne
 Répétée en entier le 26 décembre sur une machine d'essai (`/Volumes/DomDepannage/tmp/repetition.sh`) : mise à jour depuis la version en ligne, sauvegarde relue, retour en arrière et chemin inverse, parcours fictif, nettoyage, remise en place d'une sauvegarde.
