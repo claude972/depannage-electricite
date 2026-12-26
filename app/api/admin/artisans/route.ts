@@ -1,5 +1,4 @@
 import { z } from "zod";
-import { refusedApplications } from "@/lib/features/credential-reviews/refused-applications";
 import { authenticatedClient, adminClient, apiError, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
 import { stripeClient } from "@/lib/supabase/stripe";
 import { uuid, validated } from "@/lib/supabase/validation";
@@ -13,18 +12,18 @@ const schema = z.object({
   reason: z.string().trim().regex(/^[^\u0000]*$/)
     .refine((value) => [...value].length >= 10, "Le motif doit compter au moins 10 caractères : il est conservé et communiqué à l’artisan.")
     .refine((value) => [...value].length <= 500, "Le motif ne peut pas dépasser 500 caractères.").optional(),
-  // ADM-02 (web): « request_changes » with `definitive` is a refusal. The dossier has no refused state:
-  // it is sent back (changes_requested), the decision log says it is refused and the artisan cannot
-  // submit it again through the application until an administrator reopens it (action « reopen »).
+  // ADM-02 (web): « request_changes » with `definitive` is a refusal. The dossier is sent back
+  // (changes_requested) and marked refused (artisan_profiles.refused_at): the artisan cannot submit
+  // it again until an administrator reopens it (action « reopen »).
   definitive: z.boolean().optional(),
 }).strict();
-/** Reopening a refused application changes no dossier state: it only lifts the refusal in the decision log. */
+/** Reopening a refused application lifts the refusal of the dossier and writes the decision log entry (one SQL command). */
 const reopenSchema = z.object({ user_id: uuid, command_id: uuid, action: z.literal("reopen"), expected_version: z.number().int().min(0).max(2147483646), reason: z.string("Indiquez le motif de la réouverture (10 à 500 caractères).").trim().min(10, "Le motif doit compter au moins 10 caractères.").max(500, "Le motif ne peut pas dépasser 500 caractères.").regex(/^[^\u0000]*$/) }).strict();
 /** Decisions that take something away from the artisan: the reason is mandatory (422 without it). */
 const NEGATIVE_ACTIONS: readonly string[] = ["request_changes", "suspend"];
 const REASON_REQUIRED = "Indiquez le motif de cette décision (10 à 500 caractères) : il est conservé dans l’historique et communiqué à l’artisan.";
 const decisionTitles = { approve: "Candidature approuvée", request_changes: "Compléments demandés sur votre candidature", suspend: "Compte professionnel suspendu", reinstate: "Compte professionnel réactivé" } as const;
-const decisionRows = z.array(z.object({ id: uuid, actor_id: uuid.nullable(), created_at: z.iso.datetime({ offset: true }), payload: z.object({ application_decision: schema.shape.action, reason: z.string().min(1).max(500), application_version: z.number().int().nonnegative(), definitive: z.boolean().optional(), reopened: z.boolean().optional() }) })).max(20);
+const decisionRows = z.array(z.object({ id: uuid, actor_id: uuid.nullable(), created_at: z.iso.datetime({ offset: true }), payload: z.object({ application_decision: schema.shape.action, reason: z.string().min(1).max(500).optional(), application_version: z.number().int().nonnegative(), definitive: z.boolean().optional(), reopened: z.boolean().optional() }) })).max(20);
 /** Decision log + payment-account state of one artisan. Read with the service role only after the
  *  caller's administrator role has been established by the session client. */
 async function artisanFile(userId: string) {
@@ -49,11 +48,11 @@ async function artisanFile(userId: string) {
   }
   return {
     payment_account: { linked: Boolean(accountId), transfers },
-    decisions: rows.data.map(row => ({ id: row.id, actor_id: row.actor_id, decided_at: row.created_at, action: row.payload.application_decision, reason: row.payload.reason, application_version: row.payload.application_version, ...(row.payload.definitive ? { definitive: true } : {}), ...(row.payload.reopened ? { reopened: true } : {}) })),
+    decisions: rows.data.map(row => ({ id: row.id, actor_id: row.actor_id, decided_at: row.created_at, action: row.payload.application_decision, reason: row.payload.reason ?? null, application_version: row.payload.application_version, ...(row.payload.definitive ? { definitive: true } : {}), ...(row.payload.reopened ? { reopened: true } : {}) })),
   };
 }
 const artisanSchema = z.object({ id: uuid, full_name: z.string(), artisan_approved: z.boolean(), created_at: z.iso.datetime({ offset: true }) }).strict();
-const applicationSchema = z.object({ user_id: uuid, application_version: z.number().int().positive(), application_status: z.enum(["draft", "submitted", "changes_requested", "approved", "suspended"]) }).strict();
+const applicationSchema = z.object({ user_id: uuid, application_version: z.number().int().positive(), application_status: z.enum(["draft", "submitted", "changes_requested", "approved", "suspended"]), refused_at: z.string().nullable() }).strict();
 const privateHeaders = { "Cache-Control": "private, no-store" };
 const unavailable = () => new ApiError(503, "Les dossiers artisans sont momentanément indisponibles. Réessayez.");
 function failed(error: unknown) { const response = apiError(error); response.headers.set("Cache-Control", "private, no-store"); if (response.status === 503) response.headers.set("Retry-After", "2"); return response; }
@@ -76,16 +75,14 @@ export async function GET(request: Request) {
     if (!parsed.success || new Set(parsed.data.map(p => p.id)).size !== parsed.data.length) throw unavailable();
     const rows = parsed.data.slice(0, 100), ids = rows.map(p => p.id);
     const applications = ids.length
-      ? await db.from("artisan_profiles").select("user_id,application_status,application_version", { count: "exact" }).in("user_id", ids).limit(100)
+      ? await db.from("artisan_profiles").select("user_id,application_status,application_version,refused_at", { count: "exact" }).in("user_id", ids).limit(100)
       : { data: [], error: null, count: 0 };
     if (applications.error || !Number.isSafeInteger(applications.count) || applications.count! < 0 || applications.count! > ids.length || !Array.isArray(applications.data) || applications.data.length !== applications.count) throw unavailable();
     const dossiers = z.array(applicationSchema).max(100).safeParse(applications.data);
     if (!dossiers.success || new Set(dossiers.data.map(p => p.user_id)).size !== dossiers.data.length || dossiers.data.some(p => !ids.includes(p.user_id))) throw unavailable();
     const byId = new Map(dossiers.data.map(p => [p.user_id, p]));
-    // ADM-02: a dossier sent back whose latest recorded decision is a refusal is shown as refused. The
-    // decision log is a convenience here: when it cannot be read the rows simply carry no `refused`.
-    const refused = await refusedApplications(adminClient, dossiers.data.filter(p => p.application_status === "changes_requested").map(p => p.user_id));
-    return Response.json({ artisans: rows.map(p => ({ ...p, application_status: byId.get(p.id)?.application_status ?? null, application_version: byId.get(p.id)?.application_version ?? 0, ...(refused.has(p.id) ? { refused: true } : {}) })), limit: 100, truncated: result.count! > 100 }, { headers: privateHeaders });
+    // ADM-02: a refused dossier is shown as refused; the refusal is a fact of the dossier (refused_at).
+    return Response.json({ artisans: rows.map(p => ({ ...p, application_status: byId.get(p.id)?.application_status ?? null, application_version: byId.get(p.id)?.application_version ?? 0, ...(byId.get(p.id)?.refused_at ? { refused: true } : {}) })), limit: 100, truncated: result.count! > 100 }, { headers: privateHeaders });
   } catch (error) { return failed(error); }
 }
 export async function POST(request: Request) {
@@ -94,28 +91,15 @@ export async function POST(request: Request) {
     const { db, user } = await authenticatedClient(request);
     const data = await validated(request, z.discriminatedUnion("action", [schema, reopenSchema]));
     if (data.action === "reopen") {
-      // No SQL command runs here, so the administrator role is established explicitly first.
-      const profile = await db.from("profiles").select("role").eq("id", user.id).single();
-      dbError(profile.error);
-      if (profile.data?.role !== "admin") throw new ApiError(403, "Accès réservé à l’administration.");
-      const admin = adminClient();
-      const [dossier, last] = await Promise.all([
-        admin.from("artisan_profiles").select("application_status,application_version").eq("user_id", data.user_id).maybeSingle(),
-        admin.from("notifications").select("payload").eq("recipient_id", data.user_id).in("kind", ["account_approved", "account_suspended"])
-          .not("payload->>application_decision", "is", null).order("created_at", { ascending: false }).limit(1),
-      ]);
-      if (dossier.error || last.error) throw unavailable();
-      if (!dossier.data) throw new ApiError(404, "Cet artisan est introuvable.");
-      if (dossier.data.application_version !== data.expected_version) throw new ApiError(409, "Ce dossier a changé depuis son affichage.");
-      const lastPayload = (last.data?.[0]?.payload ?? null) as { definitive?: unknown } | null;
-      if (dossier.data.application_status !== "changes_requested" || lastPayload?.definitive !== true) throw new ApiError(409, "Seule une candidature refusée peut être rouverte.");
-      const saved = await admin.from("notifications").upsert({
-        recipient_id: data.user_id, kind: "account_approved", title: "Candidature rouverte", actor_id: user.id,
-        body: `Vous pouvez corriger puis soumettre à nouveau votre candidature. Motif communiqué par l’exploitant : ${data.reason}`.slice(0, 600),
-        payload: { application_decision: "request_changes", reason: data.reason, application_version: data.expected_version, reopened: true },
-        dedupe_key: `application-decision:${data.command_id}`,
-      }, { onConflict: "recipient_id,dedupe_key", ignoreDuplicates: true });
-      if (saved.error) throw unavailable();
+      // One SQL command (migration 20261226110001): it verifies the administrator, lifts the refusal
+      // of the dossier and writes the decision log entry together. A replayed command writes nothing twice.
+      const reopened = await db.rpc("reopen_artisan_application", { p_user_id: data.user_id, p_expected_version: data.expected_version, p_command_id: data.command_id, p_reason: data.reason });
+      if (reopened.error?.code === "42501") throw new ApiError(403, "Accès réservé à l’administration.");
+      if (reopened.error?.code === "P0002") throw new ApiError(404, "Cet artisan est introuvable.");
+      if (reopened.error?.code === "P0001" && reopened.error.message === "Artisan application revision conflict") throw new ApiError(409, "Ce dossier a changé depuis son affichage.");
+      if (reopened.error?.code === "P0001" && reopened.error.message === "Application is not refused") throw new ApiError(409, "Seule une candidature refusée peut être rouverte.");
+      if (reopened.error?.code === "P0001" && reopened.error.message === "Command replayed with a different reason") throw new ApiError(409, "Cette réouverture a déjà été enregistrée avec un autre motif. Rechargez le dossier.");
+      dbError(reopened.error);
       return Response.json({ success: true, reason_recorded: true }, { headers: privateHeaders });
     }
     if (NEGATIVE_ACTIONS.includes(data.action) && !data.reason) throw new ApiError(422, REASON_REQUIRED);

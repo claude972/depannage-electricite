@@ -13,7 +13,7 @@ function fixture(options:{auth?:boolean;role?:string;count?:number;rows?:unknown
   if(table==="record_artisan_application_decision")return Response.json({code:"PGRST202",message:"Could not find the function"},{status:404});
   if(table==="decide_artisan_application")return options.error?Response.json(options.error,{status:400}):Response.json(null);
   if(table==="profiles"&&url.searchParams.get("select")==="role")return Response.json({role:options.role??"admin"});
-  const rows=options.rows??[artisan(1)],apps=options.applications??[{user_id:id(1),application_status:"submitted",application_version:1}];
+  const rows=options.rows??[artisan(1)],apps=(a=>Array.isArray(a)?a.map(x=>x&&typeof x==="object"?{refused_at:null,...x}:x):a)(options.applications??[{user_id:id(1),application_status:"submitted",application_version:1}]);
   if(table==="artisan_profiles"){if(options.appError)return Response.json({code:"PRIVATE",message:"PRIVATE"},{status:503});return Response.json(apps,{headers:{"Content-Range":`*/${options.appCount??(Array.isArray(apps)?apps.length:0)}`}})}
   return Response.json(rows,{headers:{"Content-Range":`*/${options.count??rows.length}`}});
  }}});

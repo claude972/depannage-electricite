@@ -2320,7 +2320,7 @@ export type ArtisanDecision = "suspend" | "reactivate" | "approve" | "request_ch
 /** ADM-02: bounds of the decision reason (same as the server). Mandatory for a negative decision. */
 export const ARTISAN_REASON_MIN = 10;
 export const ARTISAN_REASON_MAX = 500;
-export type ArtisanDecisionRecord = { id: string; actor_id: string | null; decided_at: string; action: "approve" | "request_changes" | "suspend" | "reinstate"; reason: string; application_version: number; definitive?: boolean; reopened?: boolean };
+export type ArtisanDecisionRecord = { id: string; actor_id: string | null; decided_at: string; action: "approve" | "request_changes" | "suspend" | "reinstate"; reason: string | null; application_version: number; definitive?: boolean; reopened?: boolean };
 export function artisanDecisionRecordLabel(record: Pick<ArtisanDecisionRecord, "action" | "definitive" | "reopened">): string {
   if (record.reopened) return "Candidature rouverte";
   if (record.definitive) return "Candidature refusée";
@@ -2361,7 +2361,7 @@ const DECISIONS: Record<ArtisanDecision, { label: string; message: string; confi
   },
   reactivate: {
     label: "Réactiver",
-    message: "Réactiver cet artisan suspendu ? Il retrouvera l’accès aux nouvelles missions.",
+    message: "Réactiver cet artisan suspendu ? Sa disponibilité redevient celle d’avant la suspension : il reçoit des offres seulement si elle est activée.",
     confirmLabel: "Confirmer la réactivation",
     action: "reinstate",
     approved: true,
@@ -2648,7 +2648,7 @@ export function ArtisanAdministration({ demo, artisanId, approvalBlockedReason }
     if (demo || !artisanId) return;
     try {
       const file = await api<{ decisions?: unknown }>(`/api/admin/artisans?user_id=${encodeURIComponent(artisanId)}`);
-      const list = Array.isArray(file?.decisions) ? (file.decisions as ArtisanDecisionRecord[]).filter((d) => d && typeof d.id === "string" && typeof d.reason === "string" && typeof d.decided_at === "string") : null;
+      const list = Array.isArray(file?.decisions) ? (file.decisions as ArtisanDecisionRecord[]).filter((d) => d && typeof d.id === "string" && (d.reason === null || typeof d.reason === "string") && typeof d.decided_at === "string") : null;
       setHistory(list);
       setHistoryError(list === null);
     } catch {
@@ -2764,16 +2764,16 @@ export function ArtisanAdministration({ demo, artisanId, approvalBlockedReason }
           ) : history === null ? (
             <p className="inline-note">Chargement de l’historique…</p>
           ) : history.length === 0 ? (
-            <p className="inline-note">Aucune décision motivée n’est enregistrée pour cette candidature.</p>
+            <p className="inline-note">Aucune décision n’est enregistrée pour cette candidature.</p>
           ) : (
             <ul style={{ listStyle: "none", padding: 0, margin: 0, display: "grid", gap: 10 }}>
               {history.map((item) => (
                 <li key={item.id} data-artisan-decision-record={item.definitive ? "reject" : item.reopened ? "reopen" : item.action}>
                   <strong>{artisanDecisionRecordLabel(item)}</strong> · {date(item.decided_at)} · version {item.application_version} du dossier
                   <br />
-                  <span>Motif : {item.reason}</span>
+                  <span>{item.reason ? `Motif : ${item.reason}` : "Sans motif."}</span>
                   <br />
-                  <small>Décision prise par le compte administrateur {item.actor_id ? item.actor_id.slice(0, 8).toUpperCase() : "non identifié"} · motif visible par l’artisan</small>
+                  <small>Décision prise par le compte administrateur {item.actor_id ? item.actor_id.slice(0, 8).toUpperCase() : "non identifié"}{item.reason ? " · motif visible par l’artisan" : ""}</small>
                 </li>
               ))}
             </ul>

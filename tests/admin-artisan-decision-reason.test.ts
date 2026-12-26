@@ -6,7 +6,7 @@ import assert from "node:assert/strict";
 import { createClient } from "@supabase/supabase-js";
 import { loadModule, fakeServerHelpers } from "./documents/harness";
 const id = (n: number) => `10000000-0000-4000-8000-${String(n).padStart(12, "0")}`;
-function fixture(options: { role?: string; last?: unknown; status?: string; atomic?: unknown } = {}) {
+function fixture(options: { role?: string; last?: unknown; status?: string; atomic?: unknown; reopen?: Response } = {}) {
   const calls: { table: string; method: string; body: unknown }[] = [];
   const db = createClient("https://example.supabase.co", "fake-publishable-key", { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false }, global: { fetch: async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url), table = url.pathname.split("/").at(-1)!;
@@ -14,6 +14,7 @@ function fixture(options: { role?: string; last?: unknown; status?: string; atom
     calls.push({ table, method: init?.method ?? "GET", body });
     // Without `atomic`, the database does not have the one-transaction command yet (PostgREST PGRST202).
     if (table === "record_artisan_application_decision") return options.atomic === undefined ? Response.json({ code: "PGRST202", message: "Could not find the function" }, { status: 404 }) : options.atomic instanceof Response ? options.atomic : Response.json(options.atomic);
+    if (table === "reopen_artisan_application") return options.reopen ?? Response.json({ success: true, reason_recorded: true });
     if (table === "decide_artisan_application") return Response.json(null);
     if (table === "profiles") return Response.json({ role: options.role ?? "admin" });
     if (table === "artisan_profiles") return Response.json({ application_status: options.status ?? "changes_requested", application_version: 4 });
@@ -54,14 +55,19 @@ test("approval and reactivation keep an optional reason", async () => {
 
 test("reopen: administrators only, only for a refused application, never through the SQL decision command", async () => {
   const reason = "Pièces reçues par l’assistance, dossier rouvert.";
-  const refused = fixture({ last: { application_decision: "request_changes", definitive: true } });
+  // 2026-12-26: one SQL command (reopen_artisan_application) checks the role, the refusal and the
+  // version, and writes the log entry in the same transaction; the route writes nothing itself.
+  const refused = fixture();
   assert.equal((await refused.post({ action: "reopen", reason })).status, 200);
-  assert.equal(rpcCalls(refused).length, 0);
-  assert.equal((logWrites(refused)[0].body as { payload: { reopened: boolean } }).payload.reopened, true);
-  assert.equal((await fixture({ last: { application_decision: "request_changes" } }).post({ action: "reopen", reason })).status, 409);
-  assert.equal((await fixture({ last: { application_decision: "request_changes", definitive: true }, status: "submitted" }).post({ action: "reopen", reason })).status, 409);
-  const outsider = fixture({ role: "artisan", last: { application_decision: "request_changes", definitive: true } });
-  assert.equal((await outsider.post({ action: "reopen", reason })).status, 403); assert.equal(logWrites(outsider).length, 0);
+  assert.equal(rpcCalls(refused).length, 0); assert.equal(logWrites(refused).length, 0);
+  const sent = refused.calls.find(c => c.table === "reopen_artisan_application")!.body as Record<string, unknown>;
+  assert.deepEqual(sent, { p_user_id: id(1), p_expected_version: 4, p_command_id: id(99), p_reason: reason });
+  const answer = async (code: string, message: string) => { const r = await fixture({ reopen: Response.json({ code, message }, { status: 400 }) }).post({ action: "reopen", reason }); return [r.status, (await r.json()).error]; };
+  assert.deepEqual(await answer("P0001", "Application is not refused"), [409, "Seule une candidature refusée peut être rouverte."]);
+  assert.deepEqual(await answer("P0001", "Artisan application revision conflict"), [409, "Ce dossier a changé depuis son affichage."]);
+  assert.deepEqual(await answer("P0001", "Command replayed with a different reason"), [409, "Cette réouverture a déjà été enregistrée avec un autre motif. Rechargez le dossier."]);
+  assert.deepEqual(await answer("P0002", "no data"), [404, "Cet artisan est introuvable."]);
+  assert.deepEqual(await answer("42501", "permission denied"), [403, "Accès réservé à l’administration."]);
 });
 
 test("R-SRV-19: with the one-transaction command, the route writes nothing itself and reports what the database recorded", async () => {

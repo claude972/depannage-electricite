@@ -7,7 +7,7 @@ import { useCallback, useEffect, useState } from "react";
 import styles from "./credential-reviews.module.css";
 
 type Kind = "approve" | "request_changes" | "reject" | "reopen" | "suspend" | "reinstate";
-type Decision = { id: string; decided_at: string; kind: Kind; reason: string; application_version: number };
+type Decision = { id: string; decided_at: string; kind: Kind; reason: string | null; application_version: number };
 const LABELS: Record<Kind, string> = {
   approve: "Candidature approuvée",
   request_changes: "Corrections demandées",
@@ -22,19 +22,19 @@ const when = (value: string) => new Intl.DateTimeFormat("fr-FR", { dateStyle: "l
 /** `onRefusedChange` reports the server's `refused` flag (definitive refusal not reopened), so the
  *  application form can stop offering a submission the server would refuse (409). */
 export function ApplicationDecisionsNotice({ refreshKey, demo = false, onRefusedChange }: { refreshKey?: string | number; demo?: boolean; onRefusedChange?: (refused: boolean) => void }) {
-  const [state, setState] = useState<{ status: "loading" | "ready" | "error"; decisions: Decision[] }>({ status: "loading", decisions: [] });
+  const [state, setState] = useState<{ status: "loading" | "ready" | "error"; decisions: Decision[]; current?: string | null; refused?: boolean }>({ status: "loading", decisions: [] });
   const load = useCallback(async (signal?: AbortSignal) => {
     if (demo) return setState({ status: "ready", decisions: [] });
     try {
       const response = await fetch("/api/artisan/application-decisions", { cache: "no-store", credentials: "same-origin", signal });
-      const body = (await response.json().catch(() => null)) as { decisions?: unknown; refused?: unknown } | null;
+      const body = (await response.json().catch(() => null)) as { decisions?: unknown; refused?: unknown; application_status?: unknown } | null;
       if (!response.ok || !body || !Array.isArray(body.decisions)) throw new Error("unavailable");
       onRefusedChange?.(body.refused === true);
-      const decisions = (body.decisions as Decision[]).filter((d) => d && typeof d.id === "string" && typeof d.reason === "string" && typeof d.decided_at === "string" && Object.hasOwn(LABELS, d.kind));
-      setState({ status: "ready", decisions });
+      const decisions = (body.decisions as Decision[]).filter((d) => d && typeof d.id === "string" && (d.reason === null || typeof d.reason === "string") && typeof d.decided_at === "string" && Object.hasOwn(LABELS, d.kind));
+      setState({ status: "ready", decisions, current: typeof body.application_status === "string" ? body.application_status : null, refused: body.refused === true });
     } catch (error) {
       if ((error as Error).name === "AbortError") return;
-      setState((previous) => ({ status: "error", decisions: previous.decisions }));
+      setState((previous) => ({ ...previous, status: "error" }));
     }
   }, [demo, onRefusedChange]);
   useEffect(() => {
@@ -55,18 +55,23 @@ export function ApplicationDecisionsNotice({ refreshKey, demo = false, onRefused
     );
   if (!state.decisions.length) return null;
   const [latest, ...older] = state.decisions;
-  const negative = NEGATIVE.includes(latest.kind);
+  // A negative decision is still in force only while the dossier is in the state it produced: once
+  // resubmitted or approved, « Corrigez votre dossier » would be a stale instruction (p3.6).
+  const inForce = latest.kind === "request_changes" ? state.current === "changes_requested" && !state.refused
+    : latest.kind === "reject" ? state.refused === true
+    : latest.kind === "suspend" ? state.current === "suspended" : false;
+  const negative = NEGATIVE.includes(latest.kind) && inForce;
   return (
     <section className={styles.panel} data-application-decisions="ready" aria-label="Décisions de l’exploitant sur votre candidature">
       <div className={styles.head}>
         <h3 className={styles.title}>{negative ? `Décision de l’exploitant : ${LABELS[latest.kind].toLowerCase()}` : `Dernière décision de l’exploitant : ${LABELS[latest.kind].toLowerCase()}`}</h3>
         <span className={styles.meta}>{when(latest.decided_at)}</span>
       </div>
-      <p style={{ margin: 0 }} data-application-decision-reason={latest.kind}>
+      {latest.reason && <p style={{ margin: 0 }} data-application-decision-reason={latest.kind}>
         <strong>Motif communiqué :</strong> {latest.reason}
-      </p>
-      {latest.kind === "reject" && <p className={styles.meta}>Cette candidature ne peut pas être soumise à nouveau tant que l’exploitant ne l’a pas rouverte. Vous pouvez écrire à l’assistance depuis la rubrique Assistance.</p>}
-      {latest.kind === "request_changes" && <p className={styles.meta}>Corrigez votre dossier et vos justificatifs, puis soumettez à nouveau votre candidature.</p>}
+      </p>}
+      {negative && latest.kind === "reject" && <p className={styles.meta}>Cette candidature ne peut pas être soumise à nouveau tant que l’exploitant ne l’a pas rouverte. Vous pouvez écrire à l’assistance depuis la rubrique Assistance.</p>}
+      {negative && latest.kind === "request_changes" && <p className={styles.meta}>Corrigez votre dossier et vos justificatifs, puis soumettez à nouveau votre candidature.</p>}
       {older.length > 0 && (
         <details>
           <summary>Décisions précédentes ({older.length})</summary>
@@ -74,8 +79,7 @@ export function ApplicationDecisionsNotice({ refreshKey, demo = false, onRefused
             {older.map((item) => (
               <li key={item.id} data-application-decision-record={item.kind}>
                 <strong>{LABELS[item.kind]}</strong> · {when(item.decided_at)}
-                <br />
-                Motif : {item.reason}
+                {item.reason && <><br />Motif : {item.reason}</>}
               </li>
             ))}
           </ul>

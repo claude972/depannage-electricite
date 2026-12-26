@@ -12,16 +12,14 @@ const schema = z.discriminatedUnion("action", [
 ]);
 const privateHeaders = { "Cache-Control": "private, no-store" };
 const APPLICATION_REFUSED = "Votre candidature a été refusée par l’exploitant : elle ne peut pas être soumise à nouveau. Le motif figure dans votre dossier ; contactez l’assistance pour demander sa réouverture.";
-/** ADM-02: a refusal has no state in artisan_profiles; it is the latest application decision written
- *  by the administration (notification payload `definitive`). While it stands, this route refuses a
- *  new submission. An unreadable decision log never blocks an artisan who was not refused: this is
- *  only the early, friendly check — the SQL command refuses a refused application by itself. */
+/** ADM-02: a refusal is a fact of the dossier (artisan_profiles.refused_at, migration 20261226110001).
+ *  While it stands, this route refuses a new submission. An unreadable dossier never blocks an
+ *  artisan who was not refused: this is only the early, friendly check — the SQL command refuses a
+ *  refused application by itself. */
 async function applicationRefused(userId: string): Promise<boolean> {
   try {
-    const last = await adminClient().from("notifications").select("payload").eq("recipient_id", userId).in("kind", ["account_approved", "account_suspended"])
-      .not("payload->>application_decision", "is", null).order("created_at", { ascending: false }).limit(1);
-    if (last.error) return false;
-    return (last.data?.[0]?.payload as { definitive?: unknown } | undefined)?.definitive === true;
+    const dossier = await adminClient().from("artisan_profiles").select("refused_at").eq("user_id", userId).maybeSingle();
+    return !dossier.error && Boolean((dossier.data as { refused_at?: unknown } | null)?.refused_at);
   } catch { return false; }
 }
 export async function GET(request: Request) {

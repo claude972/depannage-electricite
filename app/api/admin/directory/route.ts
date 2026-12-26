@@ -77,7 +77,7 @@ async function enrichArtisans(db: Database, items: { id: unknown; [key: string]:
   dbError(result.error);
   if (count(result.count) !== (result.data ?? []).length) throw new ApiError(503, "Les dossiers artisans n’ont pas tous été renvoyés. Réessayez.");
   const dossiers = new Map((result.data ?? []).map(row => [row.user_id, row]));
-  const refused = await refusedApplications(adminClient, (result.data ?? []).filter(row => row.application_status === "changes_requested").map(row => String(row.user_id)));
+  const refused = await refusedApplications(adminClient, (result.data ?? []).filter(row => row.application_status === "changes_requested" || row.application_status === "draft").map(row => String(row.user_id)));
   return items.map(row => ({ ...row, company_name: dossiers.get(row.id)?.company_name ?? null, application_status: dossiers.get(row.id)?.application_status ?? null, ...(refused.has(String(row.id)) ? { refused: true } : {}) }));
 }
 export async function GET(request: Request) {

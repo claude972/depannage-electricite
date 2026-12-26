@@ -109,7 +109,7 @@ for(const action of ['load','save','discard','send']) await rejectsCode(draft('a
 assert.equal((await as('artisan','select * from public.quote_drafts where intervention_id=$1',[suspendedJob])).rows.length,0);
 await as('admin','select public.decide_artisan_application($1,\'reinstate\',coalesce((select application_version from public.artisan_profiles where user_id=$1),0),gen_random_uuid())',[ids.artisan]);
 assert.equal((await draft('artisan',suspendedJob,'load')).version,1);
-assert.equal((await db.query('select available from public.artisan_profiles where user_id=$1',[ids.artisan])).rows[0].available,false);
+assert.equal((await db.query('select available from public.artisan_profiles where user_id=$1',[ids.artisan])).rows[0].available,true); // 20261226110001: restored as before the suspension
 await as('artisan','select public.set_artisan_availability(true)');
 console.log('PASS: suspension closes all draft reads/mutations without consuming content; explicit reinstatement preserves the assigned-job draft');
 await as('client',"select public.intervention_action($1,'cancel')",[suspendedJob]);

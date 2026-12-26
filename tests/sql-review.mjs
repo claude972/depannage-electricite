@@ -219,7 +219,7 @@ await assert.rejects(as('artisan1',"select public.intervention_action($1,'comple
 assert.equal((await as('artisan1','select * from public.intervention_reports where intervention_id=$1',[operationJob.id])).rows.length,1);
 await as('admin','select public.decide_artisan_application($1,\'reinstate\',coalesce((select application_version from public.artisan_profiles where user_id=$1),0),gen_random_uuid())',[ids.artisan1]);
 assert.equal((await db.query('select application_status from public.artisan_profiles where user_id=$1',[ids.artisan1])).rows[0].application_status,'approved');
-assert.equal((await db.query('select available from public.artisan_profiles where user_id=$1',[ids.artisan1])).rows[0].available,false);
+assert.equal((await db.query('select available from public.artisan_profiles where user_id=$1',[ids.artisan1])).rows[0].available,true); // 20261226110001: the availability from before the suspension is restored
 await as('artisan1','select public.set_artisan_availability(true)');
 await as('artisan1',"select public.intervention_action($1,'complete')",[operationJob.id]);
 console.log('PASS: CL-001 suspension survives self-edit, submit, availability, repeated operator false and private-helper bypass; explicit checked operator release restores eligibility');

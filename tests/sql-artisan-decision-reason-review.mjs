@@ -88,15 +88,75 @@ try {
   eq((await dossier()).s, "submitted", "journal en échec : la décision n’est pas appliquée non plus");
   await db.exec("drop trigger qa_log_abort on public.notifications; drop function public.qa_log_abort()");
 
-  // ---- 7. A positive decision without reason stays possible and logs nothing.
+  // ---- 7. A positive decision without reason is logged too (2026-12-26, p3.6): one entry, no reason.
   d = await dossier();
+  eq((await q("select refused_at from public.artisan_profiles where user_id=$1", [ids.artisan]))[0].refused_at !== null, true, "le refus est porté par le dossier");
   const silent = crypto.randomUUID();
   eq(await call("admin", [ids.artisan, "approve", d.v, silent, null, false]), { success: true, reason_recorded: false }, "approbation sans motif");
-  eq([(await dossier()).s, (await log()).length], ["approved", 1], "approuvé, journal inchangé");
-  // R-SRV-21: replaying it later with a reason never inserts a late, re-dated entry.
+  rows = await log();
+  eq([(await dossier()).s, rows.length], ["approved", 2], "approuvé, décision inscrite au journal");
+  eq([rows[1].kind, rows[1].title, rows[1].body], ["account_approved", "Candidature approuvée", "Votre dossier professionnel est approuvé. Activez votre disponibilité pour recevoir des offres de mission."], "approbation sans motif : la disponibilité à activer est dite");
+  eq(rows[1].payload, { application_decision: "approve", application_version: d.v }, "aucun motif inventé");
+  eq((await q("select refused_at from public.artisan_profiles where user_id=$1", [ids.artisan]))[0].refused_at, null, "une approbation lève le refus");
+  // R-SRV-21: replaying it later with a reason never changes the entry.
   await deny(call("admin", [ids.artisan, "approve", d.v, silent, "Motif ajouté lors d’un rejeu tardif.", false]), "P0001");
   eq(await call("admin", [ids.artisan, "approve", d.v, silent, null, false]), { success: true, reason_recorded: false }, "rejeu identique sans motif");
-  eq((await log()).length, 1, "aucune entrée tardive");
+  eq((await log()).length, 2, "aucune entrée tardive");
+  // p5.o1: one decision = one notification (the trigger on profiles stays silent).
+  const all = async () => (await q("select title from public.notifications where recipient_id=$1 order by created_at,id", [ids.artisan])).map(r => r.title);
+  eq(await all(), ["Candidature refusée", "Candidature approuvée"], "aucune notification en double pour l’approbation");
+
+  // ---- 8. Suspension keeps the availability aside; the reinstatement restores it (p5.4).
+  await q("update public.artisan_profiles set available=true where user_id=$1", [ids.artisan]);
+  d = await dossier();
+  await call("admin", [ids.artisan, "suspend", d.v, crypto.randomUUID(), REASON, false]);
+  eq((await q("select application_status s,available a,available_before_suspension b from public.artisan_profiles where user_id=$1", [ids.artisan]))[0], { s: "suspended", a: false, b: true }, "suspendu : disponibilité coupée et mémorisée");
+  eq((await all()).slice(2), ["Compte professionnel suspendu"], "suspension : une seule notification, celle qui porte le motif");
+  d = await dossier();
+  await call("admin", [ids.artisan, "reinstate", d.v, crypto.randomUUID(), null, false]);
+  eq((await q("select application_status s,available a,available_before_suspension b from public.artisan_profiles where user_id=$1", [ids.artisan]))[0], { s: "approved", a: true, b: null }, "réactivé : disponibilité d’avant la suspension");
+  rows = await log();
+  eq([rows.at(-1).title, rows.at(-1).body], ["Compte professionnel réactivé", "Votre compte professionnel est réactivé. Votre disponibilité est activée : vous pouvez recevoir des offres de mission."], "réactivation : une notification exacte");
+  eq((await all()).length, 4, "réactivation : pas de second message");
+
+  // ---- 9. Editing the dossier or a request for changes no longer switches the availability off (p3.7).
+  await as(ids.artisan, "authenticated");
+  await q("select public.save_artisan_profile('QA entreprise','12345678901234','EI',1,'QA adresse 97200',array['97200'],array['panel'])");
+  await q("select public.submit_artisan_application()");
+  await as(null, null);
+  eq((await q("select application_status s,available a from public.artisan_profiles where user_id=$1", [ids.artisan]))[0], { s: "submitted", a: true }, "dossier modifié puis soumis : disponibilité conservée");
+  eq((await one("select artisan_approved v from public.profiles where id=$1", [ids.artisan])), false, "mais plus d’approbation, donc aucune offre");
+  d = await dossier();
+  await call("admin", [ids.artisan, "request_changes", d.v, crypto.randomUUID(), REASON, false]);
+  eq((await q("select application_status s,available a,refused_at r from public.artisan_profiles where user_id=$1", [ids.artisan]))[0], { s: "changes_requested", a: true, r: null }, "corrections demandées : disponibilité conservée, pas de refus");
+
+  // ---- 10. Refusal then reopening (p3.o3): the dossier carries the refusal, the command lifts it.
+  await as(ids.artisan, "authenticated"); await q("select public.submit_artisan_application()"); await as(null, null);
+  d = await dossier();
+  await call("admin", [ids.artisan, "request_changes", d.v, crypto.randomUUID(), REASON, true]);
+  await as(ids.artisan, "authenticated");
+  await deny(q("select public.submit_artisan_application()"), "P0001");
+  // Saving the dossier does not lift the refusal.
+  await q("select public.save_artisan_profile('QA entreprise','12345678901234','EI',1,'QA adresse 97200',array['97200'],array['panel'])");
+  await deny(q("select public.submit_artisan_application()"), "P0001");
+  await as(null, null);
+  // The refusal no longer depends on the notification log (a purge would not lift it).
+  eq(await one("select public.artisan_application_refused($1) v", [ids.artisan]), true, "refus lu dans le dossier");
+  d = await dossier();
+  eq(d.s, "draft", "dossier modifié après le refus : brouillon, toujours refusé");
+  const reopen = async (who, args) => { await as(ids[who], "authenticated"); try { return await one("select public.reopen_artisan_application($1,$2,$3,$4)v", args); } finally { await as(null, null); } };
+  const reopening = crypto.randomUUID();
+  await deny(reopen("artisan", [ids.artisan, d.v, reopening, REASON]), "42501");
+  await deny(reopen("admin", [ids.artisan, d.v, reopening, "court"]), "22023");
+  await deny(reopen("admin", [ids.artisan, d.v - 1, reopening, REASON]), "P0001");
+  eq(await reopen("admin", [ids.artisan, d.v, reopening, REASON]), { success: true, reason_recorded: true }, "réouverture enregistrée");
+  eq(await reopen("admin", [ids.artisan, d.v, reopening, REASON]), { success: true, reason_recorded: true }, "rejeu de la réouverture");
+  await deny(reopen("admin", [ids.artisan, (await dossier()).v, crypto.randomUUID(), REASON]), "P0001");
+  rows = await log();
+  eq([rows.at(-1).title, rows.at(-1).payload.reopened, rows.filter(r => r.payload.reopened).length], ["Candidature rouverte", true, 1], "une seule entrée de réouverture");
+  eq(await one("select public.artisan_application_refused($1) v", [ids.artisan]), false, "refus levé");
+  await as(ids.artisan, "authenticated"); await q("select public.submit_artisan_application()"); await as(null, null);
+  eq((await dossier()).s, "submitted", "la candidature rouverte peut être soumise");
 
   console.log(`PASS: an application decision and its log entry are one transaction (${checks} checks, isolated PostgreSQL, not live Supabase)`);
 } finally { await db.close(); }

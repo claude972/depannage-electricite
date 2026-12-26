@@ -51,6 +51,11 @@ try {
 
   // ---- 2. A definitive refusal closes the SQL command itself, whatever the client used.
   await decision("artisan", { application_decision: "request_changes", reason: "QA refus", definitive: true }, 1);
+  // Since 20261226110001 the refusal is carried by the dossier (refused_at). A refusal recorded before
+  // that migration exists only in the log: its backfill statement, replayed here, marks the dossier.
+  const backfill = /update public\.artisan_profiles a set refused_at=x\.created_at[^;]+;/.exec(await readFile(new URL("20261226110001_artisan_decisions.sql", dir), "utf8"))[0];
+  await db.exec("alter table public.artisan_profiles disable trigger artisan_application_version;" + backfill + "alter table public.artisan_profiles enable trigger artisan_application_version;");
+  eq(await one("select count(*)::integer v from public.artisan_profiles where refused_at is not null"), 1, "reprise : seul le dossier refusé est marqué");
   await deny(submit("artisan"), "P0001", "Application refused by the operator");
   eq(await status("artisan"), "changes_requested", "le dossier refusé n’est pas resoumis");
   eq(await one("select count(*)::integer v from public.audit_log where actor_id=$1 and action='artisan_application_submitted'", [ids.artisan]), 0, "aucune trace de soumission");
@@ -67,7 +72,10 @@ try {
   await as(null, null);
 
   // ---- 5. Reopened by the administration: the latest decision wins and the command works again.
-  await decision("artisan", { application_decision: "reopen", reason: "QA réouverture" }, 3);
+  await q("update public.profiles set role='admin' where id=$1", [ids.admin]);
+  await as(ids.admin, "authenticated");
+  await q("select public.reopen_artisan_application($1,(select application_version from public.artisan_profiles where user_id=$1),$2,'QA réouverture du dossier')", [ids.artisan, crypto.randomUUID()]);
+  await as(null, null);
   await submit("artisan");
   eq(await status("artisan"), "submitted", "réouverture : nouvelle soumission acceptée");
 
