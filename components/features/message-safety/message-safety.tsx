@@ -24,6 +24,8 @@ export function MessageSafetyMenu({ control, message, label }: { control: Safety
     if (done) outcome.current?.focus({ preventScroll: true });
   }, [done]);
   const offered = offers.report || offers.block;
+  // The button names only what the panel really holds (a read-only member reports, never blocks).
+  const name = offers.report && offers.block ? COPY.open : offers.report ? COPY.report : COPY.block;
   if (!offered && !offers.reported && !done) return null;
   const apply = async (command: Parameters<SafetyControl["command"]>[0], confirmed: string) => {
     setError("");
@@ -46,8 +48,8 @@ export function MessageSafetyMenu({ control, message, label }: { control: Safety
       {offers.reported && !done && <p className={styles.done} data-message-reported="">{COPY.reported}</p>}
       {done && <p ref={outcome} tabIndex={-1} role="status" className={styles.done}>{done}</p>}
       {offered && (
-        <button ref={toggle} type="button" className="text-button" aria-expanded={open} aria-label={`${offers.report ? COPY.open : COPY.block} : ${label}`} onClick={() => { if (open) close(); else { setDone(""); setOpen(true); } }}>
-          {offers.report ? COPY.open : COPY.block}
+        <button ref={toggle} type="button" className="text-button" aria-expanded={open} aria-label={`${name} : ${label}`} onClick={() => { if (open) close(); else { setDone(""); setOpen(true); } }}>
+          {name}
         </button>
       )}
       {open && offered && (

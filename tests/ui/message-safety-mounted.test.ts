@@ -16,9 +16,9 @@ const mid = (n) => "e0000000-0000-4000-8000-" + String(n).padStart(12, "0");
 const msg = (n, author = ARTISAN, body = "Message " + n) => ({ id: mid(n), intervention_id: J, author_id: author, body, created_at: new Date(Date.parse("2026-11-05T14:05:00Z") + n * 60000).toISOString() });
 const json = (body, status = 200) => new Response(JSON.stringify(body), { status, headers: { "content-type": "application/json" } });
 const context = { generation: () => 1, userId: () => ME };
-let messages, read, marked, safety, commands, sends, setPreview, reply;
+let messages, read, marked, safety, commands, sends, setPreview, reply, older;
 function open(initial, { spacer = 0, onSubmit = async () => true } = {}) {
-  messages = initial; read = new Set(); marked = []; commands = []; sends = []; reply = null;
+  messages = initial; read = new Set(); marked = []; commands = []; sends = []; reply = null; older = null;
   safety = { writing_blocked: false, reported_messages: [], authors: [{ user_id: ARTISAN, can_block: true }], blocked: [] };
   const answer = async (url, init) => {
     const path = String(url), body = init && init.body ? JSON.parse(init.body) : null;
@@ -35,6 +35,7 @@ function open(initial, { spacer = 0, onSubmit = async () => true } = {}) {
       if (body.action === "unblock") safety = { ...safety, authors: [{ user_id: ARTISAN, can_block: true }], blocked: [] };
       return json({ ok: true });
     }
+    if (path.startsWith("/api/messages?") && older) return path.includes("cursor=") ? json({ messages: [...older].reverse(), page: { limit: 25, has_more: false, next_cursor: null } }) : json({ messages: [...messages].reverse(), page: { limit: 25, has_more: true, next_cursor: "c1" } });
     if (path.startsWith("/api/messages?")) return json({ messages: [...messages].reverse(), page: { has_more: false, next_cursor: null } });
     return json({ error: "x" }, 503);
   };
@@ -124,6 +125,25 @@ window.scenarios = {
     await until(() => !div.querySelector("[data-blocked-people]"));
     return { before, warning, refusal, rule, listed, compose, commands: commands.map((c) => c.action) };
   },
+  async reportOnly() {
+    const div = open([msg(1)]);
+    safety = { ...safety, authors: [{ user_id: ARTISAN, can_block: false }] };
+    await until(() => bubble(div, 1) && btn(bubble(div, 1), "Signaler ce message"));
+    const wrong = !!btn(bubble(div, 1), "Signaler ou bloquer");
+    btn(bubble(div, 1), "Signaler ce message").click();
+    await until(() => bubble(div, 1).querySelector("form"));
+    return { wrong, block: !!btn(bubble(div, 1), "Bloquer cette personne") };
+  },
+  async older() {
+    const div = open([msg(21), msg(22)]);
+    older = Array.from({ length: 12 }, (_, i) => msg(i + 1));
+    await until(() => bubble(div, 22) && div.querySelector("[data-message-older]"));
+    div.querySelector("[data-message-older]").click();
+    await until(() => bubble(div, 1));
+    await tick(200);
+    const list = div.querySelector(".message-history");
+    return { overflows: list.scrollHeight > list.clientHeight + 100, top: list.scrollTop };
+  },
   async refused() {
     const div = open([msg(1)]);
     safety = { ...safety, writing_blocked: true };
@@ -167,6 +187,11 @@ test("the conversation: read once shown, time, lost reply, report and block", { 
     assert.equal(block.rule, "/mentions-legales#regles-utilisation");
     assert.equal(block.compose, true, "the blocker may still write");
     assert.deepEqual(block.commands, ["block", "block", "unblock"]);
+
+    assert.deepEqual(await run("reportOnly"), { wrong: false, block: false }, "the button promises only what is offered");
+    const older = await run("older");
+    assert.equal(older.overflows, true);
+    assert.ok(older.top < 50, `older messages asked for are shown, not skipped (${older.top})`);
 
     const refused = await run("refused");
     assert.match(refused.note, /a bloqué vos messages/);

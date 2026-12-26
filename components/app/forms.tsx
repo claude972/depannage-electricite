@@ -1009,10 +1009,12 @@ export function MessageCenter({
   useEffect(() => {
     pinned.current = true;
   }, [threadKey]);
+  // Keyed on the LATEST message: older messages loaded on request must stay where they appear.
+  const latestId = rows.at(-1)?.id ?? null;
   useEffect(() => {
     const list = listRef.current;
     if (list && pinned.current) list.scrollTop = list.scrollHeight;
-  }, [threadKey, rows.length]);
+  }, [threadKey, latestId]);
   // p8.o2: the reply of a send was lost, but the thread now shows that very message (its id is the
   // intention key): it did leave, so the draft must not invite to send it again.
   const arrived = rows.some((m) => m.id === sendIntent.current?.id) ? sendIntent.current : null;
