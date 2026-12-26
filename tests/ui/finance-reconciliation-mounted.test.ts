@@ -94,7 +94,7 @@ test("Chromium : liste paginée par curseur, libellé d’observation, revue con
       assert.deepEqual(await page.evaluate(() => (window as unknown as W).opened), ["50000000-0000-4000-8000-000000000002"]);
       await page.getByRole("button", { name: "Page suivante" }).click();
       await page.locator('[data-reconciliation-event="evt_000051"]').waitFor();
-      assert.match(await page.locator('[data-reconciliation-event="evt_000051"]').innerText(), /Versement bancaire agrégé[\s\S]*État indiqué par le fournisseur\s*paid[\s\S]*À examiner[\s\S]*jamais réparti entre dossiers/);
+      assert.match(await page.locator('[data-reconciliation-event="evt_000051"]').innerText(), /Versement bancaire agrégé[\s\S]*État indiqué par le prestataire\s*paid[\s\S]*À examiner[\s\S]*jamais réparti entre dossiers/);
       assert.match(await page.locator(".ui-v2, body").first().innerText(), /Pas de page suivante pour ce filtre au moment de la lecture/);
       await page.getByRole("button", { name: "Examiner" }).click();
       await page.getByLabel("Note de revue (obligatoire)").fill("Versement agrégé vérifié");
