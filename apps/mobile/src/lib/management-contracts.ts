@@ -56,7 +56,7 @@ const instant = z.iso.datetime({offset:true});
 export const applicationDecided = z.object({success:z.literal(true),reason_recorded:z.boolean().optional()});
 export const artisanFile = z.object({
  payment_account:z.object({linked:z.boolean(),transfers:z.enum(['active','inactive','unknown']).nullable()}),
- decisions:z.array(z.object({id,actor_id:id.nullable(),decided_at:instant,action:z.enum(['approve','request_changes','suspend','reinstate']),reason:z.string(),application_version:z.number().int().nonnegative()})),
+ decisions:z.array(z.object({id,actor_id:id.nullable(),decided_at:instant,action:z.enum(['approve','request_changes','suspend','reinstate']),reason:z.string().nullable(),application_version:z.number().int().nonnegative()})),
 });
 export const applicationDecisionLabels = {approve:'Candidature approuvée',request_changes:'Compléments demandés',suspend:'Artisan suspendu',reinstate:'Artisan réactivé'};
 export const credentialDecision = z.enum(['accepted','changes_requested','rejected']);

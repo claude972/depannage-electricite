@@ -49,8 +49,8 @@ function Review({id,token,onChanged}:{id:string;token:string;onChanged:()=>void}
   <Copy kind="muted">{motiveValid?'Ce motif sera transmis à l’artisan et conservé dans l’historique des décisions.':`Indiquez un motif d’au moins ${REASON_MIN} caractères ; il sera transmis à l’artisan.`}</Copy>
   <Action label={busy?'Enregistrement…':'Confirmer la décision'} disabled={busy||!motiveValid} onPress={()=>void decide()}/><Action secondary label="Revenir au dossier" disabled={busy} onPress={leave}/>{error&&<Action secondary label="Actualiser le dossier" disabled={busy} onPress={()=>{leave();state.reload();file.reload();}}/>}</Card>:applicationActions(dossier.application_status).map(action=><Action key={action} secondary label={applicationActionLabels[action]} disabled={busy} onPress={()=>{setSelected(action);setReason('');setError(null);setNotice(null);}}/>)}
  </>}
- <Card><Copy kind="subtitle">Historique des décisions</Copy>{file.data&&file.data.decisions.length===0&&<Copy>Aucune décision motivée enregistrée pour cet artisan.</Copy>}
-  {file.data?.decisions.map(item=><View key={item.id} style={{gap:2}}><Copy>{applicationDecisionLabels[item.action]} · {timestamp(item.decided_at)}</Copy><Copy kind="muted" selectable>Motif · {item.reason}</Copy></View>)}
+ <Card><Copy kind="subtitle">Historique des décisions</Copy>{file.data&&file.data.decisions.length===0&&<Copy>Aucune décision enregistrée pour cet artisan.</Copy>}
+  {file.data?.decisions.map(item=><View key={item.id} style={{gap:2}}><Copy>{applicationDecisionLabels[item.action]} · {timestamp(item.decided_at)}</Copy><Copy kind="muted" selectable>{item.reason?'Motif · '+item.reason:'Sans motif.'}</Copy></View>)}
   {file.data&&file.data.decisions.length>=20&&<Copy kind="muted">Les 20 décisions les plus récentes sont affichées.</Copy>}</Card>
  </>;
 }

@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ApiError,fakeServerHelpers,loadModule } from './documents/harness';
-import { organizationOverview,siteSettings,sitePage,siteEditValues,adminInterventions,directoryPage } from '../apps/mobile/src/lib/management-contracts';
+import { organizationOverview,siteSettings,sitePage,siteEditValues,adminInterventions,artisanFile,directoryPage } from '../apps/mobile/src/lib/management-contracts';
 const id='10000000-0000-4000-8000-000000000001', actor='20000000-0000-4000-8000-000000000001';
 const entries=[
  ['app/api/quotes/[id]/approval/route.ts','GET',`/api/quotes/${id}/approval`],
@@ -56,4 +56,9 @@ test('management list schemas accept authorized empty pages and reject missing t
  assert.equal(adminInterventions.parse({interventions:[],page}).page.total,0);
  assert.equal(directoryPage.parse({kind:'clients',items:[],page}).items.length,0);
  assert.equal(directoryPage.safeParse({kind:'clients',items:[],page:{limit:25,has_more:false,next_cursor:null}}).success,false);
+});
+
+test('une décision enregistrée sans motif ne ferme pas la fiche artisan mobile',()=>{
+ const decision={id,actor_id:actor,decided_at:'2026-12-26T12:00:00+00:00',action:'approve',reason:null,application_version:3};
+ assert.equal(artisanFile.parse({payment_account:{linked:false,transfers:null},decisions:[decision]}).decisions[0].reason,null);
 });
