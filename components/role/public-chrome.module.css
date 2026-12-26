@@ -242,3 +242,7 @@
     margin-inline: 0;
   }
 }
+/* 320 px phones: the second line made the header taller than its page budget. */
+@media (max-width: 359px) {
+  .recruit small { display: none; }
+}

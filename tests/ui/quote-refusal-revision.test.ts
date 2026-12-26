@@ -53,6 +53,7 @@ test(`devis refusé puis nouvelle version acceptée, messages explicites (${widt
     await page.getByRole("button", { name: "Voir le devis" }).first().click();
     await page.waitForTimeout(600);
     await page.getByRole("button", { name: "Accepter le devis" }).first().click();
+    await page.getByRole("button", { name: "Oui, accepter ce devis" }).click();
     await page.waitForTimeout(800);
     assert.match(await main(page), /Devis accepté\. Il sert de base au règlement après l’intervention\./);
     const store = await page.evaluate(() => JSON.parse(localStorage.getItem("courant-demo-v3") || "{}"));

@@ -527,14 +527,22 @@ function AmendmentCard({
   setDeciding: (value: { id: string; mode: "accept" | "reject"; note: string } | null) => void;
 }) {
   const mine = deciding?.id === amendment.id ? deciding : null;
-  const decide = canWrite(scope, amendment.permissions.can_decide);
+  // An approver named by the site's rule may decide even with a read-only access (server: can_accept).
+  const approver = amendment.permissions.can_accept === true;
+  const decide = approver || canWrite(scope, amendment.permissions.can_decide);
+  // Above the approval threshold of the site, only the organisation's approver may accept (server
+  // rule, can_accept); somebody else who manages the dossier may still refuse.
+  const accept = approver || canWrite(scope, amendment.permissions.can_accept ?? amendment.permissions.can_decide);
+  const reserved = amendment.status === "proposed" && amendment.terms.validity !== "expired" && amendment.permissions.can_decide && amendment.permissions.can_accept === false;
   let decision: ReactNode = null;
   if (decide && !mine) {
     decision = (
       <div className={styles.actions}>
-        <button type="button" className="button primary" disabled={busy} onClick={() => setDeciding({ id: amendment.id, mode: "accept", note: "" })}>
-          Accepter l’avenant
-        </button>
+        {accept && (
+          <button type="button" className="button primary" disabled={busy} onClick={() => setDeciding({ id: amendment.id, mode: "accept", note: "" })}>
+            Accepter l’avenant
+          </button>
+        )}
         <button type="button" className="button outline" disabled={busy} onClick={() => setDeciding({ id: amendment.id, mode: "reject", note: "" })}>
           Refuser
         </button>
@@ -599,6 +607,11 @@ function AmendmentCard({
       <DocumentLinks documents={amendment.documents} demo={demo} client={client} />
       {amendment.terms.validity === "expired" && amendment.status === "proposed" && (
         <p className={styles.meta}>La validité de cet avenant est dépassée : il ne peut plus être accepté. {formatDate(amendment.terms.valid_until)}</p>
+      )}
+      {reserved && (
+        <p className={styles.note} role="note" data-amendment-approver="">
+          Cet avenant dépasse le seuil d’approbation du site : seul un approbateur de votre organisation peut l’accepter. Il le trouvera dans ce dossier.
+        </p>
       )}
       {decision}
       <div className={styles.actions}>

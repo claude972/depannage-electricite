@@ -68,6 +68,26 @@ async function signOutOthers() {
   if (error) throw new Error('Les autres sessions n’ont pas pu être fermées. Réessayez.');
 }
 
+export type SecondFactor = { id: string; name: string };
+/** Applications d’authentification dont le code est encore à saisir pour CETTE session ; liste vide = rien à demander. */
+export async function pendingSecondFactors(): Promise<SecondFactor[]> {
+  if (!auth) return [];
+  const level = await auth.mfa.getAuthenticatorAssuranceLevel();
+  if (level.data?.currentLevel === 'aal2') return [];
+  const { data, error } = level.error ? level : await auth.mfa.listFactors();
+  if (error || !data || !('totp' in data)) throw new Error('La vérification en deux étapes n’a pas pu être lue. Vérifiez votre connexion puis réessayez.');
+  return data.totp.map(factor => ({ id: factor.id, name: factor.friendly_name?.trim() ?? '' }));
+}
+/** Le code confirmé renouvelle la session : les écrans se relisent d’eux-mêmes avec ses droits. */
+export async function confirmSecondFactor(factorId: string, code: string) {
+  if (!auth) throw new Error('L’environnement mobile n’est pas configuré.');
+  const { error } = await auth.mfa.challengeAndVerify({ factorId, code });
+  if (!error) return;
+  if (error.status === 429) throw new Error('Trop d’essais. Patientez un peu avant de recommencer.');
+  if (!error.status || error.status >= 500) throw new Error('Vérification indisponible. Vérifiez votre connexion puis réessayez.');
+  throw new Error('Code non reconnu ou expiré. Saisissez le code affiché en ce moment par votre application, puis réessayez.');
+}
+
 export async function findMyOrders(input: string, signal: AbortSignal) {
   const reference = parseOrderReference(input);
   if (!reference) throw new Error('Saisissez un numéro de dossier, par exemple INT-1A2B3C.');

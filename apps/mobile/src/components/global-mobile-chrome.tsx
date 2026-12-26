@@ -4,6 +4,7 @@ import { usePathname,useRouter,type Href } from 'expo-router';
 import { useSession } from '@/lib/session';
 import { useWorkspace } from '@/lib/use-workspace';
 import { spaceTabs } from '@/lib/mobile-navigation';
+import { onMessagesRead } from '@/lib/messages-read';
 import { MobileTabBar,type Glyph } from './mobile-chrome';
 import { WhatsAppContactButton } from './mobile-contact-actions';
 import { usePalette } from './ui';
@@ -20,13 +21,15 @@ export function GlobalMobileChrome(){
  // Après une coupure, le menu relit le rôle dès la navigation suivante au lieu de garder des onglets par défaut.
  const failed=Boolean(state.error),reread=state.reload;
  useEffect(()=>{if(!failed)return;const timer=setTimeout(reread,5000);return()=>clearTimeout(timer);},[failed,path,reread]);
+ // La pastille « Messages » (particuliers) est relue dès que des messages viennent d’être lus.
+ useEffect(()=>onMessagesRead(reread),[reread]);
  if(typing||!auth.ready)return null;
  const role=state.data?.profile.role;
  const active=auth.session ? (/^\/(dossier|offre|demande)(\/|$)/.test(path)?'/interventions':/^\/(site|organisation|contrat|approbation)(\/|$)/.test(path)?role==='admin'?'/annuaire':'/organisations':path.startsWith('/annuaire/')?'/annuaire':path) : (/^\/(connexion|inscription|aide-mobile|mot-de-passe-oublie)/.test(path)?'/compte':/^\/(prestation|demande-client)/.test(path)?'/catalogue':path);
- const items=auth.session?spaceTabs(role).map(name=>({route:`/(espace)/${name}`,label:name==='interventions'?(role==='artisan'?'Missions':role==='client'?'Demandes':'Dossiers'):names[name].label,icon:names[name].icon,active:`/${name}`})):guest.map(item=>({...item,active:item.route}));
+ const items=auth.session?spaceTabs(role).map(name=>({route:`/(espace)/${name}`,label:name==='interventions'?(role==='artisan'?'Missions':role==='client'?'Demandes':'Dossiers'):names[name].label,icon:names[name].icon,active:`/${name}`,badge:name==='messages'?state.data?.client_counts?.unread_messages:undefined})):guest.map(item=>({...item,active:item.route,badge:undefined}));
  return <View style={{backgroundColor:p.background}}>
  {/* Bouton flottant : il ne réserve plus une bande pleine largeur qui masquait le bas des écrans et interceptait les appuis. */}
  {(!auth.session||role==='client')&&<View pointerEvents="box-none" style={{position:'absolute',right:12,bottom:'100%',paddingBottom:2}}><WhatsAppContactButton/></View>}
- <MobileTabBar items={items.map(item=>({label:item.label,icon:item.icon,selected:active===item.active,onPress:()=>router.navigate(item.route as Href)}))}/>
+ <MobileTabBar items={items.map(item=>({label:item.label,icon:item.icon,badge:item.badge,selected:active===item.active,onPress:()=>router.navigate(item.route as Href)}))}/>
  </View>;
 }

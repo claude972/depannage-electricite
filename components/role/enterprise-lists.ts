@@ -248,13 +248,10 @@ export const FIGURE_PLACEHOLDER: Record<Exclude<FigureState, "loaded">, string> 
   unverified: "Non vérifié",
 };
 
-/**
- * Sous-titre du tableau de bord : « parmi les données chargées » seulement quand les données
- * professionnelles le sont réellement ; sinon l’état de vérification est annoncé.
- */
-export function overviewSubtitle(state: ContractState, organizationName: string, loadedNote: string): string {
+/** Sous-titre du tableau de bord : le nom, et l’état des chiffres tant qu’ils ne sont pas tous lus. */
+export function overviewSubtitle(state: ContractState, organizationName: string): string {
   const figure = figureState(state);
-  if (figure === "loaded") return `${organizationName} · parmi les ${loadedNote.charAt(0).toLowerCase()}${loadedNote.slice(1)}`;
-  if (figure === "checking") return `${organizationName} · vérification des données professionnelles en cours`;
-  return `${organizationName} · données professionnelles non vérifiées (service indisponible)`;
+  if (figure === "loaded") return organizationName;
+  if (figure === "checking") return `${organizationName} · chiffres en cours de lecture`;
+  return `${organizationName} · certains chiffres n’ont pas pu être lus`;
 }

@@ -85,6 +85,9 @@ async function read(request: Request, context?: Context) {
     if (site) query = query.eq('site_id', site);
     if (id) query = query.eq('id', id);
     if (selected !== 'all') query = query.eq('status', selected);
+    // An approval stays stored as pending once its quote is refused, replaced or cancelled: only a
+    // quote still sent on a quoted dossier waits for a decision.
+    if (selected === 'pending') query = query.eq('quote.status', 'sent').eq('quote.intervention.status', 'quoted');
     if (cursor) query = query.or(`created_at.lt.${cursor.at},and(created_at.eq.${cursor.at},id.lt.${cursor.id})`);
     const result = await query.order('created_at', { ascending: false }).order('id', { ascending: false }).limit(id ? 2 : 51);
     dbError(result.error);

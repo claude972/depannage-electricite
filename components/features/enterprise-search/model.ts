@@ -99,13 +99,12 @@ export const COPY = {
   loading: "Chargement des interventions…",
   failed: "Les interventions n’ont pas pu être chargées. Réessayez.",
   forbidden: "Votre accès à ces interventions n’est plus valide. Reconnectez-vous ou changez d’organisation.",
-  serverNote: "résultats du serveur, tous dossiers du périmètre",
   exporting: "Préparation de l’export…",
   exported: "Export CSV téléchargé.",
   exportChanged: "Le périmètre ou les filtres ont changé pendant la préparation : le fichier n’a pas été enregistré. Relancez l’export.",
   exportTooLarge: "Affinez vos filtres pour exporter au maximum 5 000 interventions.",
   exportFailed: "L’export n’a pas pu être préparé. Réessayez.",
-  exportInvalid: "La réponse du serveur n’est pas un fichier CSV valide : rien n’a été enregistré.",
+  exportInvalid: "Le fichier reçu n’est pas valide : rien n’a été enregistré. Réessayez.",
 } as const;
 
 export type SearchState = {
@@ -173,7 +172,8 @@ export function createSearchController({ api, context, set, timers, save = saveB
     if (!valid(my, req)) return;
     const r = await api().list(req);
     if (!valid(my, req)) return; // stale sequence, other identity, other filters or page: dropped
-    if (r.status === 401 || r.status === 403) {
+    // 404: the server does not know this organisation or site for this account (e.g. member removed).
+    if (r.status === 401 || r.status === 403 || r.status === 404) {
       epoch++; // authorisation refused: any export in flight is invalidated (its CSV is never saved)
       return put({ ...SEARCH_INITIAL, key: keyOf(req), phase: "forbidden", error: COPY.forbidden });
     }
@@ -231,7 +231,7 @@ export function createSearchController({ api, context, set, timers, save = saveB
         put({ ...state, exporting: false, exportError: COPY.exportChanged });
         return false;
       }
-      if (r.status === 401 || r.status === 403) {
+      if (r.status === 401 || r.status === 403 || r.status === 404) {
         // Authorisation refused: invalidate any list read in flight (and its debounce) so an earlier
         // authorised 200 can never re-show rows.
         seq++;

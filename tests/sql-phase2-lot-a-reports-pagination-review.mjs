@@ -5,6 +5,12 @@ import { actor, requester, asUser, freshDatabase, withNext } from "./phase2-lot-
 function reportGateway(db, pages, state) {
   return async (request, response, { user, send }) => {
     const url = new URL(request.url, "http://127.0.0.1");
+    // Archived sites of the page: none here.
+    if (url.pathname === "/rest/v1/sites" && request.method === "GET") {
+      assert.equal(url.searchParams.get("archived_at"), "not.is.null");
+      send(200, []);
+      return true;
+    }
     if (url.pathname !== "/rest/v1/rpc/professional_report" || request.method !== "POST") return false;
     let raw = "";
     for await (const chunk of request) raw += chunk;

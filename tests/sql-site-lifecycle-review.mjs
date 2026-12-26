@@ -26,7 +26,7 @@ try {
     const migration = await isolatedMigrationSql(db, name, await readFile(new URL(name, dir), "utf8"));
     await db.exec(migration.replace("create extension if not exists pgcrypto;", "-- stub for isolated test"));
   }
-  const ids = Object.fromEntries(["owner", "viewer", "stranger"].map(name => [name, crypto.randomUUID()]));
+  const ids = Object.fromEntries(["owner", "viewer", "stranger", "manager"].map(name => [name, crypto.randomUUID()]));
   for (const [name, id] of Object.entries(ids)) {
     await db.query("insert into auth.users(id, raw_user_meta_data) values($1,$2)", [id, JSON.stringify({ role: "manager", full_name: "QA " + name })]);
   }
@@ -82,10 +82,26 @@ try {
   assert.equal(await as("stranger", "select count(*)::int v from public.sites where id=$1", [site]), 0);
   assert.equal(await as("owner", "select public.can_manage_site($1) v", [site]), true);
   await rejects(() => as("owner", "select count(*) v from public.site_settings_commands"), "42501");
+  // Restoration: owner of the organisation only, archived site only, versioned and replayable.
+  await db.query("insert into public.organization_members values($1,$2,'manager')", [organization, ids.manager]);
+  assert.equal(await as("manager", "select public.can_manage_site($1) v", [site]), true);
+  await rejects(() => write("manager", crypto.randomUUID(), 3, "restore"), "42501");
+  await rejects(() => write("viewer", crypto.randomUUID(), 3, "restore"), "42501");
+  await rejects(() => write("stranger", crypto.randomUUID(), 3, "restore"), "P0002");
+  await rejects(() => write("owner", crypto.randomUUID(), 2, "restore"), "P0001");
+  await rejects(() => write("owner", crypto.randomUUID(), 3, "restore", edit), "22023");
+  const restoreKey = crypto.randomUUID();
+  const restored = await write("owner", restoreKey, 3, "restore");
+  assert.equal(restored.settings_version, 4);
+  assert.equal(restored.archived_at, null);
+  assert.equal(restored.name, edit.name);
+  assert.deepEqual(await write("owner", restoreKey, 3, "restore"), restored);
+  await rejects(() => write("owner", crypto.randomUUID(), 4, "restore"), "P0001");
+  await createJob(crypto.randomUUID());
   await db.query("delete from public.organization_members where organization_id=$1 and user_id=$2", [organization, ids.viewer]);
   assert.equal(await as("viewer", "select count(*)::int v from public.sites where id=$1", [site]), 0);
-  assert.equal((await db.query("select count(*)::int v from public.audit_log where action like 'site_settings:%'")).rows[0].v, 2);
-  console.log("PASS: site lifecycle isolated — validation, permissions, optimistic edit, retries, archive, and historical read");
+  assert.equal((await db.query("select count(*)::int v from public.audit_log where action like 'site_settings:%'")).rows[0].v, 3);
+  console.log("PASS: site lifecycle isolated — validation, permissions, optimistic edit, retries, archive, restoration by the owner, and historical read");
 } catch (error) {
   console.error(error.code || "", error.message);
   process.exitCode = 1;

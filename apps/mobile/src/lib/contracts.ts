@@ -70,6 +70,9 @@ export const workspace = z.object({
   organizations: z.array(z.object({id, name: z.string(), owner_id: id, created_at: z.string()})).optional(),
   quotes: z.array(quoteSummary).optional(),
   payments: z.array(payment).optional(),
+  // Facultatifs : une ancienne réponse ou un compteur illisible ne bloque jamais l’espace.
+  messages: z.array(z.object({id, intervention_id: id, author_id: id, created_at: z.string()})).optional().catch(undefined),
+  client_counts: z.object({unread_messages: z.number().int().nonnegative()}).optional().catch(undefined),
   limits: z.object({interventions: z.object({limited: z.boolean()}), quotes: z.object({limited: z.boolean()}).optional(), organizations: z.object({limited: z.boolean()}).optional()}).optional(),
 });
 export const detail = z.object({
@@ -94,14 +97,21 @@ export const operations = z.object({
   report_evidence_required: z.boolean(),
   report: z.object({summary: z.string(), signature_name: z.string(), report_revision: id.nullish(), before_photo_id: id.nullish(), after_photo_id: id.nullish()}).nullable(),
   report_receipt: z.object({signed_at: z.string(), signature_name: z.string()}).nullable(),
+  // Compte rendu figé (signé, réglé ou en litige), compléments datés et versions déjà signées.
+  report_lock: z.enum(['signed', 'paid', 'dispute']).nullish().catch(undefined),
+  report_addenda: z.array(z.object({id, body: z.string(), created_at: z.string()})).optional().catch(undefined),
+  signed_reports: z.array(z.object({report_revision: id.nullable(), signed_at: z.string(), signature_name: z.string(), summary: z.string().nullable().catch(null), checks: z.array(z.object({label: z.string(), result: z.string()})).catch([])})).optional().catch(undefined),
 });
+export type Operations = z.infer<typeof operations>;
 const range = z.object({min_cents: cents, max_cents: cents}).refine(item => item.min_cents <= item.max_cents);
 export const prices = z.object({version: z.number().int().positive(), ranges: z.record(category, range), indicative: z.literal(true)});
 export const creation = z.object({intervention: z.object({id})});
+export const cancelled = creation.extend({card_hold: z.string().optional()});
 export const success = z.object({success: z.literal(true)});
 export const sent = z.object({message: z.object({id})});
 export const fileSaved = z.object({document: z.object({id})});
 export const link = z.object({url: z.url()});
+export const threadState = z.object({intervention: z.object({status, artisan_id: id.nullish()})});
 export const history = z.object({messages: z.array(message), page: z.object({next_cursor:z.string().nullable()})});
 export const requestFields = z.object({
   category, description: z.string().trim().min(10, 'Décrivez la panne en au moins 10 caractères.').max(4000),

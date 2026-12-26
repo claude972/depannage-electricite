@@ -279,11 +279,9 @@ test("chiffres professionnels du tableau de bord : jamais un 0 tant que le contr
   assert.equal(figureState("unknown"), "checking");
   assert.equal(figureState("missing"), "unverified");
 });
-test("sous-titre du tableau de bord : « parmi les données chargées » seulement quand elles le sont", () => {
-  const note = "Données chargées (100 derniers dossiers)";
-  assert.equal(overviewSubtitle("available", "Maison & lieux", note), "Maison & lieux · parmi les données chargées (100 derniers dossiers)");
-  assert.match(overviewSubtitle("unknown", "Maison & lieux", note), /vérification des données professionnelles en cours/);
-  assert.doesNotMatch(overviewSubtitle("unknown", "Maison & lieux", note), /données chargées/i);
-  assert.match(overviewSubtitle("unavailable", "Maison & lieux", note), /non vérifiées/);
-  assert.doesNotMatch(overviewSubtitle("missing", "Maison & lieux", note), /chargées/);
+test("sous-titre du tableau de bord : le nom, et l’état des chiffres tant qu’ils ne sont pas lus", () => {
+  assert.equal(overviewSubtitle("available", "Maison & lieux"), "Maison & lieux");
+  assert.equal(overviewSubtitle("unknown", "Maison & lieux"), "Maison & lieux · chiffres en cours de lecture");
+  assert.equal(overviewSubtitle("unavailable", "Maison & lieux"), "Maison & lieux · certains chiffres n’ont pas pu être lus");
+  assert.equal(overviewSubtitle("missing", "Maison & lieux"), overviewSubtitle("unavailable", "Maison & lieux"));
 });

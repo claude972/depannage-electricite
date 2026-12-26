@@ -81,15 +81,15 @@ export function createReportApi(fetcher: typeof fetch = (...a) => fetch(...a)): 
   };
 }
 export const REPORT_COPY = {
-  loading: "Lecture du rapport serveur…",
+  loading: "Lecture du rapport…",
   failed: "Le rapport n’a pas pu être lu. Réessayez.",
   notFound: "Ce site est introuvable dans votre périmètre.",
   forbidden: "Votre accès à ce rapport n’est plus valide. Reconnectez-vous ou changez d’organisation.",
   chooseOrg: "Choisissez une organisation pour obtenir son rapport et son export CSV.",
-  serverNote: "données du serveur, tous dossiers",
-  totalsNote: "Totaux calculés par le serveur sur tous les dossiers ; même source que le CSV.",
-  partialNote: "Le serveur n’indique pas ce périmètre comme complet : ces sommes ne sont pas présentées comme des totaux.",
-  pageNote: "Périmètre découpé en pages de 1 000 sites : les sommes affichées portent sur cette page uniquement, jamais sur toute l’organisation. L’export CSV couvre le périmètre complet.",
+  serverNote: "toutes les demandes",
+  totalsNote: "Totaux de toutes les demandes, identiques au fichier CSV.",
+  partialNote: "Cette liste est incomplète : ces sommes ne sont pas des totaux.",
+  pageNote: "Affichage par pages de 1 000 sites : les sommes portent sur cette page seulement. Le fichier CSV contient tous les sites.",
   unverified: (amount: string) => `Données financières incomplètes : ${amount} de paiements non vérifiés.`,
 } as const;
 export type ReportState = { key: string; phase: "idle" | "loading" | "ready" | "error" | "forbidden"; data: Report | null; error: string };
