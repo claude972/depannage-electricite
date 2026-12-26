@@ -1,6 +1,7 @@
+import { invoiceFacts } from "../../lib/features/platform-operations/invoice-document";
 import test from "node:test";
 import assert from "node:assert/strict";
-import { parseInvoicePdfInput, renderInvoicePdf, invoicePdfFileName, InvoicePdfError, type InvoicePdfInput } from "../../lib/features/platform-operations/invoice-pdf";
+import { parseInvoicePdfInput, renderInvoicePdf, invoicePdfFileName, settlementSentence, InvoicePdfError, type InvoicePdfInput } from "../../lib/features/platform-operations/invoice-pdf";
 
 function sample(patch: Partial<InvoicePdfInput> = {}): InvoicePdfInput {
   return {
@@ -103,4 +104,49 @@ test("stored text cannot inject PDF operators or unsafe attachment paths", () =>
   assert.ok(!text.includes("QA ) /OpenAction ("));
   assert.equal(invoicePdfFileName({ kind: "invoice", number: 'Été/../../"\r\nQA' }), "facture-Ete-QA.pdf");
   assert.equal(invoicePdfFileName({ kind: "credit_note", number: "***" }), "avoir-document.pdf");
+});
+
+test("p6.11: two issuers with the same number give two file names", () => {
+  const a = invoicePdfFileName({ kind: "invoice", number: "F2026-000001", issuer: { legal_name: "Élec Nord QA" } });
+  const b = invoicePdfFileName({ kind: "invoice", number: "F2026-000001", issuer: { legal_name: "Courant Sud QA" } });
+  assert.deepEqual([a, b], ["facture-F2026-000001-Elec-Nord-QA.pdf", "facture-F2026-000001-Courant-Sud-QA.pdf"]);
+  assert.equal(invoicePdfFileName({ kind: "credit_note", number: "A2026-000001", issuer: { legal_name: '../"\r\n' } }), "avoir-A2026-000001.pdf");
+  assert.equal(invoicePdfFileName({ kind: "invoice", number: "F2026-000001", issuer: { legal_name: "x".repeat(90) } }).length, "facture-F2026-000001-.pdf".length + 40);
+});
+
+test("p6.10: the date of the work and the settlement frozen at issuance are printed; without them the document is the one of before", () => {
+  const before = pdfText(sample());
+  assert.ok(before.includes("Aucun \\351tat de r\\350glement suppl\\351mentaire") && !before.includes("Prestation r\\351alis\\351e") && !before.includes("R\\351gl\\351e le"));
+  assert.deepEqual(Buffer.from(renderInvoicePdf({ ...sample(), facts: null })), Buffer.from(renderInvoicePdf(sample())));
+  const facts = { service_completed_at: "2026-12-25T15:30:00+00:00", payment_settled_at: "2026-12-26T02:10:00+00:00", payment_method: "stripe" as const, vat_exemption_note: null };
+  const text = pdfText({ ...sample(), facts });
+  assert.ok(text.includes("Prestation r\\351alis\\351e le 25/12/2026"));
+  // 02:10 UTC on the 26th is still the 25th in Martinique: the day printed is the local one.
+  assert.ok(text.includes("R\\351gl\\351e le 25/12/2026 par carte bancaire sur la plateforme."));
+  assert.ok(!text.includes("Aucun \\351tat de r\\350glement suppl\\351mentaire") && !text.includes("acquitt"));
+  assert.equal(settlementSentence({ ...facts, payment_method: "on_site_declared" }), "Règlement sur place déclaré le 25/12/2026.");
+  assert.equal(settlementSentence({ ...facts, payment_method: null }), "Réglée le 25/12/2026.");
+  assert.equal(settlementSentence({ ...facts, payment_settled_at: null }), null);
+  assert.equal(settlementSentence(null), null);
+  // A commission invoice carries no date of work; a credit note carries neither.
+  const commission = pdfText({ ...sample(), basis: "platform_commission", facts });
+  assert.ok(!commission.includes("Prestation r\\351alis\\351e") && commission.includes("R\\351gl\\351e le 25/12/2026"));
+  assert.throws(() => parseInvoicePdfInput({ ...sample(), facts: { ...facts, payment_method: "cash" } }), InvoicePdfError);
+  assert.throws(() => parseInvoicePdfInput({ ...sample(), facts: { ...facts, service_completed_at: "hier" } }), InvoicePdfError);
+});
+
+test("donnees.13: the exemption note frozen at issuance is printed under the totals at 0 % only", () => {
+  const note = "TVA non applicable — mention de test QA";
+  const facts = { service_completed_at: null, payment_settled_at: null, payment_method: null, vat_exemption_note: note };
+  const zero = { ...sample(), tax_rate: 0, tax_cents: 0, total_cents: sample().subtotal_cents, facts };
+  assert.ok(pdfText(zero).includes("TVA non applicable \\227 mention de test QA"));
+  assert.ok(!pdfText({ ...zero, facts: null }).includes("TVA non applicable"));
+  assert.ok(!pdfText({ ...sample(), facts }).includes("TVA non applicable"), "never beside a VAT amount");
+});
+
+test("the facts read from the database are carried only when they are well formed", () => {
+  assert.equal(invoiceFacts(null), null);
+  assert.equal(invoiceFacts({ service_completed_at: null, payment_settled_at: null, payment_method: "stripe", vat_exemption_note: null }), null);
+  assert.deepEqual(invoiceFacts({ service_completed_at: "2026-12-25T15:30:00+00:00", payment_settled_at: "bad", payment_method: "cash", vat_exemption_note: "  ", extra: 1 }),
+    { service_completed_at: "2026-12-25T15:30:00+00:00", payment_settled_at: null, payment_method: null, vat_exemption_note: null });
 });

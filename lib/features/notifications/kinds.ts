@@ -66,6 +66,7 @@ const SUBJECT_LABELS: Record<string, { kind: NotificationKind; label: string }> 
   review_restored: { kind: "review_updated", label: "Avis de nouveau publié" },
   warranty_requested: { kind: "warranty_updated", label: "Nouvelle demande de garantie" },
   warranty_answered: { kind: "warranty_updated", label: "Réponse à une demande de garantie" },
+  invoice_issued: { kind: "payment_confirmed", label: "Facture disponible" },
 };
 export function notificationLabel(n: { kind: NotificationKind; payload?: Record<string, unknown> | null }): string {
   const payload = n.payload;
@@ -75,7 +76,7 @@ export function notificationLabel(n: { kind: NotificationKind; payload?: Record<
   // ENT-12 — the artisan is told that the client organisation did not approve the quote: stored under
   // approval_decided, labelled for what it means to its recipient.
   if (payload && payload.subject === "quote_not_approved" && n.kind === "approval_decided") return "Devis non approuvé par le client";
-  // Team, review and warranty events share a kind; the subject says which event it is.
+  // Team, review, warranty and invoice events share a kind; the subject says which event it is.
   if (payload && typeof payload.subject === "string" && Object.hasOwn(SUBJECT_LABELS, payload.subject) && SUBJECT_LABELS[payload.subject].kind === n.kind) return SUBJECT_LABELS[payload.subject].label;
   return KIND_LABELS[n.kind] ?? "Notification";
 }

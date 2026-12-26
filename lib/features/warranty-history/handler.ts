@@ -15,6 +15,7 @@ const partySchema = z.object({
   case_id: uuid, intervention_id: uuid, reference: z.string().regex(/^INT-[0-9A-F]{6}$/), client_id: uuid.nullable(), client_name: z.string().nullable(),
   requested_by_name: z.string().nullable(), artisan_id: uuid.nullable(), artisan_name: z.string().nullable(),
 });
+const availabilitySchema = z.object({ state: z.enum(['not_completed', 'awaiting_payment', 'open', 'expired']), open_until: time.nullable(), requests_enabled: z.boolean() });
 const fields = 'id,intervention_id,client_id,description,status,resolution,created_at,updated_at,terms_version';
 const cursorSchema = z.object({ v: z.literal(1), actor: uuid, intervention: uuid.nullable(), at: time, id: uuid }).strict();
 const headers = { 'Cache-Control': 'private, no-store', 'Referrer-Policy': 'no-referrer' };
@@ -91,8 +92,16 @@ export async function GET(request: Request) {
         ? { ...row, intervention_reference: party.reference, client_name: party.client_name, requested_by_name: party.requested_by_name, artisan_id: party.artisan_id, artisan_name: party.artisan_name }
         : row;
     });
+    // p6.9 — where the warranty of this dossier stands: not finished, awaiting the settlement, open
+    // until a date, over. Same rule as the request itself; unreadable, the history comes without it.
+    let availability: z.infer<typeof availabilitySchema> | null = null;
+    if (intervention) {
+      const read = await db.rpc('warranty_availability', { p_intervention_id: intervention });
+      const parsed = read.error ? null : availabilitySchema.safeParse(read.data);
+      if (parsed?.success) availability = parsed.data;
+    }
     const next = rows.length > 100 && last ? Buffer.from(JSON.stringify({ v: 1, actor, intervention, at: last.created_at, id: last.id })).toString('base64url') : null;
-    return Response.json({ cases, enabled: process.env.WARRANTY_REQUESTS_ENABLED === 'true' && enabled, next_cursor: next, has_active: hasActive }, { headers });
+    return Response.json({ cases, enabled: process.env.WARRANTY_REQUESTS_ENABLED === 'true' && enabled, next_cursor: next, has_active: hasActive, ...(availability ? { availability } : {}) }, { headers });
   } catch (error) {
     const status = error instanceof ApiError ? error.status : 503;
     return Response.json({ error: error instanceof ApiError ? error.message : 'Le suivi n’a pas pu être vérifié. Réessayez.' }, { status, headers: { ...headers, ...(status === 503 ? { 'Retry-After': '2' } : {}) } });

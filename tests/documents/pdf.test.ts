@@ -102,3 +102,13 @@ test("rendering is deterministic for the same snapshot and metadata", () => {
   const snapshot = parseSnapshot(sampleSnapshot({ lineCount: 2 }));
   assert.deepEqual(renderQuoteDocumentPdf(snapshot, META), renderQuoteDocumentPdf(snapshot, META));
 });
+
+// donnees.13 — the artisan's VAT exemption note, frozen with the issuer, under the totals at 0 % only.
+test("the exemption note of the issuer is printed on a quote at 0 % and nowhere else", () => {
+  const base = sampleSnapshot() as any, note = "TVA non applicable, mention de test QA";
+  const zero = { ...base, issuer: { ...base.issuer, vat_exemption_note: note }, quote: { ...base.quote, tax_rate: 0, tax_cents: 0, total_cents: base.quote.subtotal_cents } };
+  assert.equal(parseSnapshot(zero).issuer.vat_exemption_note, note);
+  assert.ok(latin1(renderQuoteDocumentPdf(parseSnapshot(zero), META)).includes(note));
+  assert.ok(!latin1(renderQuoteDocumentPdf(parseSnapshot({ ...zero, issuer: base.issuer }), META)).includes(note));
+  assert.ok(!latin1(renderQuoteDocumentPdf(parseSnapshot({ ...base, issuer: zero.issuer }), META)).includes(note), "never beside a VAT amount");
+});

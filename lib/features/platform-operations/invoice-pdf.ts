@@ -22,6 +22,10 @@ const inputSchema = z.object({
   subtotal_cents: cents, tax_rate: taxRateSchema,
   tax_cents: cents, total_cents: cents.min(1), related_number: text(80).nullable(), reason: z.string().max(1000),
   quote_reference: text(80), intervention_id: z.string().uuid(),
+  facts: z.object({
+    service_completed_at: z.iso.datetime({ offset: true }).nullable(), payment_settled_at: z.iso.datetime({ offset: true }).nullable(),
+    payment_method: z.enum(["stripe", "on_site_declared"]).nullable(), vat_exemption_note: z.string().trim().min(3).max(200).regex(/^[^\u0000]*$/).nullable(),
+  }).nullable().optional(),
 });
 
 /** Refuses an inconsistent snapshot instead of silently correcting its stored financial amounts. */
@@ -47,9 +51,21 @@ export function parseInvoicePdfInput(value: unknown): InvoicePdfInput {
   return input;
 }
 
-export function invoicePdfFileName(input: { kind: string; number: string }): string {
-  const number = input.number.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, 80) || "document";
-  return `${input.kind === "credit_note" ? "avoir" : "facture"}-${number}.pdf`;
+/** p6.11: each issuer numbers its own invoices, so two issuers share « F2026-000001 ». The name of
+ * the file carries the issuer after the number, so two downloads never look alike. */
+export function invoicePdfFileName(input: { kind: string; number: string; issuer?: { legal_name?: string | null } | null }): string {
+  const plain = (value: string, max: number) => value.normalize("NFKD").replace(/[\u0300-\u036f]/g, "").replace(/[^A-Za-z0-9_-]+/g, "-").replace(/^-+|-+$/g, "").slice(0, max).replace(/-+$/, "");
+  const number = plain(input.number, 80) || "document";
+  const issuer = plain(input.issuer?.legal_name ?? "", 40);
+  return `${input.kind === "credit_note" ? "avoir" : "facture"}-${number}${issuer ? `-${issuer}` : ""}.pdf`;
+}
+/** « Réglée le … » as frozen at issuance; null when nothing was frozen. */
+export function settlementSentence(facts: InvoicePdfInput["facts"]): string | null {
+  if (!facts?.payment_settled_at) return null;
+  const day = formatDateTimeMartinique(facts.payment_settled_at).slice(0, 10);
+  if (facts.payment_method === "stripe") return `Réglée le ${day} par carte bancaire sur la plateforme.`;
+  if (facts.payment_method === "on_site_declared") return `Règlement sur place déclaré le ${day}.`;
+  return `Réglée le ${day}.`;
 }
 
 const MARGIN = 48;
@@ -165,15 +181,22 @@ export function renderInvoicePdf(value: InvoicePdfInput): Uint8Array<ArrayBuffer
   layout.paragraph(`Émis le ${formatDateTimeMartinique(input.issued_at)}`, { size: 9.5, color: MUTED, gap: 13 });
   parties(layout);
   layout.paragraph(`Devis : ${input.quote_reference}`, { size: 9.5 });
-  layout.paragraph(`Dossier : ${orderReference(input.intervention_id)}`, { size: 9, color: MUTED, gap: 12 });
+  const done = input.kind === "invoice" && input.basis === "service" ? input.facts?.service_completed_at : null;
+  layout.paragraph(`Dossier : ${orderReference(input.intervention_id)}`, { size: 9, color: MUTED, gap: done ? 2 : 12 });
+  if (done) layout.paragraph(`Prestation réalisée le ${formatDateTimeMartinique(done).slice(0, 10)}`, { size: 9.5, gap: 12 });
   if (input.kind === "credit_note") {
     layout.paragraph(`Avoir lié à la facture ${input.related_number}`, { font: "bold", color: NAVY, gap: 5 });
     layout.paragraph(`Motif : ${input.reason}`, { size: 9.5, gap: 12 });
   }
   lineTable(layout);
   layout.y -= 12;
+  const settled = input.kind === "invoice" ? settlementSentence(input.facts) : null;
+  // donnees.13: the artisan's own exemption note, frozen at issuance, under the totals of an invoice at 0 %.
+  if (input.kind === "invoice" && input.tax_rate === 0 && input.facts?.vat_exemption_note) layout.paragraph(input.facts.vat_exemption_note, { size: 9.5, gap: 6 });
+  if (settled) layout.paragraph(settled, { size: 9.5, font: "bold", color: NAVY, gap: 6 });
   layout.paragraph(input.kind === "credit_note"
     ? "Cet avoir constate un montant à déduire de la facture liée. Son émission ne confirme pas l’exécution d’un remboursement."
+    : settled ? "Document établi à partir des données figées lors de son émission."
     : "Document établi à partir des données figées lors de son émission. Aucun état de règlement supplémentaire n’est déduit par ce document.",
   { size: 8.5, color: MUTED, gap: 5 });
   if (input.kind === "credit_note") layout.paragraph("La TVA affichée est celle enregistrée dans le registre des avoirs, avec allocation cumulative des arrondis.", { size: 8.5, color: MUTED });

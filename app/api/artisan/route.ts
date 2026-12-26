@@ -4,10 +4,13 @@ import { uuid, validated } from "@/lib/supabase/validation";
 import { SIRET_INVALID_MESSAGE, isValidSiret } from "@/shared/siret";
 import { applicationBlockers, applicationBlockersText } from "@/shared/artisan-application";
 
+const VAT_NOTE_MESSAGE = "La mention de TVA doit faire entre 3 et 200 caractères.";
 const schema = z.discriminatedUnion("action", [
   z.object({ action: z.literal("save_profile"), company_name: z.string().trim().max(160), siret: z.string().regex(/^(?:\d{14})?$/, SIRET_INVALID_MESSAGE), legal_status: z.string().trim().max(80), employee_count: z.number().int().min(0).max(100000), address: z.string().trim().max(500), postal_codes: z.array(z.string().regex(/^\d{5}$/)).max(100), categories: z.array(z.enum(["outage", "panel", "socket", "lighting", "diagnostic"])).max(5) }).strict(),
   z.object({ action: z.literal("submit_application") }).strict(),
   z.object({ action: z.literal("set_availability"), available: z.boolean() }).strict(),
+  // donnees.13: the artisan's own VAT exemption note (null removes it); printed on its documents at 0 %.
+  z.object({ action: z.literal("set_vat_exemption_note"), note: z.string().trim().min(3, VAT_NOTE_MESSAGE).max(200, VAT_NOTE_MESSAGE).regex(/^[^\p{Cc}]*$/u, VAT_NOTE_MESSAGE).nullable() }).strict(),
   z.object({ action: z.literal("set_capacity_limit"), capacity_limit: z.union([z.literal(3), z.literal(4)]).nullable(),
     expected_version: z.number().int().min(0).max(2147483647) }).strict(),
   z.object({ action: z.literal("link_credential"), document_id: uuid, kind: z.enum(["registration", "liability", "qualification", "other"]), expires_on: z.iso.date().nullable() }).strict(),
@@ -64,6 +67,7 @@ export async function POST(request: Request) {
         result = await db.rpc("save_artisan_profile", { p_company_name: data.company_name, p_siret: data.siret, p_legal_status: data.legal_status, p_employee_count: data.employee_count, p_address: data.address, p_postal_codes: [...new Set(data.postal_codes)], p_categories: [...new Set(data.categories)] }); break;
       case "submit_application": result = await db.rpc("submit_artisan_application"); break;
       case "set_availability": result = await db.rpc("set_artisan_availability", { p_available: data.available }); break;
+      case "set_vat_exemption_note": result = await db.rpc("set_artisan_vat_exemption_note", { p_note: data.note }); break;
       case "set_capacity_limit": result = await db.rpc("set_artisan_capacity_limit", { p_limit: data.capacity_limit, p_expected_version: data.expected_version }); break;
       case "link_credential": result = await db.rpc("link_artisan_credential", { p_document_id: data.document_id, p_kind: data.kind, p_expires_on: data.expires_on }); break;
     }

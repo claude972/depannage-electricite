@@ -45,6 +45,8 @@ export const snapshotSchema = z.object({
     contact_name: z.string().min(1).max(120),
     phone: z.string().max(30),
     missing_optional: z.array(z.string().max(40)).max(10),
+    // donnees.13: the artisan's VAT exemption note, frozen with the issuer when it has one.
+    vat_exemption_note: z.string().min(3).max(200).optional(),
   }),
   recipient: z.object({
     name: z.string().max(120),

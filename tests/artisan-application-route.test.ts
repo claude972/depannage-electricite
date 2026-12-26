@@ -83,3 +83,14 @@ test("p3.o1: the dossier says what still blocks the submission and the approval;
   assert.equal(unreadable.status, 200);
   assert.equal((await unreadable.json()).application_blockers, null);
 });
+
+test("donnees.13: the artisan records or removes its VAT exemption note", async () => {
+  const h = harness();
+  assert.equal((await h.post({ action: "set_vat_exemption_note", note: "  TVA non applicable, mention de test QA  " })).status, 200);
+  assert.equal((await h.post({ action: "set_vat_exemption_note", note: null })).status, 200);
+  assert.deepEqual(structuredClone(h.calls.filter(call => call.rpc === "set_artisan_vat_exemption_note").map(call => call.args)), [{ p_note: "TVA non applicable, mention de test QA" }, { p_note: null }]);
+  for (const note of ["ab", "x".repeat(201), "ligne\u0007"]) {
+    const refused = await harness().post({ action: "set_vat_exemption_note", note });
+    assert.deepEqual([refused.status, (await refused.json()).error], [422, "La mention de TVA doit faire entre 3 et 200 caractères."]);
+  }
+});

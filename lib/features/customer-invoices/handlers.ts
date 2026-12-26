@@ -3,7 +3,7 @@ import {createHash}from 'node:crypto';
 import {z}from 'zod';
 import {authenticatedClient,ApiError,dbError}from '@/lib/supabase/server';
 import {renderedPdfLink}from '@/lib/features/documents/rendered-link';
-import {invoiceDocumentInput}from '@/lib/features/platform-operations/invoice-document';
+import {invoiceDocumentInput,invoiceFacts}from '@/lib/features/platform-operations/invoice-document';
 import {parseInvoicePdfInput,renderInvoicePdf,invoicePdfFileName}from '@/lib/features/platform-operations/invoice-pdf';
 import type {Invoice}from '@/lib/features/platform-operations/types';
 const HEADERS={'Cache-Control':'private, no-store','Referrer-Policy':'no-referrer','X-Content-Type-Options':'nosniff'};
@@ -47,7 +47,10 @@ async function stored(db:Awaited<ReturnType<typeof authenticatedClient>>['db'],i
  if(data.invoice.id!==id||data.credit_notes.reduce((n,x)=>n+x.total_cents,0)>data.invoice.total_cents||data.credit_notes.reduce((n,x)=>n+x.tax_cents,0)>data.invoice.tax_cents||data.credit_notes.length!==Math.min(data.credit_notes_total,50)||new Set(data.credit_notes.map(n=>n.id)).size!==data.credit_notes.length||data.credit_notes.some(n=>n.kind!=='credit_note'||!relatedValid(n,data.invoice))||(data.invoice.kind==='credit_note'?!data.related||!relatedValid(data.invoice,data.related):data.related!==null))throw Error('Invoice relation unavailable');
  // Shared mapper intentionally receives its exact stored financial fields. The
  // omitted operator request_id/issued_by are neither consumed nor fabricated.
- const document=invoiceDocumentInput(data.invoice as Invoice,data.related?{number:data.related.number}:null);const input=parseInvoicePdfInput({...document,basis:data.invoice.basis});
+ // Dates of the work and of the settlement frozen at issuance (migration 20261226120004). A
+ // convenience beside the register row: unreadable or absent, the document is the one of before.
+ const read=data.invoice.kind==='invoice'?await db.rpc('invoice_facts',{p_id:id}):null;const facts=read&&!read.error?invoiceFacts(read.data):null;
+ const document=invoiceDocumentInput(data.invoice as Invoice,data.related?{number:data.related.number}:null,facts);const input=parseInvoicePdfInput({...document,basis:data.invoice.basis});
  return{...data,document,input};
 }
 async function idFrom(context:Context){const id=z.uuid().safeParse((await context.params).id);if(!id.success)throw new ApiError(404,'Ce document est introuvable.');return id.data.toLowerCase();}

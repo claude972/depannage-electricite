@@ -2,7 +2,7 @@
 import { authenticatedClient, ApiError, dbError } from "@/lib/supabase/server";
 import { uuid } from "@/lib/supabase/validation";
 import { failed, requireScope } from "@/lib/features/platform-operations/http";
-import { invoiceDocumentInput } from "@/lib/features/platform-operations/invoice-document";
+import { invoiceDocumentInput, invoiceFacts } from "@/lib/features/platform-operations/invoice-document";
 import { InvoicePdfError, renderInvoicePdf, invoicePdfFileName } from "@/lib/features/platform-operations/invoice-pdf";
 import type { Invoice } from "@/lib/features/platform-operations/types";
 
@@ -31,9 +31,12 @@ export async function GET(request: Request, context: { params: Promise<{ id: str
         throw new InvoicePdfError("La facture liée à l’avoir est incohérente ou indisponible.");
       related = { number: parent.data.number };
     } else if (invoice.related_invoice_id !== null) throw new InvoicePdfError("Le lien de cette facture est incohérent.");
+    // Dates of the work and of the settlement frozen at issuance; older invoices have none.
+    const read = invoice.kind === "invoice" ? await db.rpc("invoice_facts", { p_id: id }) : null;
+    const facts = read && !read.error ? invoiceFacts(read.data) : null;
     let bytes: Uint8Array<ArrayBuffer>;
     try {
-      bytes = renderInvoicePdf({ ...invoiceDocumentInput(invoice, related), basis: invoice.basis });
+      bytes = renderInvoicePdf({ ...invoiceDocumentInput(invoice, related, facts), basis: invoice.basis });
     } catch {
       throw new InvoicePdfError("L’instantané de ce document est incomplet ou incohérent.");
     }

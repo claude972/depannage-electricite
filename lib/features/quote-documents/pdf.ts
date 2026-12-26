@@ -200,6 +200,8 @@ export function renderQuoteDocumentPdf(snapshot: QuoteDocumentSnapshot, meta: Re
     layout.paragraph(`Devis ${quote.reference} établi le ${formatDateTimeMartinique(quote.created_at)} — état au moment de la génération : ${statusLine}.`, { size: 9.5 });
     layout.paragraph(`${validityLabel(quote.terms)} (état constaté à la génération).`, { size: 9.5, font: "bold", gap: 10 });
     linesTable(layout, quote);
+    // donnees.13: the artisan's own exemption note, frozen with the issuer, under the totals at 0 %.
+    if (quote.tax_rate === 0 && snapshot.issuer.vat_exemption_note) layout.paragraph(snapshot.issuer.vat_exemption_note, { size: 9.5, gap: 4 });
   } else if (amendment) {
     const status = AMENDMENT_STATUS_LABELS[amendment.status];
     const statusLine = amendment.decided_at ? `${status} le ${formatDateTimeMartinique(amendment.decided_at)}` : status;
@@ -210,6 +212,8 @@ export function renderQuoteDocumentPdf(snapshot: QuoteDocumentSnapshot, meta: Re
     if (amendment.decision_note) layout.paragraph(`Commentaire de décision : ${amendment.decision_note}`, { size: 9.5, gap: 4 });
     layout.paragraph("Prestations supplémentaires de cet avenant", { font: "bold", size: 9.5, color: NAVY, gap: 2 });
     linesTable(layout, amendment);
+    // donnees.13: the artisan's own exemption note, frozen with the issuer, under the totals at 0 %.
+    if (amendment.tax_rate === 0 && snapshot.issuer.vat_exemption_note) layout.paragraph(snapshot.issuer.vat_exemption_note, { size: 9.5, gap: 4 });
     layout.space(8);
     const previous = amendment.cumulative_total_cents - amendment.total_cents - quote.total_cents;
     layout.paragraph(`Total TTC du devis accepté ${quote.reference}${quote.accepted_at ? ` le ${formatDateTimeMartinique(quote.accepted_at)}` : ""} : ${formatEuro(quote.total_cents)}.`, { size: 9.5 });

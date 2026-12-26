@@ -54,6 +54,13 @@ function harness(role: string | null = "admin", options: { cap?: number; enrichm
   const requests: { table: string; url: URL; gate: boolean }[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url), table = url.pathname.split("/").at(-1)!;
+    if (url.pathname.endsWith("/rpc/admin_assignment_candidates")) {
+      const args = JSON.parse(String(init?.body)) as { p_id: string; p_artisan_ids: string[] };
+      requests.push({ table: "rpc:admin_assignment_candidates", url, gate: false });
+      if (args.p_id === id(404)) return Response.json({ code: "P0002", message: "no data" }, { status: 404 });
+      // Fixture rule: every third artisan is outside the zone, every fifth has reached its capacity.
+      return Response.json(args.p_artisan_ids.map((artisan, i) => ({ artisan_id: artisan, refusal: i % 3 === 1 ? "artisan_out_of_zone" : null, available: true, postal_codes: ["97200"], categories: ["socket"], capacity_reached: i % 5 === 4 })));
+    }
     const gate = table === "profiles" && url.searchParams.get("select") === "role";
     requests.push({ table, url, gate });
     let rows: Row[] = gate ? [{ id: actorId, role }] : table === "profiles" ? [...artisans, ...clients, { id: actorId, role: "admin", full_name: "Operator", created_at: created(0) }] : table === "organizations" ? [...organizations] : [...dossiers];
@@ -163,4 +170,20 @@ test("p5.1: names are found without accents or capitals, for clients, artisans a
     const sent = h.requests.find(r => !r.gate && [...r.url.searchParams.keys()].some(key => key.startsWith("directory_")))!;
     assert.match(sent.url.searchParams.get(kind === "organizations" ? "directory_organization_name" : "directory_profile_name")!, /^ilike\.%[a-z’' ]+%$/);
   }
+});
+
+test("p5.2: with a dossier, each artisan of the page says whether it can receive it, and why not", async () => {
+  const h = harness(), body = await (await h.get(new URLSearchParams({ kind: "artisans", approved: "true", limit: "10", for_intervention: id(7) }))).json();
+  assert.equal(body.items.length, 10);
+  assert.deepEqual(body.items[0].assignment, { eligible: true, refusal: null, reason: null, available: true, postal_codes: ["97200"], categories: ["socket"] });
+  assert.deepEqual([body.items[1].assignment.eligible, body.items[1].assignment.refusal, body.items[1].assignment.reason], [false, "artisan_out_of_zone", "Cet artisan n’intervient pas dans le code postal du dossier."]);
+  // The tenth artisan is at capacity and inside the zone: announced like the other rules.
+  assert.deepEqual([body.items[9].assignment.eligible, body.items[9].assignment.refusal], [false, "artisan_mission_capacity_reached"]);
+  assert.equal(h.requests.filter(r => r.table === "rpc:admin_assignment_candidates").length, 1);
+  // Same list and same cursor as without the dossier; other kinds and a malformed dossier are refused.
+  const plain = await (await harness().get("kind=artisans&approved=true&limit=10")).json();
+  assert.deepEqual(body.items.map((r: Row) => r.id), plain.items.map((r: Row) => r.id)); assert.equal(body.page.next_cursor, plain.page.next_cursor);
+  assert.ok(plain.items.every((r: Row) => !("assignment" in r)));
+  for (const params of [`kind=clients&for_intervention=${id(7)}`, "kind=artisans&for_intervention=bad", `kind=artisans&id=${artisans[0].id}&for_intervention=${id(7)}`]) assert.equal((await harness().get(params)).status, 422, params);
+  assert.equal((await harness().get(`kind=artisans&for_intervention=${id(404)}`)).status, 404);
 });

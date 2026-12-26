@@ -39,3 +39,10 @@ test("team, review and warranty events are labelled by their subject and can be 
   assert.ok(kindsForRole("artisan").includes("review_updated") && kindsForRole("artisan").includes("warranty_updated"));
   assert.ok(!kindsForRole("client").includes("review_updated"));
 });
+
+// Migration 20261226120004 (p6.7): an issued invoice is announced under payment_confirmed.
+test("an issued invoice is labelled « Facture disponible », a confirmed payment keeps its label", () => {
+  assert.equal(notificationLabel({ kind: "payment_confirmed", payload: { subject: "invoice_issued", number: "F2026-000001" } }), "Facture disponible");
+  assert.notEqual(notificationLabel({ kind: "payment_confirmed", payload: {} }), "Facture disponible");
+  assert.notEqual(notificationLabel({ kind: "message_received", payload: { subject: "invoice_issued" } }), "Facture disponible");
+});
