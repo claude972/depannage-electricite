@@ -195,5 +195,51 @@ try {
   // The paid history of the other mode is never rewritten.
   eq(await status(third), "expired");
 
+  // ---- paiement.4 : finished card-hold dossier — customer notices, Finance list, Finance capture gate ----
+  const holdJob = (await one("select intervention_id id from public.phone_booking_requests where request_id=$1", [hb.key])).id;
+  const notices = async () => (await rows("select dedupe_key k from public.notifications where recipient_id=$1 and kind='payment_reminder' order by created_at,dedupe_key", [other.id])).map(n => n.k.split(":")[0]);
+  eq(await service("select public.emit_hold_settlement_reminders(100) v"), 0); // not finished: nothing
+  await db.query("insert into public.quotes(intervention_id,artisan_id,lines,subtotal_cents,tax_cents,total_cents,tax_rate,status) values($1,$2,'[{\"label\":\"Essai\",\"quantity\":1,\"unit_price_cents\":10000}]',10000,850,10850,8.5,'accepted')", [holdJob, artisan.id]).catch(async () => {
+    await db.exec("set session_replication_role = replica");
+    await db.query("insert into public.quotes(intervention_id,artisan_id,lines,subtotal_cents,tax_cents,total_cents,tax_rate,status) values($1,$2,'[{\"label\":\"Essai\",\"quantity\":1,\"unit_price_cents\":10000}]',10000,850,10850,8.5,'accepted')", [holdJob, artisan.id]);
+    await db.exec("set session_replication_role = origin");
+  });
+  await db.exec("set session_replication_role = replica");
+  await db.query("update public.interventions set status='in_progress', artisan_id=$2 where id=$1", [holdJob, artisan.id]);
+  await db.exec("set session_replication_role = origin");
+  await db.exec("alter table public.interventions disable trigger user");
+  await db.exec("alter table public.interventions enable trigger hold_settlement_due_notice");
+  await db.query("update public.interventions set status='completed', completed_at=now() where id=$1", [holdJob]);
+  await db.exec("alter table public.interventions enable trigger user");
+  eq(await notices(), ["hold_settlement_due"]); // sent at the end of the intervention, by the trigger
+  eq(await service("select public.emit_hold_settlement_reminders(100) v"), 0); // same day: no second notice
+  await db.exec("alter table public.interventions disable trigger user");
+  await db.query("update public.interventions set completed_at=now()-interval '25 hours' where id=$1", [holdJob]);
+  await db.exec("alter table public.interventions enable trigger user");
+  eq(await service("select public.emit_hold_settlement_reminders(100) v"), 1); // the day after: one reminder
+  eq(await service("select public.emit_hold_settlement_reminders(100) v"), 0);
+  eq(await notices(), ["hold_settlement_due", "hold_settlement_reminder"]);
+  await denied(asUser(db, other, "select public.emit_hold_settlement_reminders(100) v"), "42501");
+  const pendingHolds = await asUser(db, operator, "select public.finance_pending_hold_settlements() v");
+  eq(pendingHolds.map(x => [x.intervention_id, x.settlement_status]), [[holdJob, null]]);
+  await denied(asUser(db, other, "select public.finance_pending_hold_settlements() v"), "42501");
+  await denied(asUser(db, other, "select public.authorize_finance_hold_capture($1) v", [holdJob]), "42501");
+  await denied(asUser(db, { id: admin.id, aal: "aal1" }, "select public.authorize_finance_hold_capture($1) v", [holdJob]), "PT403");
+  await denied(asUser(db, operator, "select public.authorize_finance_hold_capture($1) v", [w.job]), "P0001"); // not a card-hold dossier
+  eq(await asUser(db, operator, "select public.authorize_finance_hold_capture($1) v", [holdJob]), other.id);
+  eq((await rows("select actor_id,target_id from public.platform_audit where action='finance_hold_capture_requested'")), [{ actor_id: admin.id, target_id: holdJob }]);
+  // The ledger is opened by the existing function, as the dossier's customer — service only, right customer only.
+  await denied(asUser(db, operator, "select public.begin_guest_settlement_for($1,$2) v", [holdJob, other.id]), "42501");
+  await denied(service("select public.begin_guest_settlement_for($1,$2) v", [holdJob, client.id]), "P0002");
+  await db.exec("delete from public.action_limits");
+  const ledgerId = await service("select public.begin_guest_settlement_for($1,$2) v", [holdJob, other.id]);
+  eq(await one("select actor_id,amount_cents,status from public.guest_settlements where id=$1", [ledgerId]), { actor_id: other.id, amount_cents: 10850, status: "processing" });
+  eq(await service("select public.begin_guest_settlement_for($1,$2) v", [holdJob, other.id]), ledgerId); // replay: same ledger
+  eq((await one("select coalesce(nullif(current_setting('request.jwt.claim.sub',true),''),'none') v")).v, "none");
+
+  // A hold capture in flight freezes the artisan's account: the mode switch is refused as a whole, nothing is cleared.
+  await denied(db.query("select public.set_stripe_mode(false,true)"), "P0001");
+  eq((await one("select public.stripe_operations_state() v")).v.live_mode, true);
+
   console.log(`PASS: stripe readiness SQL review (${checks} checks)`);
 } finally { await db.close(); }
