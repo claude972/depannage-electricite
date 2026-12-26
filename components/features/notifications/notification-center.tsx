@@ -10,6 +10,7 @@ import { Icon } from "../../app/icons";
 import { NOTIFICATION_COPY, applyMark, reducePage, scopeKey, type ContractState, type LeafScope, type ListState, type NotificationsClient } from "../../../lib/features/notifications/leaf";
 import { notificationIcon, notificationLabel } from "../../../lib/features/notifications/kinds";
 import { CHANNEL_LABELS, type ExternalChannel } from "../../../lib/features/notifications/channels";
+import { MESSAGE_SAFETY_SUBJECTS } from "../../../shared/message-safety";
 import type { Notification, NotificationKind, NotificationMarkCommand, NotificationPage, PreferencesView } from "../../../lib/features/notifications/types";
 import styles from "./notifications.module.css";
 import { WebPushPanel } from "../web-push/web-push-panel";
@@ -216,7 +217,7 @@ function CenterBody({ state, unavailableMessage, scope, client, demo, onNavigate
           <ul className={styles.list}>
             {list.items.map((n) => (
               <li key={n.id}>
-                <NotificationItem notification={n} pending={pending === n.id} locked={pending !== null} writable={writable} error={itemError?.id === n.id ? itemError.message : null} onMark={(action) => mark({ action, ids: [n.id] }, n.id)} openLabel={n.kind === "mission_offered" ? "Voir les offres" : n.kind === "team_updated" ? "Voir mon équipe" : "Ouvrir le dossier"} onOpen={!onNavigate ? undefined : n.kind === "mission_offered" || (n.kind === "team_updated" && scope.role === "artisan") ? () => onNavigate("missions") : n.intervention_id ? () => onNavigate("intervention", n.intervention_id!) : undefined} />
+                <NotificationItem notification={n} pending={pending === n.id} locked={pending !== null} writable={writable} error={itemError?.id === n.id ? itemError.message : null} onMark={(action) => mark({ action, ids: [n.id] }, n.id)} openLabel={moderationTicket(n) ? "Voir la demande" : n.kind === "mission_offered" ? "Voir les offres" : n.kind === "team_updated" ? "Voir mon équipe" : "Ouvrir le dossier"} onOpen={!onNavigate ? undefined : moderationTicket(n) ? () => onNavigate("support-queue", moderationTicket(n)!) : n.kind === "mission_offered" || (n.kind === "team_updated" && scope.role === "artisan") ? () => onNavigate("missions") : n.intervention_id ? () => onNavigate("intervention", n.intervention_id!) : undefined} />
               </li>
             ))}
           </ul>
@@ -232,6 +233,8 @@ function CenterBody({ state, unavailableMessage, scope, client, demo, onNavigate
     </div>
   );
 }
+/** Assistance request behind a report or a block, sent to the administration only. */
+const moderationTicket = (n: Notification) => (MESSAGE_SAFETY_SUBJECTS.includes(n.payload?.subject) && n.support_ticket_id) || null;
 function NotificationItem({ notification: n, pending, locked, writable, error, onMark, onOpen, openLabel }: { openLabel: string; notification: Notification; pending: boolean; locked: boolean; writable: boolean; error: string | null; onMark: (action: "mark_read" | "mark_unread") => void; onOpen?: () => void }) {
   const unread = !n.read_at;
   return (

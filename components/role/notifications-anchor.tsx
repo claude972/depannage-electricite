@@ -62,6 +62,7 @@ export function NotificationsPage({
         onMarked={() => void session.reprobeFeature("notifications")}
         onNavigate={(view, param) => {
           if (view === "intervention" && param) session.openIntervention(param);
+          else if (view === "support-queue" && param) session.go("support-queue", param);
           else if (view === "missions") session.go("missions");
         }}
       />

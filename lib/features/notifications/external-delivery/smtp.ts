@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { smtpConfiguration, smtpProblem, smtpTransport, type SmtpConfiguration } from "../../email/invitation";
 import { notificationLabel } from "../kinds";
+import { MESSAGE_SAFETY_SUBJECTS } from "../../../../shared/message-safety";
 import type { NotificationKind } from "../types";
 import { processExternalNotifications, type IdempotentAdapter, type Outcome, type RpcClient } from "./worker";
 
@@ -43,6 +44,8 @@ export function notificationEmail(event: Omit<Authorized, "address">, origin: st
   const label = EVENTS[kind] ?? notificationLabel({ kind, payload: { subject: event.subject, event: event.event } });
   const target = kind === "mission_offered" ? "missions"
     : event.intervention_id ? `detail/${event.intervention_id}`
+      // The administration reads the request in the assistance queue, never in its own requests.
+      : event.support_ticket_id && MESSAGE_SAFETY_SUBJECTS.includes(event.subject) ? `support-queue/${event.support_ticket_id}`
       : event.support_ticket_id ? `support/${event.support_ticket_id}` : "notifications";
   const preferences = `${origin}/#notifications/preferences`;
   return {

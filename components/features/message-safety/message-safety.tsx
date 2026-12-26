@@ -6,7 +6,7 @@ import type { SafetyControl } from "./use-message-safety";
 import styles from "./message-safety.module.css";
 
 /** Under ONE received message: « Signaler ou bloquer », then the report form and the block. */
-export function MessageSafetyMenu({ control, message, label }: { control: SafetyControl; message: { id: string; author_id: string }; label: string }) {
+export function MessageSafetyMenu({ control, message, label }: { control: SafetyControl; message: { id: string; author_id: string; body?: string | null }; label: string }) {
   const offers = messageOffers(control.safety, message);
   const [open, setOpen] = useState(false);
   const [done, setDone] = useState("");

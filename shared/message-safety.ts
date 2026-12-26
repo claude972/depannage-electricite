@@ -13,6 +13,12 @@ export const REPORT_REASON_LABELS: Record<ReportReason, string> = {
 };
 /** Section of the « Mentions légales » page (USAGE_RULES in components/role/public-lists.ts). */
 export const USAGE_RULES_PATH = "/mentions-legales#regles-utilisation";
+/** What everyone reads instead of a removed message: public.message_removed_text() (20261226201001).
+ *  The database replaces the text itself; the screens only stop offering to report it. */
+export const MESSAGE_REMOVED_TEXT = "Message retiré par l’équipe DomDépannage";
+export const messageRemoved = (message: { body?: string | null }) => message.body === MESSAGE_REMOVED_TEXT;
+/** payload.subject of the notifications sent to the administration for a report or a block. */
+export const MESSAGE_SAFETY_SUBJECTS: readonly unknown[] = ["message_reported", "user_blocked"];
 export type MessageSafety = {
   /** Someone of the dossier no longer accepts the viewer's messages. */
   writing_blocked: boolean;
@@ -46,6 +52,11 @@ export const SAFETY_COPY = {
   writingBlocked: "Vous ne pouvez plus écrire de message dans ce dossier : la personne qui les reçoit a bloqué vos messages. Le dossier continue. Pour toute question, écrivez à l’assistance.",
   unavailable: "Le signalement et le blocage ne sont pas disponibles pour le moment.",
   retry: "Réessayer",
+  draftKept: "Votre message n’est pas parti. Son texte est conservé ici : vous pouvez le copier.",
+  draftLabel: "Texte non envoyé",
+  draftCopy: "Copier mon texte",
+  draftCopied: "Texte copié.",
+  draftCopyFailed: "La copie n’a pas fonctionné. Le texte est sélectionné : copiez-le avec votre clavier ou le menu de votre téléphone.",
   rule: "Les messages insultants, haineux, sexuels ou frauduleux sont interdits.",
   ruleLink: "Règles d’utilisation",
 } as const;
@@ -60,8 +71,8 @@ export function parseMessageSafety(raw: unknown): MessageSafety | null {
   return raw as MessageSafety;
 }
 /** What may be offered on one message. */
-export function messageOffers(safety: MessageSafety | null, message: { id: string; author_id: string }): { report: boolean; block: boolean; reported: boolean } {
+export function messageOffers(safety: MessageSafety | null, message: { id: string; author_id: string; body?: string | null }): { report: boolean; block: boolean; reported: boolean } {
   const author = safety?.authors.find((a) => a.user_id === message.author_id);
   const reported = Boolean(safety?.reported_messages.includes(message.id));
-  return { report: Boolean(author) && !reported, block: Boolean(author?.can_block), reported };
+  return { report: Boolean(author) && !reported && !messageRemoved(message), block: Boolean(author?.can_block), reported };
 }

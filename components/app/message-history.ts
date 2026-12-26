@@ -6,6 +6,7 @@
 // { messages: Message[] (created_at DESC, id DESC), page: { limit, has_more, next_cursor } }.
 // The cursor is opaque: sent back unchanged, and only for the dossier that produced it.
 import type { Message } from "./types";
+import { messageRemoved } from "../../shared/message-safety";
 
 export const HISTORY_PAGE_SIZE = 25;
 
@@ -18,11 +19,12 @@ export function compareMessages(a: Message, b: Message): number {
 /**
  * Messages of ONE dossier from several sources (workspace preview, history pages), deduplicated
  * by id and in chronological order. Rows of any other dossier are dropped, never mixed in.
+ * The first source wins, except for a message removed by the administration since it was loaded.
  */
 export function mergeMessages(interventionId: string, ...sources: readonly (readonly Message[])[]): Message[] {
   const byId = new Map<string, Message>();
   for (const list of sources)
-    for (const m of list) if (m.intervention_id === interventionId && !byId.has(m.id)) byId.set(m.id, m);
+    for (const m of list) if (m.intervention_id === interventionId && (!byId.has(m.id) || messageRemoved(m))) byId.set(m.id, m);
   return [...byId.values()].sort(compareMessages);
 }
 
