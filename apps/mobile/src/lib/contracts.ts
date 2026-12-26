@@ -70,6 +70,9 @@ export const workspace = z.object({
   organizations: z.array(z.object({id, name: z.string(), owner_id: id, created_at: z.string()})).optional(),
   quotes: z.array(quoteSummary).optional(),
   payments: z.array(payment).optional(),
+  // Facultatifs : une ancienne réponse ou un compteur illisible ne bloque jamais l’espace.
+  messages: z.array(z.object({id, intervention_id: id, author_id: id, created_at: z.string()})).optional().catch(undefined),
+  client_counts: z.object({unread_messages: z.number().int().nonnegative()}).optional().catch(undefined),
   limits: z.object({interventions: z.object({limited: z.boolean()}), quotes: z.object({limited: z.boolean()}).optional(), organizations: z.object({limited: z.boolean()}).optional()}).optional(),
 });
 export const detail = z.object({
@@ -102,6 +105,7 @@ export const success = z.object({success: z.literal(true)});
 export const sent = z.object({message: z.object({id})});
 export const fileSaved = z.object({document: z.object({id})});
 export const link = z.object({url: z.url()});
+export const threadState = z.object({intervention: z.object({status, artisan_id: id.nullish()})});
 export const history = z.object({messages: z.array(message), page: z.object({next_cursor:z.string().nullable()})});
 export const requestFields = z.object({
   category, description: z.string().trim().min(10, 'Décrivez la panne en au moins 10 caractères.').max(4000),
