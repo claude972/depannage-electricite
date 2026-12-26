@@ -82,6 +82,7 @@ import {
   type DeepLink,
   type PaymentServerStatus,
 } from "./app/session";
+import { readPayoutStatusMessage } from "./app/payout-account-status";
 import type { PublicSession, Session } from "./app/session-types";
 import {
   EMPTY_PROFESSIONAL,
@@ -698,7 +699,9 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       })();
     } else if (returnContext.kind === "connect") {
       navigate("profile");
-      setNotice(CONNECT_RETURN_MESSAGE[returnContext.state]);
+      // The state shown after the provider journey is the one the server reads there, never a guess.
+      if (returnContext.state === "returned") void readPayoutStatusMessage().then(setNotice);
+      else setNotice(CONNECT_RETURN_MESSAGE[returnContext.state]);
     }
     setReturnContext(null);
   }, [returnContext, booting, mode, data, navigate, pendingDraft]);

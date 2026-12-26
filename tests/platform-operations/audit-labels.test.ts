@@ -22,3 +22,10 @@ test("p3.o3 / p5.11: a reopened application and the three attribution acts are n
   assert.equal(auditActionLabel("admin_reassigned", null, { change: "unassigned" }).label, "Dossier remis en attente par l’administration");
   assert.equal(auditActionLabel("admin_reassigned", null, {}).label, "Attribution d’artisan modifiée par l’administration");
 });
+
+test("lot paiement : chaque action écrite au journal a son libellé et compte comme sensible", () => {
+  for (const code of ["external_refund_observed", "checkout_recheck_requested", "finance_hold_capture_requested", "stripe_mode_changed"]) {
+    assert.equal(auditActionLabel(code).known, true, code);
+    assert.equal(isSensitiveAction(code), true, code);
+  }
+});

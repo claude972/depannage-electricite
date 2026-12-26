@@ -68,6 +68,11 @@ const SUBJECT_LABELS: Record<string, { kind: NotificationKind; label: string }> 
   warranty_answered: { kind: "warranty_updated", label: "Réponse à une demande de garantie" },
   invoice_issued: { kind: "payment_confirmed", label: "Facture disponible" },
 };
+const PAYMENT_NOTICE_LABELS: Record<string, string> = {
+  payout_account_required: "Compte de versement à terminer",
+  hold_settlement_due: "Règlement à valider",
+  hold_settlement_reminder: "Règlement à valider",
+};
 export function notificationLabel(n: { kind: NotificationKind; payload?: Record<string, unknown> | null }): string {
   const payload = n.payload;
   const decision = applicationDecision(n);
@@ -78,6 +83,8 @@ export function notificationLabel(n: { kind: NotificationKind; payload?: Record<
   if (payload && payload.subject === "quote_not_approved" && n.kind === "approval_decided") return "Devis non approuvé par le client";
   // Team, review, warranty and invoice events share a kind; the subject says which event it is.
   if (payload && typeof payload.subject === "string" && Object.hasOwn(SUBJECT_LABELS, payload.subject) && SUBJECT_LABELS[payload.subject].kind === n.kind) return SUBJECT_LABELS[payload.subject].label;
+  // Payment notices sent by the platform share the stored kind of a reminder the person programmed.
+  if (payload && n.kind === "payment_reminder" && typeof payload.reason === "string" && Object.hasOwn(PAYMENT_NOTICE_LABELS, payload.reason)) return PAYMENT_NOTICE_LABELS[payload.reason];
   return KIND_LABELS[n.kind] ?? "Notification";
 }
 /** Label of a kind in the PREFERENCES list: muting a quote kind also mutes the amendment events

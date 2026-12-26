@@ -6,6 +6,11 @@ import {uuid,validated}from '@/lib/supabase/validation';
 import {PAYMENT_HEADERS}from '@/lib/features/payments/checkout';
 import {platformMfaRefusal,platformWriteError}from '@/lib/features/platform-operations/mfa';
 const unavailable=()=>new ApiError(503,'Le remboursement doit être vérifié. Aucune confirmation bancaire ne peut être donnée.');
+/** Payments without a Checkout ledger: refunded at the provider, never from this application. */
+export const REFUND_UNSUPPORTED:Record<string,string>={
+ card_hold_settlement:'Ce règlement a été encaissé par empreinte de carte : il se rembourse depuis le tableau de bord Stripe. Aucun remboursement n’a été émis ici.',
+ legacy_binding_missing:'Ce paiement ancien n’a pas de liaison enregistrée avec le prestataire : il se rembourse depuis le tableau de bord Stripe. Aucun remboursement n’a été émis ici.',
+};
 const conflict=()=>new ApiError(409,'Ce remboursement nécessite un rapprochement avant toute nouvelle émission.');
 import {refundPolicy}from './policy';
 export {refundPolicy}from './policy';
@@ -36,6 +41,10 @@ export async function executeRefund(request:Request,context:{params:Promise<{id:
  // Authorize before reading availability; configuration failure creates no durable intent.
  const access=await db.rpc('has_platform_scope',{p_scope:'finance_write'});dbError(access.error);if(access.data!==true)throw new ApiError(403,'Accès refusé.');
  const p=refundPolicy(env);if(!p)throw new ApiError(503,'Configuration du remboursement requise. Aucun remboursement n’a été émis.');
+ // A payment the application cannot refund is refused BEFORE any durable execution: a direct call
+ // must not freeze the payment in needs_review (the screen already hides the button).
+ const before=await rpc(db,'read_refund_execution',{p_request:id.toLowerCase()})as{reason?:string}|null;
+ if(before?.reason&&REFUND_UNSUPPORTED[before.reason])throw new ApiError(409,REFUND_UNSUPPORTED[before.reason]);
  const command=input.command_id.toLowerCase();const executionId=await rpc(db,'begin_refund_execution',{p_id:id.toLowerCase(),p_command:command,p_version:input.expected_version});if(executionId!==command)throw unavailable();
  const admin=adminClient(),stripe=stripeClient();let s=await read(admin,executionId,user.id);if(['succeeded','failed','canceled'].includes(s.execution.state))return Response.json(result(s),{headers:PAYMENT_HEADERS});if(s.execution.state==='needs_review')throw conflict();
  if(!s.checkout){await rpc(admin,'bind_refund_execution',{p_id:executionId,p_actor:user.id,p_refund:null,p_state:'needs_review'});throw conflict();}
@@ -56,16 +65,28 @@ export async function executeRefund(request:Request,context:{params:Promise<{id:
  await rpc(admin,'bind_refund_execution',{p_id:executionId,p_actor:user.id,p_refund:refund.id,p_state:'submitted'});
  return Response.json(result(await read(admin,executionId,user.id)),{status:202,headers:PAYMENT_HEADERS});
  }catch(e){return failure(e);}}
-export async function refundExecutionStatus(request:Request,context:{params:Promise<{id:string}>}){try{const{db}=await authenticatedClient(),{id}=await context.params;if(!uuid.safeParse(id).success)throw new ApiError(404,'Demande introuvable.');if(new URL(request.url).searchParams.size)throw new ApiError(422,'Paramètres inattendus.');const r=await rpc(db,'read_refund_execution',{p_request:id});const checked=z.object({request_status:z.enum(['requested','approved','rejected','cancelled','settled']),execution_status:execution.shape.state.nullable(),execution_id:uuid.nullable(),eligible:z.boolean(),reason:z.enum(['read_only','approval_required','reconciliation_required','terminal_execution','payment_unconfirmed','legacy_binding_missing','provider_verification_required','operator_mismatch','revision_changed'])}).strict().safeParse(r);if(!checked.success||(checked.data.execution_id===null)!==(checked.data.execution_status===null))throw unavailable();const configured=refundPolicy(env)!==null;const available=configured&&checked.data.eligible;const reason=!configured?'configuration_required':checked.data.reason;return Response.json({...r,available,reason},{headers:PAYMENT_HEADERS});}catch(e){return failure(e);}}
+export async function refundExecutionStatus(request:Request,context:{params:Promise<{id:string}>}){try{const{db}=await authenticatedClient(),{id}=await context.params;if(!uuid.safeParse(id).success)throw new ApiError(404,'Demande introuvable.');if(new URL(request.url).searchParams.size)throw new ApiError(422,'Paramètres inattendus.');const r=await rpc(db,'read_refund_execution',{p_request:id});const checked=z.object({request_status:z.enum(['requested','approved','rejected','cancelled','settled']),execution_status:execution.shape.state.nullable(),execution_id:uuid.nullable(),eligible:z.boolean(),reason:z.enum(['read_only','approval_required','reconciliation_required','terminal_execution','payment_unconfirmed','card_hold_settlement','legacy_binding_missing','provider_verification_required','operator_mismatch','revision_changed'])}).strict().safeParse(r);if(!checked.success||(checked.data.execution_id===null)!==(checked.data.execution_status===null))throw unavailable();const configured=refundPolicy(env)!==null;const available=configured&&checked.data.eligible;const reason=!configured?'configuration_required':checked.data.reason;return Response.json({...r,available,reason},{headers:PAYMENT_HEADERS});}catch(e){return failure(e);}}
 /** Called only AFTER verified raw-body signature and account/livemode checks. */
 export async function dispatchRefundEvent(event:any,stripe:ReturnType<typeof stripeClient>,admin:Admin,live:boolean){
  const object=event.data?.object;if(!object||object.object!=='refund'||!/^re_[A-Za-z0-9_]{1,240}$/.test(object.id))throw new ApiError(400,'Référence de remboursement invalide.');
- const id=object.metadata?.platform_refund_execution_id;if(!uuid.safeParse(id).success)throw new ApiError(409,'Remboursement non lié à une exécution plateforme.');
+ const id=object.metadata?.platform_refund_execution_id;
+ // A signed refund the platform did not issue (made in the provider dashboard): nothing to apply.
+ // It is kept once for the administrator, then acknowledged so the provider stops resending it.
+ if(id===undefined||id===null){await recordExternalRefund(event,object,admin);return{external:true};}
+ if(!uuid.safeParse(id).success)throw new ApiError(409,'Remboursement non lié à une exécution plateforme.');
  const s=await read(admin,id,null);if(!s.execution.policy||s.execution.policy.livemode!==live)throw conflict();
  // Current provider state, never event.created ordering; signed snapshot alone may be stale.
  const current=checkRefund(await stripe.refunds.retrieve(object.id),s,live);
  // The signed object must name the SAME immutable financial object and internal binding.
  checkRefund({...object,status:current.status},s,live);
  const out=await rpc(admin,'apply_refund_execution_event',{p_id:id,p_event:event.id,p_type:event.type,p_refund:current.id,p_charge:objectId(current.charge),p_intent:objectId(current.payment_intent),p_amount:current.amount,p_currency:current.currency,p_state:current.status,p_live:live});
- if(!out||typeof out!=='object'||(out as any).state==='needs_review')throw conflict();return out;
+ // needs_review is stored and already shown in Finance: an error here would only make the provider resend.
+ if(!out||typeof out!=='object')throw conflict();return out;
+}
+async function recordExternalRefund(event:any,object:any,admin:Admin){
+ if(typeof event.id!=='string'||!/^evt_[A-Za-z0-9_]{1,76}$/.test(event.id))throw new ApiError(400,'Référence de remboursement invalide.');
+ const known=await admin.from('platform_audit').select('id').eq('action','external_refund_observed').eq('target_kind','reconciliation').eq('target_id',event.id).limit(1);dbError(known.error);
+ if(known.data?.length)return;
+ const text=(v:unknown)=>typeof v==='string'?v.slice(0,255):null;
+ const saved=await admin.from('platform_audit').insert({actor_id:null,action:'external_refund_observed',target_kind:'reconciliation',target_id:event.id,details:{refund_id:object.id,charge_id:text(objectId(object.charge)),payment_intent_id:text(objectId(object.payment_intent)),amount_cents:Number.isSafeInteger(object.amount)?object.amount:null,currency:text(object.currency),status:text(object.status),event_type:text(event.type)}});dbError(saved.error);
 }

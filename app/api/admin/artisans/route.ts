@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { authenticatedClient, adminClient, apiError, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
 import { stripeClient } from "@/lib/supabase/stripe";
+import { readPayoutAccount } from "@/lib/features/payments/payout-account";
 import { uuid, validated } from "@/lib/supabase/validation";
 import { applicationBlockers, applicationBlockersText } from "@/shared/artisan-application";
 import { accountLabelsAsAdmin } from "@/lib/features/platform-operations/account-labels";
@@ -40,19 +41,11 @@ async function artisanFile(userId: string) {
   if (!account.data || account.data.role !== "artisan") throw new ApiError(404, "Cet artisan est introuvable.");
   const rows = decisionRows.safeParse(log.data);
   if (!rows.success) throw unavailable();
-  const accountId: string | null = account.data.stripe_account_id ?? null;
   // Same readiness rule as the checkout: the recipient transfer capability must be active.
-  let transfers: "active" | "inactive" | "unknown" | null = null;
-  if (accountId) {
-    try {
-      const remote = await stripeClient().v2.core.accounts.retrieve(accountId, { include: ["configuration.recipient"] });
-      transfers = remote.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status === "active" ? "active" : "inactive";
-    } catch { transfers = "unknown"; }
-  }
   // p5.o3: the history names the administrator who decided.
   const authors = await accountLabelsAsAdmin(admin, rows.data.map(row => row.actor_id));
   return {
-    payment_account: { linked: Boolean(accountId), transfers },
+    payment_account: await readPayoutAccount(account.data.stripe_account_id ?? null, stripeClient),
     decisions: rows.data.map(row => ({ id: row.id, actor_id: row.actor_id, actor_name: (row.actor_id && authors.get(row.actor_id)?.name) || null, decided_at: row.created_at, action: row.payload.application_decision, reason: row.payload.reason ?? null, application_version: row.payload.application_version, ...(row.payload.definitive ? { definitive: true } : {}), ...(row.payload.reopened ? { reopened: true } : {}) })),
   };
 }

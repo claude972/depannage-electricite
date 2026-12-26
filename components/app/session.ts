@@ -367,7 +367,7 @@ export function paymentReturnMessage(
 }
 export const CONNECT_RETURN_MESSAGE: Record<"returned" | "refresh", string> = {
   returned:
-    "Retour depuis Stripe enregistré. Cette interface n’a pas vérifié l’état de votre compte de règlement : Stripe peut encore demander des informations avant d’activer les virements.",
+    "Retour depuis Stripe enregistré. L’état de votre compte de versement s’affiche dans votre profil, sous « Configurer mes règlements Stripe ».",
   refresh:
     "Le lien Stripe a expiré avant la fin du parcours. Relancez la configuration pour obtenir un nouveau lien.",
 };

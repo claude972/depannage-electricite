@@ -74,6 +74,11 @@ export async function reconcileCheckoutLink(
   const raw = await rpc(db, "stripe_checkout_link_context", args);
   if (raw === null) return null;
   const c = contextSchema.parse(raw);
+  // A final link never changes again (SQL guard), and ingestion has already matched the signed
+  // observation against it. Re-reading the chain after a refund or a transfer reversal could only
+  // fail the "nothing refunded" proof below and make the provider resend the event for days.
+  // The strict proof stays for the first link, for awaiting_provider and for the operator relink.
+  if (!("paymentId" in selector) && (c.link_state === "linked" || c.link_state === "needs_review")) return null;
   requireProof(c.checkout_status === "paid" && c.payment_status === "paid" && c.payment_method === "stripe"
     && c.payment_id && c.session_id && c.payment_session_id === c.session_id
     && c.amount_cents === c.payment_total_cents && c.fee_cents !== null && c.fee_cents <= c.amount_cents);
