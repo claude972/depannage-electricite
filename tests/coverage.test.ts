@@ -50,3 +50,13 @@ test("admin publication checks origin, validates codes and reads back the exact 
   assert.equal((await wrong.POST(post(payload))).status, 503);
   assert.equal((await harness(admin, null, "42501").GET(new Request(url))).status, 403);
 });
+
+test("p6.o5: a code outside the announced area (972xx) is refused with its reason and nothing is published", async () => {
+  const h = harness(admin, { version: 2, postal_codes: ["97150", "97200"], replayed: false });
+  const response = await h.POST(post({ action: "publish", expected_version: 1, command_id: commandId, postal_codes: ["97200", "97150"] }));
+  assert.equal(response.status, 422);
+  assert.equal((await response.json()).error, "La zone annoncée au public est « Martinique entière (codes postaux 972xx) ». Le code 97150 n’en fait pas partie : retirez-le avant de publier. Rien n’a été publié.");
+  assert.deepEqual(structuredClone(h.calls), []);
+  const several = await h.POST(post({ action: "publish", expected_version: 1, command_id: commandId, postal_codes: ["75001", "97150", "97200"] }));
+  assert.match((await several.json()).error, /Les codes 75001, 97150 n’en font pas partie : retirez-les avant de publier\./);
+});
