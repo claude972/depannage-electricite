@@ -151,12 +151,12 @@ export function centsToEuros(cents: string): string {
   return `${neg ? "−" : ""}${group(d.slice(0, -2).replace(/^0+(?=\d)/, ""))},${d.slice(-2)} €`;
 }
 export const COPY = {
-  declaredOnly: "Somme des relevés déclarés (factures, relevés de compteur, saisies), entièrement compris dans la période ; ce n’est pas la consommation réelle exhaustive du site (aucun registre de compteurs ni hiérarchie compteur / sous-compteur).",
+  declaredOnly: "Somme des relevés déclarés (factures, relevés de compteur, saisies), entièrement compris dans la période ; un relevé oublié n’est pas compté.",
   missing: "non déclaré / manquant",
   noTotal: "Total non calculable : couverture incomplète.",
   loadFailed: "La consolidation n’a pas pu être vérifiée. Réessayez.",
-  forbidden: "Ce périmètre n’est pas accessible avec vos droits actuels (un site non autorisé fait échouer toute la sélection).",
-  invalid: "Sélection refusée par le serveur : 1 à 50 sites, 366 jours au plus par période, 500 compteurs déclarés au plus.",
+  forbidden: "Ce périmètre n’est pas accessible avec vos droits actuels (vérifiez que chaque site choisi vous est ouvert).",
+  invalid: "Sélection refusée : 1 à 50 sites, 366 jours au plus par période, 500 compteurs déclarés au plus.",
   demo: "En démonstration, aucune consolidation n’est calculée : connectez-vous à votre espace pour consolider les relevés déclarés de vos sites.",
   noSites: "Aucun site dans ce périmètre : la consolidation porte sur des sites explicitement choisis.",
 } as const;

@@ -1,10 +1,10 @@
 // Enterprise site lifecycle — pure model (no React). Consumer of backend 9d23fff (read-only):
-//   GET  /api/sites/:id/settings → { site, can_write }   (can_write is false once archived)
+//   GET  /api/sites/:id/settings → { site, can_write, can_restore }   (can_write is false once archived;
+//                                can_restore: archived site read by the owner of the organisation)
 //   POST /api/sites/:id/settings { command_id, expected_version, action:"save", values }
-//                                | { command_id, expected_version, action:"archive" } → { site }
+//                                | { command_id, expected_version, action:"archive"|"restore" } → { site }
 //   GET  /api/organizations/:id/sites?state=active|archived&after=uuid → { sites, next_after }
-// Schemas copied strictly from lib/features/site-lifecycle/contract.ts. The contract has NO restore
-// action: archiving is one-way from this screen. The whole command is persisted in tab storage
+// Schemas copied strictly from lib/features/site-lifecycle/contract.ts. The whole command is persisted in tab storage
 // (uid|site|expected_version) BEFORE the POST; lost reply / 503 / reload ⇒ the identical command.
 import { z } from "zod";
 
@@ -17,7 +17,8 @@ export type OpeningSlot = { day: number; opens: string; closes: string };
 export type SiteValues = { name: string; address: string; access_notes: string; opening_hours: OpeningSlot[] };
 export type SaveCommand = { command_id: string; expected_version: number; action: "save"; values: SiteValues };
 export type ArchiveCommand = { command_id: string; expected_version: number; action: "archive" };
-export type SiteCommand = SaveCommand | ArchiveCommand;
+export type RestoreCommand = { command_id: string; expected_version: number; action: "restore" };
+export type SiteCommand = SaveCommand | ArchiveCommand | RestoreCommand;
 export type SlApi = {
   settings(siteId: string): Promise<SlResult>;
   command(siteId: string, body: SiteCommand): Promise<SlResult>;
@@ -47,10 +48,11 @@ const siteRecord = siteValues
   .strict();
 export type SiteRecord = z.infer<typeof siteRecord>;
 
-export function parseSettings(body: unknown, siteId: string): { site: SiteRecord; can_write: boolean } | null {
-  const r = z.object({ site: siteRecord, can_write: z.boolean() }).strict().safeParse(body);
+export function parseSettings(body: unknown, siteId: string): { site: SiteRecord; can_write: boolean; can_restore?: boolean } | null {
+  const r = z.object({ site: siteRecord, can_write: z.boolean(), can_restore: z.boolean().optional() }).strict().safeParse(body);
   if (!r.success || r.data.site.id.toLowerCase() !== siteId.toLowerCase()) return null;
   if (r.data.can_write && r.data.site.archived_at !== null) return null;
+  if (r.data.can_restore && r.data.site.archived_at === null) return null;
   return r.data;
 }
 export function parseCommandReply(body: unknown, siteId: string, cmd: SiteCommand): SiteRecord | null {
@@ -147,6 +149,7 @@ export function tabStore(): SlStore {
 const commandSchema = z.discriminatedUnion("action", [
   z.object({ command_id: uuid, expected_version: z.number().int().min(1).max(2147483646), action: z.literal("save"), values: siteValues }).strict(),
   z.object({ command_id: uuid, expected_version: z.number().int().min(1).max(2147483646), action: z.literal("archive") }).strict(),
+  z.object({ command_id: uuid, expected_version: z.number().int().min(1).max(2147483646), action: z.literal("restore") }).strict(),
 ]);
 /** A stored command is reused only if it is a valid command for exactly this version. */
 export function readStored(raw: string | null, expectedVersion: number): SiteCommand | null {
@@ -187,8 +190,11 @@ export const SL_COPY = {
   session: "Session expirée : reconnectez-vous.",
   demo: "Démonstration : les paramètres du site ne sont ni lus ni enregistrés.",
   readOnly: "Lecture seule : vos droits ne permettent pas de modifier ce site.",
-  archived: "Site archivé : il reste consultable en lecture seule. La restauration n’est pas proposée depuis cet écran.",
-  archiveConfirm: "Archiver ce site ? Il passe en lecture seule pour toute l’organisation et la restauration n’est pas disponible depuis cet écran.",
+  archived: "Site archivé : il reste consultable en lecture seule. Seul le propriétaire de l’organisation peut le restaurer.",
+  archivedOwner: "Site archivé : il reste consultable en lecture seule. Vous pouvez le restaurer.",
+  archiveConfirm: "Archiver ce site ? Il passe en lecture seule pour toute l’organisation et ne reçoit plus de demande. Seul le propriétaire de l’organisation pourra le restaurer.",
+  restoreConfirm: "Restaurer ce site ? Il redevient modifiable et peut de nouveau recevoir des demandes. Son budget compte de nouveau dans le tableau de bord.",
+  restoredDone: "Site restauré.",
   saved: "Paramètres enregistrés.",
   archivedDone: "Site archivé.",
   unchanged: "Aucune modification à enregistrer.",
@@ -196,7 +202,7 @@ export const SL_COPY = {
   conflict: "Le site a été modifié entre-temps ou la commande a déjà servi : rien n’est renvoyé automatiquement. Actualisez pour voir la version courante.",
   retry: "Issue inconnue (réponse perdue ou service indisponible). Réessayer renvoie exactement la même commande.",
   resume: "Une modification a été envoyée depuis cet onglet sans réponse confirmée : reprenez l’envoi de la même commande.",
-  invalid: "Modification refusée par le serveur : vérifiez la saisie.",
+  invalid: "Modification refusée : vérifiez la saisie.",
   writeForbidden: "Vos droits ne permettent pas cette modification.",
   noId: "Identifiant de commande impossible à générer sur cet appareil : rien n’est envoyé.",
   noStorage: "La commande ne peut pas être conservée dans cet onglet : rien n’est envoyé (une reprise sûre serait impossible).",
@@ -207,7 +213,7 @@ export const SL_COPY = {
   listDemo: "Démonstration : le portefeuille de sites n’est pas lu.",
   emptyActive: "Aucun site actif dans cette organisation.",
   emptyArchived: "Aucun site archivé.",
-  shown: (n: number) => `${n} site(s) affiché(s).`,
+  shown: (n: number) => (n > 1 ? `${n} sites affichés.` : `${n} site affiché.`),
   more: "D’autres sites existent : affichez la suite.",
 } as const;
 
@@ -216,6 +222,8 @@ export type SettingsState = {
   phase: "loading" | "ready" | "error" | "unavailable" | "demo";
   site: SiteRecord | null;
   canWrite: boolean;
+  /** Archived site read by the owner of the organisation. */
+  canRestore?: boolean;
   error: string;
   busy: boolean;
   pending: SiteCommand | null;
@@ -228,14 +236,16 @@ export const SETTINGS_INITIAL: SettingsState = { phase: "loading", site: null, c
 export function applySettings(s: SettingsState, r: SlResult, siteId: string): SettingsState {
   if (r.status === 200) {
     const p = parseSettings(r.body, siteId);
-    return p ? { ...s, phase: "ready", site: p.site, canWrite: p.can_write, error: "" } : { ...s, phase: "error", error: SL_COPY.loadFailed };
+    return p ? { ...s, phase: "ready", site: p.site, canWrite: p.can_write, canRestore: p.can_restore === true, error: "" } : { ...s, phase: "error", error: SL_COPY.loadFailed };
   }
   if (r.status === 404) return { ...s, phase: "unavailable", site: null, error: SL_COPY.notFound };
   if (r.status === 403) return { ...s, phase: "unavailable", site: null, error: SL_COPY.forbidden };
   if (r.status === 401) return { ...s, phase: "unavailable", site: null, error: SL_COPY.session };
   return { ...s, phase: "error", error: SL_COPY.loadFailed };
 }
-export const canEdit = (demo: boolean, s: SettingsState) => !demo && s.phase === "ready" && s.canWrite && !!s.site && s.site.archived_at === null && !s.pending && !s.conflict && !s.busy;
+const idle = (demo: boolean, s: SettingsState) => !demo && s.phase === "ready" && !s.pending && !s.conflict && !s.busy;
+export const canEdit = (demo: boolean, s: SettingsState) => idle(demo, s) && s.canWrite && !!s.site && s.site.archived_at === null;
+export const canRestore = (demo: boolean, s: SettingsState) => idle(demo, s) && s.canRestore === true && !!s.site && s.site.archived_at !== null;
 
 export function createSettingsController({
   api,
@@ -307,7 +317,7 @@ export function createSettingsController({
         return true;
       }
       if (key) store().remove(key);
-      set({ ...base, pending: null, site, canWrite: base.canWrite && site.archived_at === null, notice: cmd.action === "archive" ? SL_COPY.archivedDone : SL_COPY.saved });
+      set({ ...base, pending: null, site, canWrite: base.canWrite && site.archived_at === null, canRestore: base.canRestore === true && site.archived_at !== null, notice: cmd.action === "archive" ? SL_COPY.archivedDone : cmd.action === "restore" ? SL_COPY.restoredDone : SL_COPY.saved });
       onChanged?.(site);
       await load();
       return true;
@@ -331,9 +341,9 @@ export function createSettingsController({
     set({ ...base, pending: null, writeError: message });
     return true;
   }
-  async function issue(build: (id: string, version: number) => SiteCommand): Promise<boolean> {
+  async function issue(build: (id: string, version: number) => SiteCommand, allowed = canEdit): Promise<boolean> {
     const s = get();
-    if (busy || !canEdit(demo, s) || !s.site) return false;
+    if (busy || !allowed(demo, s) || !s.site) return false;
     const key = keyFor(s.site.settings_version);
     if (!key) {
       set({ ...s, writeError: SL_COPY.session });
@@ -364,9 +374,13 @@ export function createSettingsController({
       }
       return issue((command_id, expected_version) => ({ command_id, expected_version, action: "save", values: out.values }));
     },
-    /** Explicitly confirmed by the panel; one-way (the contract has no restore). */
+    /** Explicitly confirmed by the panel. */
     async archive(): Promise<boolean> {
       return issue((command_id, expected_version) => ({ command_id, expected_version, action: "archive" }));
+    },
+    /** Explicitly confirmed by the panel; the server checks the owner again. */
+    async restore(): Promise<boolean> {
+      return issue((command_id, expected_version) => ({ command_id, expected_version, action: "restore" }), canRestore);
     },
     async retry(): Promise<boolean> {
       const cmd = get().pending;

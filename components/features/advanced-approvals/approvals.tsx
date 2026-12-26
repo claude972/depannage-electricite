@@ -175,7 +175,7 @@ function Policy({ siteId, context, api, store = tabStore, newId = uuid, loadMemb
             <input type="checkbox" checked={f.enabled} onChange={(e) => setForm({ ...f, enabled: e.target.checked })} disabled={locked} />
             Circuit actif
           </label>
-          <label className={styles.label} htmlFor={`${uid}-th`}>Seuil TTC (€), explicite</label>
+          <label className={styles.label} htmlFor={`${uid}-th`}>Seuil TTC (€)</label>
           <input id={`${uid}-th`} className={styles.input} inputMode="decimal" value={f.threshold} onChange={(e) => setForm({ ...f, threshold: e.target.value })} disabled={locked} />
           {f.steps.map((s, i) => (
             <div key={i} className={styles.row} data-ap-step-edit={i}>

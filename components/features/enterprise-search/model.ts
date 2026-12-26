@@ -99,13 +99,12 @@ export const COPY = {
   loading: "Chargement des interventions…",
   failed: "Les interventions n’ont pas pu être chargées. Réessayez.",
   forbidden: "Votre accès à ces interventions n’est plus valide. Reconnectez-vous ou changez d’organisation.",
-  serverNote: "résultats du serveur, tous dossiers du périmètre",
   exporting: "Préparation de l’export…",
   exported: "Export CSV téléchargé.",
   exportChanged: "Le périmètre ou les filtres ont changé pendant la préparation : le fichier n’a pas été enregistré. Relancez l’export.",
   exportTooLarge: "Affinez vos filtres pour exporter au maximum 5 000 interventions.",
   exportFailed: "L’export n’a pas pu être préparé. Réessayez.",
-  exportInvalid: "La réponse du serveur n’est pas un fichier CSV valide : rien n’a été enregistré.",
+  exportInvalid: "Le fichier reçu n’est pas valide : rien n’a été enregistré. Réessayez.",
 } as const;
 
 export type SearchState = {

@@ -393,8 +393,11 @@ export function validateContext(
   sites: { id: string }[],
   activeOrganizationId: string,
   activeSiteId: string,
+  /** Organisations of the previous read: the only one is active without having been chosen. */
+  previousOrganizationIds: string[] = [],
 ): { organizationId: string; siteId: string; organizationDropped: boolean } {
-  const orgOk = !activeOrganizationId || organizations.some((o) => o.id === activeOrganizationId);
+  const shown = activeOrganizationId || (previousOrganizationIds.length === 1 ? previousOrganizationIds[0] : "");
+  const orgOk = !shown || organizations.some((o) => o.id === shown);
   if (!orgOk) return { organizationId: "", siteId: "", organizationDropped: true };
   const siteOk = !activeSiteId || sites.some((s) => s.id === activeSiteId);
   return { organizationId: activeOrganizationId, siteId: siteOk ? activeSiteId : "", organizationDropped: false };

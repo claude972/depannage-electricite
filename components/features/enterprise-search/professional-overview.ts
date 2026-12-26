@@ -69,9 +69,9 @@ export const PRO_COPY = {
   failed: "Chiffre indisponible pour le moment.",
   scope: "Ce périmètre n’est pas accessible.",
   forbidden: "Accès refusé. Reconnectez-vous ou changez d’organisation.",
-  approvals: "Approbations en attente sur le périmètre (demandes, pas les étapes d’approbation avancée)",
-  deadlines: (from: string, to: string) => `Contrôles et maintenances non terminés, du ${dayLabel(from)} au ${dayLabel(to)} (heure de Martinique), hors échéances dépassées`,
-  commitment: (budget: string | null) => `Devis et avenants acceptés, hors paiements et remboursements · ${budget ? `budget de référence des sites : ${budget} (pas un solde disponible)` : "budget de référence des sites non renseigné"}`,
+  approvals: "En attente d’une décision",
+  deadlines: (from: string, to: string) => `Contrôles et maintenances à faire du ${dayLabel(from)} au ${dayLabel(to)}, hors retards`,
+  commitment: (budget: string | null) => `Devis et avenants acceptés · ${budget ? `sur ${budget} de budget de référence` : "budget de référence non renseigné"}`,
 } as const;
 export type ProState = { key: string; phase: "idle" | "loading" | "ready" | "error" | "forbidden"; data: Professional | null; error: string };
 export const PRO_INITIAL: ProState = { key: "", phase: "idle", data: null, error: "" };

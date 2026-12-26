@@ -5,7 +5,7 @@ import floatingNav from "./floating-navigation.module.css";
 // Espace entreprise cliente (rôle "manager") : syndics, restauration, bureaux et ERP pilotant
 // plusieurs sites. Références maîtresses : M66 (shell, tableau), M4 (filtres), V5-C08
 // (approbation), V5-C01 / M50 (fiche de site), M13 / M56 / V5-C05 (tableaux de bord).
-// Tout indicateur est calculé depuis session.data et annonce sa base ("dossiers chargés").
+// Un indicateur calculé depuis session.data dit « sur vos 100 derniers dossiers » quand cette limite est atteinte.
 import {
   Fragment,
   useEffect,
@@ -50,6 +50,7 @@ import {
   SiteForm,
   WarrantyPanel,
 } from "../app/forms";
+import { siteAddressParts } from "../app/site-address";
 import {
   CATEGORIES,
   ROLE_NAMES,
@@ -115,7 +116,7 @@ import { DelegatedPayerCheckout, DelegatedPayerManager } from "../features/deleg
 import { REPORT_COPY, reportQuery, useEnterpriseReport } from "../features/enterprise-reports/use-enterprise-report";
 import { QUOTES_COPY, useRecipientQuote } from "../features/recipient-quotes/use-recipient-quotes";
 import { DECISION_COPY, simplePending as decisionSimplePending, useDecisionContext } from "../features/enterprise-quote-decision/use-decision-context";
-import { APPROVALS_COPY, useApprovalPoint, useApprovalsList, type ApprovalRow as ServerApproval, type StatusFilter as ApprovalFilter } from "../features/enterprise-approvals/use-enterprise-approvals";
+import { APPROVALS_COPY, approvalState, useApprovalPoint, useApprovalsList, type ApprovalRow as ServerApproval, type StatusFilter as ApprovalFilter } from "../features/enterprise-approvals/use-enterprise-approvals";
 import { RECORDS_COPY, useSiteRecords, type DueRow, type JobRow } from "../features/site-records/use-site-records";
 import { SiteComplianceRecords } from "../features/site-records/site-compliance-records";
 import { COUNTS_COPY, ENTERPRISE_SEARCH_COPY, ExportFeedback, PRO_COPY, useEnterpriseSearch, useOverviewCounts, useProfessionalOverview, type EnterpriseSearchFilters } from "../features/enterprise-search/use-enterprise-search";
@@ -174,12 +175,32 @@ const OPEN_STATUSES: Status[] = ["requested", "assigned", "quoted", "accepted", 
 const CANCELLABLE: Status[] = ["requested", "assigned", "quoted"];
 const APPOINTMENT_STATUSES: Status[] = ["assigned", "quoted", "accepted"];
 const PAGE_SIZE = 10;
-const LOADED_NOTE = "Données chargées (100 derniers dossiers)";
-const BASIS = "calculé sur les dossiers chargés";
-const APPROVAL_META: Record<string, { label: string; tone: "amber" | "green" | "red" }> = {
+/** Said only when it matters: the screen holds the latest dossiers and older ones exist. */
+const recentOnly = (session: Pick<Session, "data">) => {
+  const limit = session.data.limits?.interventions;
+  return limit?.limited ? `sur vos ${limit.limit} derniers dossiers` : "";
+};
+/** Pages that hold nothing but an organisation's data (with their title): without an organisation they
+ *  invite to add a first site. The dashboard does the same by itself. */
+const NEEDS_ORGANIZATION: Partial<Record<View, string>> = {
+  requests: "Interventions", new: "Nouvelle demande", approvals: "Devis & approbations", approval: "Devis & approbations",
+  contracts: "Contrats cadres & règles", reports: "Rapports", invoices: "Facturation",
+};
+/** Journal entries of the organisation, in plain words. */
+const AUDIT_LABEL: Record<string, string> = {
+  quote_approved: "Devis approuvé",
+  quote_rejected: "Devis refusé",
+  approval_rule_updated: "Règle d’approbation modifiée",
+  budget_updated: "Budget modifié",
+  contract_saved: "Contrat enregistré",
+  site_record_saved: "Échéance enregistrée",
+  amendment_approved_over_threshold: "Avenant au-dessus du seuil accepté par un approbateur",
+};
+const APPROVAL_META: Record<string, { label: string; tone: "amber" | "green" | "red" | "neutral" }> = {
   pending: { label: "En attente", tone: "amber" },
   approved: { label: "Approuvé", tone: "green" },
   rejected: { label: "Refusé", tone: "red" },
+  closed: { label: "Sans suite", tone: "neutral" },
 };
 const COMPLIANCE_STATUS: Record<string, string> = {
   pending: "À traiter",
@@ -235,13 +256,15 @@ const fullAddress = (i: Pick<Intervention, "address" | "postal_code" | "city">) 
     ? i.address
     : [i.address, tail].filter(Boolean).join(", ");
 };
+/** Amount for a French spreadsheet: decimal comma, no unit. */
+const csvEuros = (cents: number) => (cents / 100).toFixed(2).replace(".", ",");
 const percent = (value: number) => `${value.toFixed(1).replace(".", ",")} %`;
 const approvalMeta = (status: string) =>
   APPROVAL_META[status] || { label: status, tone: "amber" as const };
 const paymentMeta = (status: string) =>
   PAYMENT_META[status] || { label: status, tone: "amber" as const };
 const urgencyTag = (i: Intervention) =>
-  i.urgency === "urgent" ? <Tag tone="amber">Urgent</Tag> : <Tag>Planifiée</Tag>;
+  i.urgency === "urgent" ? <Tag tone="amber">Urgent</Tag> : <Tag>Non urgent</Tag>;
 
 type Scope = {
   sites: Site[];
@@ -432,10 +455,12 @@ export function EnterpriseSpace({ session }: { session: Session }) {
     const me = siteAccess?.members.find((m) => m.user_id === session.profileId);
     return me ? { scope: me.scope, grants: me.grants } : null;
   }, [siteAccess, session.profileId]);
-  const authority = useMemo(
-    () => enterpriseAuthority(session.membershipRole, ownScope),
-    [session.membershipRole, ownScope],
-  );
+  // A new professional account belongs to no organisation yet: its first site creates one.
+  const noOrganization = !demo && !session.loading && data.organizations.length === 0;
+  const authority = useMemo(() => {
+    const value = enterpriseAuthority(session.membershipRole, ownScope);
+    return noOrganization ? { ...value, readOnlyReason: "Ajoutez d’abord un site : il crée votre organisation." } : value;
+  }, [session.membershipRole, ownScope, noOrganization]);
   const canCreateRequest =
     authority.canWriteOrganization || orgCtx.sites.some((s) => authority.canWriteSite(s.id));
 
@@ -476,6 +501,8 @@ export function EnterpriseSpace({ session }: { session: Session }) {
   function renderView(): ReactNode {
     if (session.loading) return <Loader label="Chargement de votre espace…" />;
     if (ctx.needsChoice) return <OrganizationChoice c={c} organizations={data.organizations} />;
+    const firstSiteTitle = noOrganization ? NEEDS_ORGANIZATION[view] : undefined;
+    if (firstSiteTitle) return <FirstSiteInvite c={c} title={firstSiteTitle} />;
     const body = (() => {
       switch (view) {
         case "overview":
@@ -558,7 +585,7 @@ export function EnterpriseSpace({ session }: { session: Session }) {
     })();
     return (
       <>
-        <ContextBar c={c} organizations={data.organizations} sites={ctx.sites} siteId={ctx.siteId} />
+        {!noOrganization && <ContextBar c={c} organizations={data.organizations} sites={ctx.sites} siteId={ctx.siteId} />}
         {body}
       </>
     );
@@ -754,14 +781,14 @@ function HelpContent({ onSupport }: { onSupport: () => void }) {
     <>
     <ul>
       <li>Choisissez l’organisation puis, si besoin, un site : toutes les listes, indicateurs et exports suivent ce périmètre.</li>
-      <li>Les indicateurs sont calculés sur les dossiers chargés (100 derniers) ; le rapport CSV du serveur fait foi.</li>
+      <li>Les indicateurs portent sur vos 100 derniers dossiers ; pour un total complet, utilisez le rapport CSV.</li>
       <li>Un devis soumis à une règle d’approbation doit être approuvé depuis « Devis & approbations » avant d’être accepté.</li>
       <li>Le règlement sur la plateforme est réservé au demandeur du dossier ou au membre que le propriétaire de l’organisation désigne explicitement comme payeur de ce dossier.</li>
-      <li>Les fonctions absentes (factures, invitations, équipements, SLA…) sont signalées avec leur bloqueur plutôt que simulées.</li>
+      <li>Factures, contrats, équipements et délais se consultent depuis le menu et la fiche de chaque site.</li>
     </ul>
     <p className={styles.description} style={{ marginTop: 12 }}>
       Une question que ces repères ne couvrent pas ? Écrivez à l’équipe de la plateforme : les réponses
-      apparaissent dans cet espace, sans appel ni email, et aucun délai n’est garanti.
+      apparaissent dans cet espace, sans appel ni e-mail, et aucun délai n’est garanti.
     </p>
     <div className={styles.actions}>
       <button type="button" className="button outline" onClick={onSupport}>
@@ -781,6 +808,30 @@ function ReadOnlyNote({ reason, compact = false }: { reason: string | null; comp
       <span>{reason || "Vos droits ne permettent pas cette action sur ce périmètre."}</span>
     </p>
   );
+}
+
+/** The one thing to do on every page of an account that has no organisation yet. */
+function FirstSiteInvite({ c, title }: { c: Ctx; title: string }) {
+  return (
+    <>
+      <PageTitle title={title} subtitle="Votre espace professionnel est prêt" />
+      <Empty icon="building" title="Ajoutez votre premier site">
+        Il crée votre organisation et vous en fait le propriétaire. Vos demandes, budgets et échéances apparaîtront ensuite ici.
+      </Empty>
+      <button type="button" className="button primary" onClick={() => c.go("sites")} data-first-site="">
+        Ajouter un premier site
+      </button>
+    </>
+  );
+}
+
+/** The server refused a page of the active organisation: the workspace is read again, which clears the
+ *  organisation (and says so) when the member no longer belongs to it. Once per refusal. */
+function useAccessLost(session: Pick<Session, "mode" | "refresh">, refused: boolean) {
+  useEffect(() => {
+    if (refused && session.mode === "live") void session.refresh();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [refused]);
 }
 
 // ---- Contexte organisation / site -------------------------------------------------------
@@ -928,6 +979,7 @@ function useInterventionList(c: Ctx) {
       }
     : null;
   const remote = useEnterpriseSearch({ enabled: live, context: c.session.mutationContext, filters: serverFilters, page: reconciled.reset ? 1 : page });
+  useAccessLost(c.session, remote.state.phase === "forbidden");
   const local = filterInterventions(scope.interventions, effective, (i) =>
     [siteName(i.site_id), i.description, shortId(i.id), fullAddress(i), category(i.category).label].join(" "),
   );
@@ -956,7 +1008,7 @@ function useInterventionList(c: Ctx) {
       error: r.error,
       retry: remote.retry,
       refresh: remote.refresh,
-      footNote: ENTERPRISE_SEARCH_COPY.serverNote,
+      footNote: "",
       exportBusy: r.exporting,
       exportNotice: r.exportNotice,
       exportError: r.exportError,
@@ -978,7 +1030,7 @@ function useInterventionList(c: Ctx) {
     error: "",
     retry: () => {},
     refresh: () => false,
-    footNote: LOADED_NOTE.toLowerCase(),
+    footNote: "",
     exportBusy: false,
     exportNotice: "",
     exportError: "",
@@ -989,15 +1041,15 @@ function useInterventionList(c: Ctx) {
       download(
         "interventions.csv",
         csv([
-          ["Référence", "Site", "Type", "Statut", "Adresse", "Estimation min (EUR)", "Estimation max (EUR)", "Date"],
+          ["Référence", "Site", "Type", "Statut", "Adresse", "Estimation min (€)", "Estimation max (€)", "Date"],
           ...local.map((i) => [
             shortId(i.id),
             siteName(i.site_id) || "Hors site",
             category(i.category).label,
             STATUS[i.status],
             fullAddress(i),
-            (i.estimate_min_cents / 100).toFixed(2),
-            (i.estimate_max_cents / 100).toFixed(2),
+            csvEuros(i.estimate_min_cents),
+            csvEuros(i.estimate_max_cents),
             dateTime(i.created_at),
           ]),
         ]),
@@ -1214,7 +1266,7 @@ function InterventionsTable({
                     </td>
                     <td className={styles.cellType}>
                       <span>{category(i.category).label}</span>
-                      {i.urgency === "urgent" ? <Tag tone="amber">Urgent</Tag> : <Tag>Planifiée</Tag>}
+                      {i.urgency === "urgent" ? <Tag tone="amber">Urgent</Tag> : <Tag>Non urgent</Tag>}
                     </td>
                     <td className={styles.cellArtisan}>
                       {i.assigned ? "Artisan attribué" : <span className={styles.muted}>{i.status === "cancelled" ? "Aucun artisan" : "Recherche en cours"}</span>}
@@ -1246,7 +1298,7 @@ function InterventionsTable({
           </ScrollableTable>
           <div className={styles.tableFoot}>
             <span>
-              {count} · {list.footNote}
+              {[count, list.footNote].filter(Boolean).join(" · ")}
             </span>
             {pages > 1 && (
               <nav className={styles.pagination} aria-label="Pagination des interventions">
@@ -1357,22 +1409,12 @@ export function OverviewView({ c }: { c: Ctx }) {
     .slice(0, 6);
   // A new professional account has no organisation yet: nothing to count, one thing to do.
   if (!c.demo && !c.organization)
-    return (
-      <>
-        <PageTitle title="Tableau de bord" subtitle="Votre espace professionnel est prêt" />
-        <Empty icon="building" title="Ajoutez votre premier site">
-          Il crée votre organisation et vous en fait le propriétaire. Vos demandes, budgets et échéances apparaîtront ensuite ici.
-        </Empty>
-        <button type="button" className="button primary" onClick={() => c.go("sites")} data-first-site="">
-          Ajouter un premier site
-        </button>
-      </>
-    );
+    return <FirstSiteInvite c={c} title="Tableau de bord" />;
   return (
     <>
       <PageTitle
         title="Tableau de bord"
-        subtitle={overviewSubtitle(professionalState, c.organization?.name || "Organisation", LOADED_NOTE)}
+        subtitle={overviewSubtitle(professionalState, c.organization?.name || "Organisation")}
         action={
           c.canCreateRequest ? (
             <button type="button" className="button primary" onClick={() => c.go("new")}>
@@ -1396,14 +1438,14 @@ export function OverviewView({ c }: { c: Ctx }) {
           tone="amber"
           label="Devis à approuver"
           value={c.demo ? figures.approvalsPending ?? placeholder : proData ? proData.counts.approvals_pending : proPending}
-          note={c.demo ? (loaded ? "Approbations en attente parmi les données chargées" : "Données professionnelles non chiffrables") : proData ? PRO_COPY.approvals : proState}
+          note={c.demo ? (loaded ? "En attente d’une décision" : "Chiffre indisponible pour le moment") : proData ? PRO_COPY.approvals : proState}
         />
         <Stat
           icon="calendar"
           tone="violet"
           label="Échéances à 30 jours"
           value={c.demo ? figures.deadlines30 ?? placeholder : proData ? proData.counts.deadlines30 : proPending}
-          note={c.demo ? (loaded ? "Contrôles et maintenances enregistrés, non terminés, parmi les données chargées" : "Données professionnelles non chiffrables") : proData ? PRO_COPY.deadlines(proData.window.from, proData.window.to) : proState}
+          note={c.demo ? (loaded ? "Contrôles et maintenances à faire" : "Chiffre indisponible pour le moment") : proData ? PRO_COPY.deadlines(proData.window.from, proData.window.to) : proState}
         />
         <Stat
           icon="euro"
@@ -1416,10 +1458,10 @@ export function OverviewView({ c }: { c: Ctx }) {
                 ? PRO_COPY.commitment(proData.amounts.reference_budget_cents > 0 ? money(proData.amounts.reference_budget_cents) : null)
                 : proState
               : !loaded
-                ? "Données professionnelles non chiffrables"
+                ? "Chiffre indisponible pour le moment"
                 : budget > 0
-                  ? `sur ${money(budget)} de budget de référence · ${BASIS}`
-                  : `Aucun budget de référence · ${BASIS}`
+                  ? `sur ${money(budget)} de budget de référence`
+                  : "Aucun budget de référence"
           }
         />
         <Stat icon="building" tone="green" label="Sites suivis" value={c.activeSite ? 1 : scope.sites.filter((s) => !s.archived_at).length} note={c.activeSite ? "Site filtré" : "Organisation active"} />
@@ -1435,10 +1477,12 @@ export function OverviewView({ c }: { c: Ctx }) {
         </div>
       )}
       {!c.demo && (
-        <button type="button" className="button outline" onClick={refreshAll} data-overview-refresh="">
-          <Icon name="refresh" size={16} />
-          Actualiser
-        </button>
+        <div className={styles.overviewRefresh}>
+          <button type="button" className="button outline" onClick={refreshAll} data-overview-refresh="">
+            <Icon name="refresh" size={16} />
+            Actualiser
+          </button>
+        </div>
       )}
       <InterventionFiltersCard c={c} list={list} />
       <InterventionsTable
@@ -1458,7 +1502,7 @@ export function OverviewView({ c }: { c: Ctx }) {
           <div className={styles.panelTitle}>
             <div>
               <h2 id="site-budgets-title">Budget par site</h2>
-              <p>Devis acceptés rapportés au budget de référence de chaque site · {BASIS}</p>
+              <p>{["Devis acceptés rapportés au budget de référence de chaque site", recentOnly(c.session)].filter(Boolean).join(", ")}</p>
             </div>
             <button type="button" className={styles.textLink} onClick={() => c.go("sites")}>
               Sites & contrats
@@ -1536,7 +1580,7 @@ function ApprovalRow({ c, approval }: { c: Ctx; approval: Approval }) {
       onClick={() => c.go("approval", approval.id)}
     >
       <section>
-        <strong>{quote ? money(quote.total_cents) : "Montant non chargé"}</strong>
+        <strong>{quote ? money(quote.total_cents) : "Montant indisponible"}</strong>
         <small>
           {site?.name || "Site de l’intervention"} · {quoteRef(approval.quote_id)}
           {approval.created_at ? ` · ${date(approval.created_at)}` : ""}
@@ -1550,7 +1594,7 @@ function ApprovalRow({ c, approval }: { c: Ctx; approval: Approval }) {
 
 /** Server row (live): amount, site and dates come from the approval read itself, never from the cache. */
 function ServerApprovalRow({ c, approval }: { c: Ctx; approval: ServerApproval }) {
-  const meta = approvalMeta(approval.status);
+  const meta = approvalMeta(approvalState(approval));
   return (
     <button type="button" className={cx(styles.listRow, styles.listRowButton)} onClick={() => c.go("approval", approval.id)} data-approval={approval.id}>
       <section>
@@ -1623,6 +1667,8 @@ export function RequestsView({ c }: { c: Ctx }) {
   );
 }
 
+/** Street, postal code and city of a site, as far as its single address line tells them apart. */
+const sitePlace = (address: string) => siteAddressParts(address) ?? { address, postal_code: "", city: "" };
 const isRequestCategory = (value: string): value is Category => CATEGORIES.some((cat) => cat.id === value);
 
 const SITE_UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -1662,8 +1708,7 @@ function NewRequestView({ c, siteId: routeSiteId, initialCategory = "panel" }: {
     <>
       {site && (
         <p className={styles.note}>
-          Demande rattachée au site <strong>{site.name}</strong>. L’adresse est préremplie ; complétez le
-          code postal et la ville.
+          Demande rattachée au site <strong>{site.name}</strong>. Son adresse est préremplie : vous pouvez la modifier.
         </p>
       )}
       <RequestForm
@@ -1677,9 +1722,7 @@ function NewRequestView({ c, siteId: routeSiteId, initialCategory = "panel" }: {
             ? {
                 category: "panel",
                 description: "",
-                address: site.address,
-                postal_code: "",
-                city: "",
+                ...sitePlace(site.address),
                 urgency: "scheduled",
                 site_id: site.id,
               }
@@ -1742,12 +1785,11 @@ function DirectNewRequest({ c, siteId, initialCategory }: { c: Ctx; siteId: stri
         return (
           <div data-direct-request="form">
             <p className={styles.note}>
-              Demande rattachée au site <strong>{site.name}</strong>. L’adresse est préremplie ; complétez le
-              code postal et la ville.
+              Demande rattachée au site <strong>{site.name}</strong>. Son adresse est préremplie : vous pouvez la modifier.
             </p>
             <RequestForm
               initialCategory={initialCategory}
-              initialValues={session.keptRequest?.site_id === site.id ? session.keptRequest : { category: initialCategory, description: "", address: site.address, postal_code: "", city: "", urgency: "scheduled", site_id: site.id }}
+              initialValues={session.keptRequest?.site_id === site.id ? session.keptRequest : { category: initialCategory, description: "", ...sitePlace(site.address), urgency: "scheduled", site_id: site.id }}
               onRecapDraft={session.keepRequest}
               sites={[only]}
               siteRequired
@@ -1829,7 +1871,7 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
               demo={demo}
               role={session.role}
               context={session.mutationContext}
-              ownerId={presence.detail.intervention.client_id}
+              canManage={c.authority.canWriteSite(presence.detail.intervention.site_id)}
             />
           )}
         </>
@@ -1850,7 +1892,7 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
       <Empty
         level={1}
         icon="search"
-        title={presence.openAnyway ? "Dossier absent des interventions chargées" : "Dossier introuvable sur ce périmètre"}
+        title={presence.openAnyway ? "Dossier plus ancien" : "Dossier introuvable sur ce périmètre"}
         action={
           <>
             <button type="button" className="button outline" onClick={() => c.go("requests")}>
@@ -1865,8 +1907,8 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
         }
       >
         {presence.openAnyway
-          ? "Ce dossier n’apparaît pas parmi les interventions chargées. Vous pouvez essayer de l’ouvrir directement."
-          : "Le dossier n’appartient pas à l’organisation active ou n’est pas parmi les dossiers chargés."}
+          ? "Ce dossier ne fait pas partie des plus récents. Vous pouvez l’ouvrir directement."
+          : "Ce dossier n’appartient pas à l’organisation active, ou vous n’y avez pas accès."}
       </Empty>
     );
 
@@ -1895,7 +1937,7 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
   const artisan = ops?.participants.find((p) => p.role === "artisan");
   // Chronology derived from what this view already holds (no extra loading).
   const timelineApproval =
-    (acceptedQuote && session.professional.approvals.find((a) => a.quote_id === acceptedQuote.id)) || approval || null;
+    (acceptedQuote && session.professional.approvals.find((a) => a.quote_id === acceptedQuote.id)) || (approval?.status === "closed" ? null : approval) || null;
   // ENT-12: when an ordered approval exists for the displayed quote, the timeline shows the server state.
   const advancedApproval = advancedTimelineApproval(advanced);
   const timeline = buildTimeline({
@@ -1910,6 +1952,9 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
   const isPayer = Boolean(intervention.client_id) && session.profileId === intervention.client_id;
   // Actions opérationnelles (devis, créneau, annulation) : écriture sur le site du dossier.
   const canOperate = c.authority.canWriteSite(intervention.site_id);
+  // Same rule as the server: once the quote is accepted, only until the artisan has left.
+  const canCancel = CANCELLABLE.includes(intervention.status) ||
+    (!demo && intervention.status === "accepted" && !opsLoading && (ops?.travel_stage || intervention.travel_stage || "planned") === "planned");
   const cat = category(intervention.category);
 
   async function reject(e: FormEvent<HTMLFormElement>) {
@@ -1979,7 +2024,7 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
                   {artisan
                     ? `${artisan.full_name}${artisan.phone ? ` · ${artisan.phone}` : ""}`
                     : intervention.artisan_id
-                      ? "Attribué (coordonnées non chargées)"
+                      ? "Attribué"
                       : "En attente d’attribution"}
                 </strong>
               </div>
@@ -2108,7 +2153,7 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
                     <span>{money(displayed.total_cents)}</span>
                   </div>
                 </div>
-                {approval && (
+                {approval && approval.status !== "closed" && (
                   <div className={cx("inline-note")}>
                     <Icon name="shield" />
                     <p>
@@ -2181,6 +2226,23 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
             )}
           </section>
 
+          {/* Amendments are proposed after acceptance: the approver reads and decides them here. */}
+          {acceptedQuote && ["accepted", "in_progress"].includes(intervention.status) && (
+            <QuoteDocumentsAnchor
+              session={session}
+              variant="enterprise"
+              target={{ quoteId: acceptedQuote.id }}
+              authority={
+                canOperate
+                  ? { canWrite: true }
+                  : { canWrite: false, reason: c.authority.readOnlyReason || "Vos droits d’écriture ne couvrent pas le site de ce dossier." }
+              }
+              organizationId={c.organization?.id}
+              siteId={intervention.site_id || undefined}
+              poll
+            />
+          )}
+
           <AppointmentPanel
             c={c}
             intervention={intervention}
@@ -2229,18 +2291,18 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
 
           {intervention.status === "paid" && (
             <>
-              {/* Only the requester of the dossier may post the review (server rule of submit_review:
-                  client_id = signed-in user). A read-only member or a delegated payer sees no form. */}
+              {/* Whoever manages the dossier may post the review and ask for a follow-up (server rule:
+                  owns_intervention). A read-only member sees no form. */}
               <ReviewForm
                 existing={review}
-                enabled={!demo ? intervention.client_id === session.profileId : true}
-                own={demo || intervention.client_id === session.profileId}
+                enabled={demo || canOperate}
+                own={demo || (review?.author_id ? review.author_id === session.profileId : intervention.client_id === session.profileId)}
                 busy={session.busy}
                 onSubmit={async (values) => {
                   await session.submitReview(id, values);
                 }}
               />
-              <WarrantyPanel interventionId={id} demo={demo} role={session.role} context={session.mutationContext} ownerId={intervention.client_id} />
+              <WarrantyPanel interventionId={id} demo={demo} role={session.role} context={session.mutationContext} canManage={canOperate} />
             </>
           )}
           <UploadQueuePanel session={session} interventionId={id} />
@@ -2266,7 +2328,7 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
               <>
                 {acceptedQuote.accepted_total_cents !== undefined ? (
                   <div className={styles.keyValue}>
-                    <span>Devis et avenants acceptés (calcul serveur)</span>
+                    <span>Devis et avenants acceptés</span>
                     <strong>{money(acceptedQuote.accepted_total_cents)}</strong>
                   </div>
                 ) : (
@@ -2282,7 +2344,7 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
                 )}
                 {payment?.status === "failed" && payment.failure_code !== "expired" && (
                   <p className={cx("alert error")} role="alert">
-                    Le dernier paiement n’a pas abouti selon Stripe. Le règlement reste à effectuer ; vérifiez auprès de votre banque avant de recommencer.
+                    Le dernier paiement n’a pas abouti. Le règlement reste à effectuer ; vérifiez auprès de votre banque avant de recommencer.
                   </p>
                 )}
                 {demo ? (
@@ -2368,10 +2430,10 @@ export function DossierView({ c, id, initialQuoteId }: { c: Ctx; id: string; ini
             </button>
           </section>
 
-          {CANCELLABLE.includes(intervention.status) && (
+          {canCancel && (
             <section className="panel" aria-labelledby="dossier-cancel">
               <h2 id="dossier-cancel">Annulation</h2>
-              <p className={styles.note}>Possible tant que le devis n’est pas accepté.</p>
+              <p className={styles.note}>{demo ? "Possible tant que le devis n’est pas accepté." : "Possible tant que l’artisan n’est pas en route."}</p>
               {canOperate ? (
                 <ConfirmAction
                   label="Annuler la demande"
@@ -2568,6 +2630,7 @@ function ProfessionalBlock({ c, initialTab = "approvals", initialSite }: { c: Ct
       onSave={session.professionalCommand}
       canWriteOrganization={c.authority.canWriteOrganization}
       canWriteSite={c.authority.canWriteSite}
+      canDecide={(siteId) => demo || c.authority.role === "owner" || c.scope.rules.find((r) => r.site_id === siteId)?.required_role !== "owner"}
       readOnlyReason={c.authority.readOnlyReason}
     />
   );
@@ -2584,11 +2647,37 @@ function SitesView({ c }: { c: Ctx }) {
   // (il reste consultable depuis « Sites archivés » du portefeuille ci-dessous).
   const activeSites = scope.sites.filter((s) => !s.archived_at);
   const noOrganization = !session.loading && !c.organization && session.data.organizations.length === 0;
+  const recentNote = recentOnly(session);
+  // ENT-01: without any organisation the first site creates it (server: create_site without
+  // organization_id); the membership-based authority cannot apply yet. It is then the only thing to
+  // do here: the form comes first, open and focused.
+  const siteForm = (
+    <SiteForm
+      busy={session.busy}
+      firstSite={noOrganization}
+      onSubmit={async (values) => {
+        await session.createSite({
+          ...values,
+          organization_id: c.organization?.id || undefined,
+        });
+      }}
+    />
+  );
+  if (noOrganization)
+    return (
+      <>
+        <PageTitle title="Sites & contrats" subtitle="Ajoutez votre premier site pour commencer." />
+        <p className="inline-note" role="note">
+          Vous n’avez pas encore d’organisation : l’enregistrement de votre premier site la crée et vous en fait le propriétaire.
+        </p>
+        {siteForm}
+      </>
+    );
   return (
     <>
       <PageTitle
         title="Sites & contrats"
-        subtitle={`Vos sites, leurs interventions en cours et le budget engagé (${BASIS}).`}
+        subtitle={`Vos sites, leurs interventions en cours et le budget engagé${recentNote ? `, ${recentNote}` : ""}.`}
         action={
           <div className={styles.titleActions}>
             <button type="button" className="button outline" onClick={() => c.go("contracts")}>
@@ -2626,18 +2715,14 @@ function SitesView({ c }: { c: Ctx }) {
             <ScrollableTable label="Sites — tableau à défilement horizontal">
               <table className={cx(styles.table, styles.sitesTable)}>
                 <caption className="sr-only">
-                  Sites de l’organisation active ; interventions, budget et alertes {BASIS}
+                  Sites de l’organisation active : interventions, budget et alertes
                 </caption>
                 <thead>
                   <tr>
                     <th scope="col">Site</th>
                     <th scope="col">Interventions en cours</th>
                     <th scope="col">Budget engagé</th>
-                    <th scope="col">Montant</th>
-                    <th scope="col">
-                      Alertes
-                      <span className={styles.thHint}>parmi les données chargées</span>
-                    </th>
+                    <th scope="col">Alertes</th>
                     <th scope="col">
                       <span className="sr-only">Actions</span>
                     </th>
@@ -2703,10 +2788,9 @@ function SitesView({ c }: { c: Ctx }) {
                           ) : (
                             <span className={styles.muted}>Pas de budget de référence</span>
                           )}
-                        </td>
-                        <td className={styles.cellAmount}>
-                          <strong>{money(f.committed)}</strong>
-                          <small>{f.budget > 0 ? `sur ${money(f.budget)}` : "devis acceptés"}</small>
+                          <span className={styles.budgetAmount}>
+                            <strong>{money(f.committed)}</strong> {f.budget > 0 ? `sur ${money(f.budget)}` : "de devis acceptés"}
+                          </span>
                         </td>
                         <td className={styles.cellAlerts}>
                           {alerts.kind === "alerts" ? (
@@ -2714,11 +2798,7 @@ function SitesView({ c }: { c: Ctx }) {
                               {alerts.parts.join(", ")}
                             </span>
                           ) : alerts.kind === "none" ? (
-                            <span className={styles.muted}>
-                              Aucune
-                              {/* Visible sur mobile (en-tête de colonne masqué), lu partout. */}
-                              <span className={styles.alertQualifier}> parmi les données chargées</span>
-                            </span>
+                            <span className={styles.muted}>Aucune<span className={styles.alertQualifier}> alerte</span></span>
                           ) : alerts.kind === "checking" ? (
                             <span className={styles.muted}>Vérification…</span>
                           ) : (
@@ -2754,7 +2834,7 @@ function SitesView({ c }: { c: Ctx }) {
         ) : (
           <div className="panel">
             <Empty icon="building" title="Aucun site sur ce périmètre">
-              {c.authority.canWriteOrganization || noOrganization
+              {c.authority.canWriteOrganization
                 ? "Ajoutez un premier site pour rattacher vos demandes, budgets et règles d’approbation."
                 : "Aucun site ne vous est accessible sur ce périmètre."}
             </Empty>
@@ -2816,7 +2896,7 @@ function SitesView({ c }: { c: Ctx }) {
                         </td>
                         <td className={styles.cellPriority}>
                           <span className={i.urgency === "urgent" ? styles.priorityUrgent : styles.priorityPlanned}>
-                            {i.urgency === "urgent" ? "Urgent" : "Planifiée"}
+                            {i.urgency === "urgent" ? "Urgent" : "Non urgent"}
                           </span>
                         </td>
                       </tr>
@@ -2833,24 +2913,8 @@ function SitesView({ c }: { c: Ctx }) {
         </section>
       )}
 
-      {/* ENT-01: without any organisation the first site creates it (server: create_site without
-          organization_id); the membership-based authority cannot apply yet. */}
-      {noOrganization && (
-        <p className="inline-note" role="note">
-          Vous n’avez pas encore d’organisation : l’enregistrement de votre premier site la crée et vous en fait le propriétaire.
-        </p>
-      )}
-      {c.authority.canWriteOrganization || noOrganization ? (
-        <SiteForm
-          busy={session.busy}
-          firstSite={noOrganization}
-          onSubmit={async (values) => {
-            await session.createSite({
-              ...values,
-              organization_id: c.organization?.id || undefined,
-            });
-          }}
-        />
+      {c.authority.canWriteOrganization ? (
+        siteForm
       ) : (
         <section className="panel" aria-labelledby="site-add-readonly">
           <h2 id="site-add-readonly">Ajouter un site</h2>
@@ -3064,7 +3128,7 @@ export function SiteSheet({ c, id }: { c: Ctx; id: string }) {
         <div className={styles.tile}>
           <span>Engagé (devis acceptés)</span>
           <strong>{money(f.committed)}</strong>
-          <small>{BASIS}</small>
+          {recentOnly(session) && <small>{recentOnly(session)}</small>}
         </div>
         <div className={styles.tile}>
           <span>Restant</span>
@@ -3080,7 +3144,7 @@ export function SiteSheet({ c, id }: { c: Ctx; id: string }) {
         <div className={styles.tile}>
           <span>Interventions en cours</span>
           <strong>{f.open}</strong>
-          <small>{f.count} dossier{f.count > 1 ? "s" : ""} chargé{f.count > 1 ? "s" : ""}</small>
+          <small>{f.count} dossier{f.count > 1 ? "s" : ""}</small>
         </div>
         <div className={styles.tile} data-site-next-due={live ? upcoming.state.phase : "demo"}>
           <span>Prochaine échéance</span>
@@ -3156,7 +3220,7 @@ export function SiteSheet({ c, id }: { c: Ctx; id: string }) {
             ))
           ) : (
             <p className={styles.muted}>
-              {tab === "open" ? "Aucune intervention en cours sur ce site." : "Aucune intervention passée chargée pour ce site."}
+              {tab === "open" ? "Aucune intervention en cours sur ce site." : "Aucune intervention passée pour ce site."}
             </p>
           )}
         </section>
@@ -3196,7 +3260,7 @@ export function SiteSheet({ c, id }: { c: Ctx; id: string }) {
             <span>Engagé non réglé</span>
             <strong>{money(f.committed - f.paid)}</strong>
           </div>
-          <p className={styles.note}>Montants TTC {BASIS}. Le rapport CSV du serveur fait foi.</p>
+          <p className={styles.note}>Montants TTC{recentOnly(session) ? `, ${recentOnly(session)}. Le total complet est dans « Rapports »` : ""}.</p>
           {canWrite ? (
             <BudgetEditor
               budgetCents={f.budget}
@@ -3696,7 +3760,7 @@ function DirectSiteSheet({ c, id }: { c: Ctx; id: string }) {
                     reason={
                       archived
                         ? "Site archivé : ses paramètres et son historique restent consultables. Ce site ne reçoit plus de nouvelle demande."
-                        : "Site absent des données chargées : seules ses informations serveur sont affichées ici."
+                        : "Vos droits ne permettent pas de créer une demande pour ce site."
                     }
                   />
                 )}
@@ -3706,7 +3770,7 @@ function DirectSiteSheet({ c, id }: { c: Ctx; id: string }) {
               {/* Live: mounted only here, i.e. after SiteDirectLoader proved the organization and the site. */}
               {session.mode === "demo" ? (
                 <section className="panel" aria-labelledby="site-direct-interventions">
-                  <h2 id="site-direct-interventions">Interventions chargées</h2>
+                  <h2 id="site-direct-interventions">Interventions</h2>
                   {session.data.interventions.some((i) => i.site_id === site.id) ? (
                     byDateDesc(session.data.interventions.filter((i) => i.site_id === site.id)).map((i) => (
                       <button key={i.id} type="button" className={cx(styles.listRow, styles.listRowButton, styles.datedRow)} onClick={() => session.openIntervention(i.id)}>
@@ -3720,9 +3784,8 @@ function DirectSiteSheet({ c, id }: { c: Ctx; id: string }) {
                       </button>
                     ))
                   ) : (
-                    <p className={styles.muted}>Aucun dossier de ce site parmi les interventions chargées.</p>
+                    <p className={styles.muted}>Aucun dossier pour ce site.</p>
                   )}
-                  <p className={styles.note}>Seuls les dossiers déjà chargés sont listés : la liste peut être incomplète.</p>
                 </section>
               ) : (
                 <SiteInterventionsPanel session={session} siteId={site.id} headingId="site-direct-interventions" onForbidden={() => setForbiddenScope(directScope)} />
@@ -3732,7 +3795,8 @@ function DirectSiteSheet({ c, id }: { c: Ctx; id: string }) {
                 context={session.mutationContext}
                 demo={false}
                 initial={state}
-                onChanged={() => {
+                onChanged={(changed) => {
+                  if (archived && changed.archived_at === null) session.setNotice(`Le site « ${changed.name} » est restauré.`);
                   reload();
                   void session.refresh();
                 }}
@@ -3848,12 +3912,13 @@ export function ApprovalsView({ c }: { c: Ctx }) {
   const live = !c.demo;
   const [filter, setFilter] = useState<ApprovalFilter>("all");
   const server = useApprovalsList({ enabled: live, context: c.session.mutationContext, organizationId: c.organization?.id ?? null, siteId: c.activeSite?.id ?? null, status: filter });
+  useAccessLost(c.session, server.state.phase === "forbidden");
   if (live)
     return (
       <>
         <PageTitle
           title="Devis & approbations"
-          subtitle={c.organization ? `Liste du serveur · ${c.activeSite ? c.activeSite.name : "tous les sites de l’organisation"}` : APPROVALS_COPY.chooseOrg}
+          subtitle={c.organization ? `Devis au-dessus du seuil d’approbation · ${c.activeSite ? c.activeSite.name : "tous les sites de l’organisation"}` : APPROVALS_COPY.chooseOrg}
           action={
             <button type="button" className="button outline" onClick={() => c.go("contracts")}>
               <Icon name="shield" size={17} />
@@ -3953,10 +4018,11 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
   // Live (ENT-12): exact point read of THIS approval (row + site rule), never the 200-row cache.
   const live = !c.demo;
   const point = useApprovalPoint({ enabled: live, context: session.mutationContext, approvalId: id, organizationId: c.organization?.id ?? null, siteId: c.activeSite?.id ?? null });
+  useAccessLost(session, point.state.phase === "forbidden");
   const serverRow = live && point.state.phase === "ready" ? point.state.data!.approval : null;
   const cached = c.scope.approvals.find((a) => a.id === id) ||
     session.professional.approvals.find((a) => a.id === id && c.orgSites.some((s) => s.id === a.site_id));
-  const approval = live ? (serverRow ? { id: serverRow.id, quote_id: serverRow.quote_id, site_id: serverRow.site_id, status: serverRow.status, note: serverRow.note, decided_by: serverRow.decided_by, created_at: serverRow.created_at, decided_at: serverRow.decided_at } : undefined) : cached;
+  const approval = live ? (serverRow ? { id: serverRow.id, quote_id: serverRow.quote_id, site_id: serverRow.site_id, status: approvalState(serverRow), note: serverRow.note, decided_by: serverRow.decided_by, created_at: serverRow.created_at, decided_at: serverRow.decided_at } : undefined) : cached;
   const [decision, setDecision] = useState<"approved" | "rejected" | "">("");
   const [note, setNote] = useState("");
   const [error, setError] = useState("");
@@ -4048,10 +4114,10 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
       .filter((e) => e.subject_id === approval.id)
       .map((e) => ({
         date: e.created_at,
-        status: live ? "Journal (événement chargé)" : "Événement du journal",
+        status: "Journal",
         tone: "neutral" as const,
         actor: actorName(e.actor_id),
-        comment: e.action.replace(/_/g, " "),
+        comment: AUDIT_LABEL[e.action] ?? "Autre événement",
       })),
   ].sort((a, b) => Date.parse(a.date || "") - Date.parse(b.date || ""));
 
@@ -4105,7 +4171,7 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
             </div>
             <div>
               <small>Site</small>
-              <strong>{exactSiteName || "Site non chargé"}</strong>
+              <strong>{exactSiteName || "Site indisponible"}</strong>
               {site && <p>{site.address}</p>}
             </div>
             <div>
@@ -4129,7 +4195,7 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
                   {category(intervention.category).label} · {shortId(intervention.id)} — {intervention.description}
                 </p>
               ) : (
-                <p>Dossier non chargé sur ce périmètre.</p>
+                <p>Dossier indisponible sur ce périmètre.</p>
               )}
               {exactDossierId && (
                 <button type="button" className={styles.textLink} onClick={() => (live ? session.openIntervention(exactDossierId) : session.openIntervention(exactDossierId, approval.quote_id))} data-approval-open-dossier={exactDossierId}>
@@ -4140,7 +4206,7 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
               )}
             </div>
             <div className={styles.quoteFactsWide}>
-              <small data-approval-documents-label="">{live ? "Pièces jointes (documents chargés)" : "Pièces jointes"}</small>
+              <small data-approval-documents-label="">{"Pièces jointes"}</small>
               {documents.length ? (
                 documents.map((d) => (
                   <p key={d.id}>
@@ -4160,7 +4226,7 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
                 {quote && <Tag tone="green">TVA {String(quote.tax_rate).replace(".", ",")} % incluse</Tag>}
               </>
             ) : (
-              <strong>Devis non chargé</strong>
+              <strong>Devis indisponible</strong>
             )}
           </div>
         </section>
@@ -4175,7 +4241,11 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
                 : APPROVALS_COPY.noRule}
             </p>
           )}
-          {approval.status !== "pending" ? (
+          {approval.status === "closed" ? (
+            <p className={styles.description} data-approval-closed="">
+              Ce devis n’attend plus de décision : il a été refusé ou remplacé, ou la demande a été annulée.
+            </p>
+          ) : approval.status !== "pending" ? (
             <>
               <p className={styles.muted} style={{ marginTop: 10 }}>
                 Décision enregistrée{approval.decided_at ? ` le ${dateTime(approval.decided_at)}` : ""} par {actorName(approval.decided_by)}.
@@ -4211,6 +4281,7 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
               </div>
               <Field
                 label={decision === "rejected" ? "Commentaire (obligatoire pour un refus)" : "Commentaire (facultatif)"}
+                hint="L’artisan ne voit pas ce commentaire."
                 error={error}
               >
                 <textarea
@@ -4274,8 +4345,8 @@ function ApprovalDetailInner({ c, id }: { c: Ctx; id: string }) {
         </table>
         <p className={styles.footNote}>
           <Icon name="lock" size={15} />
-          Les décisions sont enregistrées et tracées côté serveur.
-          {live && <span data-approval-journal-note=""> Journal (événements chargés) : les événements affichés sont ceux déjà chargés.</span>}
+          Chaque décision est enregistrée avec sa date et son auteur.
+          {live && <span data-approval-journal-note=""> Seuls les événements récents de l’organisation sont repris ici.</span>}
         </p>
       </section>
     </>
@@ -4554,6 +4625,7 @@ export function ReportsView({ c }: { c: Ctx }) {
   const orgId = c.organization?.id ?? null;
   const siteId = c.activeSite?.id ?? null;
   const report = useEnterpriseReport({ enabled: live, context: session.mutationContext, organizationId: orgId, siteId });
+  useAccessLost(session, report.state.phase === "forbidden");
   const rows = scope.sites.map((s) => ({ site: s, ...siteFigures(s, session.data) }));
   const totals = {
     budget: sum(rows.map((r) => r.budget)),
@@ -4574,13 +4646,14 @@ export function ReportsView({ c }: { c: Ctx }) {
       download(
         "rapport-demo.csv",
         csv([
-          ["Site", "Activité", "Budget EUR", "Payé EUR", "Engagé non payé EUR", "Interventions"],
+          ["Site", "Activité", "Budget (€)", "Devis acceptés (€)", "Payé (€)", "Reste engagé (€)", "Interventions"],
           ...rows.map((r) => [
             r.site.name,
-            r.site.type || "",
-            (r.budget / 100).toFixed(2),
-            (r.paid / 100).toFixed(2),
-            ((r.committed - r.paid) / 100).toFixed(2),
+            (r.site.type && SITE_TYPES[r.site.type]) || "",
+            csvEuros(r.budget),
+            csvEuros(r.committed),
+            csvEuros(r.paid),
+            csvEuros(r.committed - r.paid),
             r.count,
           ]),
         ]),
@@ -4599,9 +4672,9 @@ export function ReportsView({ c }: { c: Ctx }) {
         throw new Error((result as { error?: string }).error || "Le rapport n’est pas disponible.");
       }
       // A success must be the server CSV: an HTML (or any non-CSV) 200 is refused.
-      if (!/^text\/csv\b/i.test(response.headers.get("content-type") ?? "")) throw new Error("La réponse du serveur n’est pas un fichier CSV : rien n’a été téléchargé.");
+      if (!/^text\/csv\b/i.test(response.headers.get("content-type") ?? "")) throw new Error("Le fichier reçu n’est pas valide : rien n’a été téléchargé. Réessayez.");
       const disposition = response.headers.get("content-disposition");
-      if (disposition !== null && !/^attachment;\s*filename="[A-Za-z0-9._-]{1,120}\.csv"$/i.test(disposition)) throw new Error("La réponse du serveur n’est pas un fichier CSV : rien n’a été téléchargé.");
+      if (disposition !== null && !/^attachment;\s*filename="[A-Za-z0-9._-]{1,120}\.csv"$/i.test(disposition)) throw new Error("Le fichier reçu n’est pas valide : rien n’a été téléchargé. Réessayez.");
       const body = await response.text();
       if (!current()) return; // scope changed while reading the body: no download
       download("rapport.csv", body, "text/csv;charset=utf-8");
@@ -4615,11 +4688,11 @@ export function ReportsView({ c }: { c: Ctx }) {
     <>
       <PageTitle
         title="Rapports"
-        subtitle={live ? `Rapport consolidé de ${c.activeSite ? c.activeSite.name : "tous les sites de l’organisation"} · ${REPORT_COPY.serverNote}` : `Rapport consolidé de ${c.activeSite ? c.activeSite.name : "tous les sites"} · ${LOADED_NOTE}`}
+        subtitle={live ? `Rapport consolidé de ${c.activeSite ? c.activeSite.name : "tous les sites de l’organisation"} · ${REPORT_COPY.serverNote}` : `Rapport consolidé de ${c.activeSite ? c.activeSite.name : "tous les sites"}`}
         action={
           <button type="button" className="button primary" disabled={busy || (live && !orgId)} onClick={() => void downloadCsv()} data-report-csv="">
             <Icon name="download" size={17} />
-            {busy ? "Préparation…" : demo ? "Télécharger l’export de démonstration (CSV généré localement)" : "Télécharger le rapport CSV"}
+            {busy ? "Préparation…" : demo ? "Télécharger le rapport de démonstration (CSV)" : "Télécharger le rapport CSV"}
           </button>
         }
       />
@@ -4633,7 +4706,7 @@ export function ReportsView({ c }: { c: Ctx }) {
         <div className={styles.tableHead}>
           <div>
             <h2 id="report-table-title">Budget et engagements par site</h2>
-            <p className={styles.muted}>{live ? (server?.page ? REPORT_COPY.pageNote : server && !server.scope.complete ? REPORT_COPY.partialNote : REPORT_COPY.totalsNote) : `Totaux ${BASIS} (démonstration) ; l’export CSV de démonstration est généré localement à partir de ces données.`}</p>
+            <p className={styles.muted}>{live ? (server?.page ? REPORT_COPY.pageNote : server && !server.scope.complete ? REPORT_COPY.partialNote : REPORT_COPY.totalsNote) : "Totaux de la démonstration, repris dans le fichier CSV."}</p>
           </div>
         </div>
         {live && !orgId ? (
@@ -4667,7 +4740,7 @@ export function ReportsView({ c }: { c: Ctx }) {
                     <th scope="col">Site</th>
                     <th scope="col">Budget de référence</th>
                     <th scope="col">Devis acceptés</th>
-                    <th scope="col">Paiements Stripe enregistrés</th>
+                    <th scope="col">Paiements reçus</th>
                     <th scope="col">Interventions</th>
                   </tr>
                 </thead>
@@ -4676,13 +4749,14 @@ export function ReportsView({ c }: { c: Ctx }) {
                     <tr key={r.site_id} data-report-site={r.site_id}>
                       <td data-label="Site">
                         <strong>{r.name}</strong>
+                        {r.archived && <Tag>Archivé</Tag>}
                         <span className={styles.cellSub}>{SITE_TYPES[r.type] || "Site"}</span>
                       </td>
                       <td data-label="Budget">{r.budget_cents > 0 ? money(r.budget_cents) : "—"}</td>
                       <td data-label="Devis acceptés">{money(r.accepted_cents)}</td>
-                      <td data-label="Paiements Stripe enregistrés">
+                      <td data-label="Paiements reçus">
                         {money(r.paid_cents)}
-                        {r.declared_paid_cents > 0 && <span className={styles.cellSub} data-report-declared="">Historiques déclarés sur place : {money(r.declared_paid_cents)}</span>}
+                        {r.declared_paid_cents > 0 && <span className={styles.cellSub} data-report-declared="">+ déclarés réglés sur place : {money(r.declared_paid_cents)}</span>}
                       </td>
                       <td data-label="Interventions">{r.interventions}</td>
                     </tr>
@@ -4693,14 +4767,30 @@ export function ReportsView({ c }: { c: Ctx }) {
                     </td>
                     <td data-label="Budget">{server.totals.budget_cents > 0 ? money(server.totals.budget_cents) : "—"}</td>
                     <td data-label="Devis acceptés">{money(server.totals.accepted_cents)}</td>
-                    <td data-label="Paiements Stripe enregistrés">
+                    <td data-label="Paiements reçus">
                       {money(server.totals.paid_cents)}
-                      {server.totals.declared_paid_cents > 0 && <span className={styles.cellSub} data-report-declared="">Historiques déclarés sur place : {money(server.totals.declared_paid_cents)}</span>}
+                      {server.totals.declared_paid_cents > 0 && <span className={styles.cellSub} data-report-declared="">+ déclarés réglés sur place : {money(server.totals.declared_paid_cents)}</span>}
                     </td>
                     <td data-label="Interventions">{server.sites.reduce((n, r) => n + r.interventions, 0)}</td>
                   </tr>
                 </tbody>
               </table>
+              {server.sites.some((r) => r.archived) && (
+                <p className={cx(styles.muted, styles.reportNote)} data-report-archived="">
+                  Les sites archivés restent comptés dans ce rapport ; le tableau de bord ne compte que les sites actifs.
+                </p>
+              )}
+              <details className={styles.reportHelp} data-report-help="">
+                <summary>Ce que contient le fichier CSV</summary>
+                <ul>
+                  <li><strong>Devis acceptés</strong> : devis et avenants acceptés. « Actifs » : sans les demandes annulées.</li>
+                  <li><strong>Payé en ligne</strong> : paiements confirmés par le service de paiement.</li>
+                  <li><strong>Réglé sur place, déclaré</strong> : règlements déclarés par l’artisan, sans confirmation bancaire.</li>
+                  <li><strong>Paiements à vérifier</strong> : paiements dont la confirmation manque ; les montants du site sont alors indiqués comme incomplets.</li>
+                  <li><strong>Dépense nette</strong> : payé en ligne, moins les remboursements.</li>
+                  <li><strong>Reste engagé</strong> : devis acceptés actifs, moins ce qui est déjà réglé.</li>
+                </ul>
+              </details>
             </>
           ) : server.page ? (
             // E61: a split scope whose page came back empty (sites removed meanwhile) is not « no site ».
@@ -4727,6 +4817,7 @@ export function ReportsView({ c }: { c: Ctx }) {
                 <tr key={r.site.id}>
                   <td data-label="Site">
                     <strong>{r.site.name}</strong>
+                    {r.site.archived_at && <Tag>Archivé</Tag>}
                     <span className={styles.cellSub}>{(r.site.type && SITE_TYPES[r.site.type]) || "Site"}</span>
                   </td>
                   <td data-label="Budget">{r.budget > 0 ? money(r.budget) : "—"}</td>
@@ -5281,7 +5372,7 @@ function MembersView({ c }: { c: Ctx }) {
     e.preventDefault();
     const expires = Number(days);
     if (!EMAIL.test(email.trim())) {
-      setInviteError("Renseignez une adresse email valide.");
+      setInviteError("Renseignez une adresse e-mail valide.");
       return;
     }
     if (!Number.isInteger(expires) || expires < 1 || expires > 14) {
@@ -5427,7 +5518,7 @@ function MembersView({ c }: { c: Ctx }) {
                 );
               })
             ) : (
-              <p className={styles.muted}>Aucun membre chargé pour cette organisation.</p>
+              <p className={styles.muted}>Aucun membre à afficher pour cette organisation.</p>
             )}
             {canEditAccess && <p className={styles.note}>Le propriétaire conserve toujours tous les sites. {SCOPE_NOTE}</p>}
             {!canManage && (
@@ -5565,7 +5656,7 @@ function MembersView({ c }: { c: Ctx }) {
               <div className={styles.panelTitle}>
                 <div>
                   <h2 id="membership-events-title">Historique des accès</h2>
-                  <p>Journal serveur des membres et invitations</p>
+                  <p>Changements des membres et des invitations</p>
                 </div>
               </div>
               {overview.events.length ? (
@@ -5615,7 +5706,7 @@ function MessagesView({ c }: { c: Ctx }) {
         <p className="inline-note" data-message-target={outside}>
           {outside === "scope"
             ? "Ce dossier est hors de ce périmètre. Choisissez son organisation ou son site pour ouvrir sa conversation."
-            : "Ce dossier n’est pas chargé dans la liste actuelle (dossiers les plus récents). Ouvrez-le depuis sa fiche."}
+            : "Ce dossier ne fait pas partie des plus récents. Ouvrez-le depuis sa fiche."}
         </p>
       )}
       {scope.interventions.length ? (
@@ -5709,7 +5800,7 @@ function ProfileView({ c }: { c: Ctx }) {
     <>
       <PageTitle
         title="Profil"
-        subtitle={`Entreprise cliente · organisation active : ${c.organization?.name || "aucune"}`}
+        subtitle={`Entreprise cliente · ${c.organization?.name || "aucune organisation"}`}
       />
       <ProfileForm
         key={session.displayName + (session.profile?.phone || "")}

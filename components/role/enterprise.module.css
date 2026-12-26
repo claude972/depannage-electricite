@@ -865,11 +865,21 @@
 }
 .sitesTable .cellSite {
   width: 30%;
-  min-width: 240px;
+  min-width: 180px;
 }
 .sitesTable td {
   padding-left: 14px;
   padding-right: 14px;
+}
+.budgetAmount {
+  display: block;
+  margin-top: 4px;
+  font-size: 13px;
+  color: #526178;
+}
+.budgetAmount strong {
+  color: #102a43;
+  font-weight: 600;
 }
 .cellOpen {
   white-space: nowrap;
@@ -919,13 +929,6 @@
   color: #b42318;
   font-weight: 600;
 }
-.thHint {
-  display: block;
-  font-size: 11px;
-  font-weight: 400;
-  color: #6b7a90;
-  letter-spacing: 0;
-}
 .budget_normal > span {
   background: #1457d9;
 }
@@ -952,8 +955,7 @@
   color: #b42318;
   font-weight: 600;
 }
-/* Qualificatif « parmi les données chargées » : porté par l’en-tête de colonne sur grand
-   écran (masqué visuellement ici, toujours lu), affiché dans la cellule sur mobile. */
+/* « Aucune » suffit sous l’en-tête « Alertes » ; sur mobile, sans en-tête, « alerte » s’affiche. */
 .alertQualifier {
   position: absolute;
   width: 1px;
@@ -2007,9 +2009,6 @@
   .rowOpen strong {
     font-size: 15px;
   }
-  .thHint {
-    display: none;
-  }
   .alertQualifier {
     position: static;
     width: auto;
@@ -2018,7 +2017,7 @@
     clip: auto;
     white-space: normal;
   }
-  /* Sites : site pleine largeur, puis en cours | montant, budget, alertes, actions. */
+  /* Sites : site pleine largeur, puis en cours, budget, alertes, actions. */
   .sitesTable .cellSite {
     grid-column: 1 / -1;
   }
@@ -2026,14 +2025,9 @@
     grid-column: 1;
     padding-left: 52px;
   }
-  .sitesTable .cellAmount {
-    grid-column: 2;
-    grid-row: 2 / span 2;
-    text-align: right;
-  }
   .sitesTable .cellBudget,
   .sitesTable .cellAlerts {
-    grid-column: 1;
+    grid-column: 1 / -1;
     padding-left: 52px;
   }
   .sitesTable .cellAlerts {
@@ -2147,6 +2141,9 @@
 .inviteForm h3 {
   font-size: 15px;
   margin-bottom: 12px;
+}
+.inviteForm > button[type="submit"] {
+  margin-top: 18px;
 }
 .inviteCode {
   margin-top: 16px;
@@ -2535,9 +2532,6 @@
 }
 :global(.ui-v2) .budgetPercentOver {
   color: var(--ui-danger);
-}
-:global(.ui-v2) .thHint {
-  color: var(--ui-text-muted);
 }
 :global(.ui-v2) .budget_normal > span {
   background-color: var(--ui-primary);
@@ -2983,9 +2977,6 @@
 :global(.ui-v2) .rowOpen:focus-visible {
   outline: 3px solid var(--ui-focus);
 }
-:global(.ui-v2) .thHint {
-  font-size: 12px;
-}
 :global(.ui-v2) .versionButton,
 :global(.ui-v2) .breadcrumb button,
 :global(.ui-v2) .scopeControl label {
@@ -3090,4 +3081,57 @@
   height: auto;
   white-space: normal;
   overflow-wrap: anywhere;
+}
+
+/* Five indicators: one row on a wide screen, never a lone one on its own line at 1280 px. */
+@media (min-width: 1240px) {
+  .main .kpis {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+  }
+  .main .kpis > div {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: 18px 14px;
+    gap: 10px;
+  }
+}
+.overviewRefresh {
+  display: flex;
+  justify-content: flex-end;
+  margin-bottom: 16px;
+}
+/* The section before « Interventions récentes » is a panel without a margin of its own. */
+.main section + .listSection {
+  margin-top: 28px;
+}
+/* Actions of the sites table stay in view when the table is wider than the screen. */
+@media (min-width: 761px) {
+  .sitesTable .cellActions {
+    position: sticky;
+    right: 0;
+    background: var(--ui-card, #fff);
+  }
+}
+.reportHelp {
+  margin-top: 12px;
+  font-size: 14px;
+}
+.reportHelp summary {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  cursor: pointer;
+  color: var(--ui-primary, #1457d9);
+  font-weight: 600;
+}
+.reportHelp ul {
+  margin: 4px 0 0;
+  padding-left: 20px;
+  line-height: 1.6;
+}
+:global(.ui-v2) .budgetAmount {
+  color: var(--ui-text-muted);
+}
+:global(.ui-v2) .budgetAmount strong {
+  color: var(--ui-text);
 }

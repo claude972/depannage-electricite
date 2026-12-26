@@ -139,7 +139,9 @@ export type Approval = {
   id: string;
   quote_id: string;
   site_id?: string;
+  /** "closed" on screen: stored as pending, but the quote no longer waits for a decision. */
   status: string;
+  closed?: boolean;
   note?: string;
   decided_by?: string | null;
   created_at?: string;
