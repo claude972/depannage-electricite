@@ -31,7 +31,7 @@ function History({id,token,actor}:{id:string;token:string;actor:string}){
       <Copy kind="label">{labels[data.ticket.status]}</Copy>
       <Action secondary label="Actualiser" onPress={refresh}/>
       {data.ticket.intervention_id&&<Action secondary label={`Dossier lié : ${orderReference(data.ticket.intervention_id)}`} onPress={()=>router.push({pathname:'/dossier/[id]',params:{id:data.ticket.intervention_id!}})}/>}
-      <Copy kind="muted">Aucun appel, email ni SMS. Aucun délai de réponse n’est garanti.</Copy>
+      <Copy kind="muted">Aucun appel, e-mail ni SMS. Aucun délai de réponse n’est garanti.</Copy>
       <Card><Copy kind="subtitle">Historique</Copy>
         {!data.events.length&&<Copy kind="muted">Aucun événement sur cette page.</Copy>}
         {data.events.map(event=>{

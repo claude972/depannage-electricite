@@ -27,7 +27,7 @@ export default function Offer() {
         router.back();
       } else {
         const assigned = await api(`/api/interventions/${id}/actions`, creation, { token, method: 'POST', body: { action: 'accept_mission' } });
-        if (assigned.intervention.id !== id) throw new Error('Le serveur a renvoyé un autre dossier.');
+        if (assigned.intervention.id !== id) throw new Error('Un autre dossier a été reçu. Actualisez la liste des missions.');
         router.replace({ pathname: '/dossier/[id]', params: { id } });
       }
     } catch (issue) {

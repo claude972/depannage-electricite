@@ -26,6 +26,6 @@ export function EnterpriseSlaCard({id,siteId,openedAt,token}:{id:string;siteId:s
   {evaluation?<><Copy>{trackLine('Prise en charge',evaluation.response,timestamp)}</Copy><Copy>{trackLine('Résolution',evaluation.resolution,timestamp)}</Copy></>:<Copy kind="muted">Évaluation indisponible.</Copy>}
   <Copy kind="muted">{item.pauses_total} pause(s) enregistrée(s){current?' · en pause depuis le '+timestamp(current.started_at):''}</Copy>
   {write&&item.resolved_at===null&&(evaluation?.paused_now?<Action secondary disabled={busy} label="Reprendre le décompte" onPress={()=>void send({action:'resume_sla_case',id:item.id,ended_at:new Date().toISOString(),expected_version:item.version},'Le décompte du délai a repris.')}/>:<Action secondary disabled={busy} label="Mettre le délai en pause" onPress={()=>void send({action:'pause_sla_case',id:item.id,started_at:new Date().toISOString(),reason:'',expected_version:item.version},'Le délai est en pause.')}/>)}</Card>;})}
- {state.data&&<Copy kind="muted">Calculé par le serveur le {timestamp(state.data.computed_at)} selon le calendrier ouvré de la règle.</Copy>}
+ {state.data&&<Copy kind="muted">Calculé le {timestamp(state.data.computed_at)} selon le calendrier ouvré de la règle.</Copy>}
  </Card>;
 }

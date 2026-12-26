@@ -207,7 +207,7 @@ export function SiteDocuments({ siteId, token }: { siteId: string; token: string
     finally { lock.current = false; setBusy(false); }
   }
   return <>
-    <Copy kind="muted">{history ? 'Versions remplacées et documents archivés du site.' : 'Documents en vigueur du site. Chaque ouverture demande un lien temporaire au serveur.'}</Copy>
+    <Copy kind="muted">{history ? 'Versions remplacées et documents archivés du site.' : 'Documents en vigueur du site.'}</Copy>
     <ReadState loading={state.loading} error={state.error} onRetry={state.reload} />
     {error && <Copy kind="error">{error}</Copy>}
     {state.data?.documents.length === 0 && <Copy>{history ? 'Aucune version remplacée ni document archivé.' : 'Aucun document en vigueur pour ce site.'}</Copy>}

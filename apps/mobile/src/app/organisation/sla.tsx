@@ -16,7 +16,7 @@ export default function Sla(){const {organization_id,site_id}=useLocalSearchPara
 function OrganizationSla({org,token}:{org:string;token:string}){
  const router=useRouter(),[cursors,setCursors]=useState<string[]>([]);
  const state=useResource(`/api/organizations/${org}/sla${cursors.length?'?cursor='+cursors.at(-1):''}`,organizationSla,token),data=state.data;
- return <Screen onRefresh={state.reload}><Copy kind="title">Engagements de délai (SLA)</Copy><Copy kind="muted">Délais suivis par site, calculés par le serveur selon les calendriers et règles enregistrés par votre organisation.</Copy>
+ return <Screen onRefresh={state.reload}><Copy kind="title">Engagements de délai (SLA)</Copy><Copy kind="muted">Délais suivis par site, calculés selon les calendriers et règles enregistrés par votre organisation.</Copy>
  <ReadState loading={state.loading} error={state.error} onRetry={state.reload}/>
  {data&&<><Card><Copy kind="subtitle">{data.summary.cases} dossier(s) suivi(s)</Copy><Copy>{data.summary.breached} dépassé(s) · {data.summary.pending} en cours · {data.summary.met} respecté(s) · {data.summary.not_measurable} non mesurable(s)</Copy><Copy kind="muted">Relevé du {timestamp(data.captured_at)}{data.state==='partial'?' · relevé partiel : certaines données ne sont pas comptées.':''}</Copy></Card>
  {data.sites.length===0&&<Copy>Aucun site accessible dans ce périmètre.</Copy>}

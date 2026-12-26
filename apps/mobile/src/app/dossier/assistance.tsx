@@ -68,7 +68,7 @@ function Editor({actor,token,id,label}:{actor:string;token:string;id:string;labe
       <Text style={{fontFamily:'JakartaRegular',fontSize:12,lineHeight:18,color:palette.muted}}>Sujet : 4–160 caractères. Message : 10–4000 caractères.</Text>
       <Copy kind="label">Dossier concerné</Copy><Copy>{label} · {orderReference(id)}</Copy>
       <Copy kind="muted">Ce dossier sera lié à votre demande d’assistance.</Copy>
-      <Copy kind="muted">Aucun appel, email ni SMS : aucun délai de réponse n’est garanti.</Copy>
+      <Copy kind="muted">Aucun appel, e-mail ni SMS : aucun délai de réponse n’est garanti.</Copy>
       {value.pending&&<Copy kind="muted">Cette demande attend une confirmation. Une nouvelle tentative renverra exactement le même contenu pour éviter un doublon.</Copy>}
       {draft.error&&<><Copy kind="error">{draft.error}</Copy><Action secondary label="Réessayer l’enregistrement du brouillon" onPress={draft.retry}/></>}
       {problem&&<Copy kind="error">{problem}</Copy>}

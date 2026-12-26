@@ -139,7 +139,7 @@ export function AppointmentEditor({ current, busy, save, viewer, viewerId, artis
       {past && others.map((item, index) => <Copy key={item.id} kind="muted" selectable>
         {timestamp(item.created_at)} · {author(item.actor_id, viewerId, artisanId, clientId)} · {timestamp(item.slot.starts_at)} – {timestamp(item.slot.ends_at)}{index === 0 ? ' (créneau actuel)' : ''}{item.slot.note?.trim() ? ` · « ${item.slot.note.trim()} »` : ''}
       </Copy>)}
-      {past && <Copy kind="muted">Les créneaux remplacés sont conservés par le serveur ; les 100 derniers enregistrements du dossier sont consultables.</Copy>}
+      {past && <Copy kind="muted">Les créneaux remplacés sont conservés ; les 100 derniers enregistrements du dossier sont consultables.</Copy>}
     </>}
   </Card>;
 }

@@ -9,11 +9,11 @@ export async function persistApprovalCommand(store:Store,actor:string,quote:stri
  const value=savedCommand.parse({version:1,actor,quote,command}),key=approvalCommandKey(actor,quote);
  await store.write(key,value);
  const read=await store.read(key,savedCommand);
- if(JSON.stringify(read)!==JSON.stringify(value))throw Error('La reprise de cette commande n’a pas pu être enregistrée. Aucun envoi n’a été effectué.');
+ if(JSON.stringify(read)!==JSON.stringify(value))throw Error('La reprise de cette action n’a pas pu être enregistrée. Aucun envoi n’a été effectué.');
 }
 export async function restoreApprovalCommand(store:Store,actor:string,quote:string){
  const value=await store.read(approvalCommandKey(actor,quote),savedCommand);
- if(value&&(value.actor!==actor||value.quote!==quote))throw Error('La commande enregistrée ne correspond pas à ce compte et à ce devis.');
+ if(value&&(value.actor!==actor||value.quote!==quote))throw Error('L’action enregistrée ne correspond pas à ce compte et à ce devis.');
  return value?.command??null;
 }
 export function allowedWorkflowActions(status:ApprovalWorkflow):Command['action'][] {
