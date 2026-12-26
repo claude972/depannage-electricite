@@ -50,6 +50,34 @@ test("build store : refusé sans identifiant définitif ou s’il vise la recett
   ]) assert.throws(() => withEnv({ ...STORE_ENV, ...wrong }, () => dynamicConfig({ config: expo })), JSON.stringify(wrong));
 });
 
+test("configuration Expo : fichier Firebase et liens universels absents tant qu’ils ne sont pas fournis", () => {
+  const expo = json(`${MOBILE}/app.json`).expo, file = "/tmp/google-services.json";
+  const device = withEnv({ APP_VARIANT: undefined, GOOGLE_SERVICES_JSON: file, APP_LINKS_ENABLED: "true" }, () => dynamicConfig({ config: expo }));
+  assert.deepEqual(device, { ...expo, android: { ...expo.android, googleServicesFile: file } }, "recette : Firebase seulement");
+  const plain = withEnv({ ...STORE_ENV, GOOGLE_SERVICES_JSON: undefined, APP_LINKS_ENABLED: undefined }, () => dynamicConfig({ config: expo }));
+  assert.equal("googleServicesFile" in plain.android || "intentFilters" in plain.android || "associatedDomains" in plain.ios, false);
+  const linked = withEnv({ ...STORE_ENV, GOOGLE_SERVICES_JSON: file, APP_LINKS_ENABLED: "true" }, () => dynamicConfig({ config: expo }));
+  assert.equal(linked.android.googleServicesFile, file);
+  assert.deepEqual(linked.ios.associatedDomains, ["applinks:application.example"]);
+  assert.deepEqual(linked.android.intentFilters[0].data, [{ scheme: "https", host: "application.example", pathPrefix: "/dossier/" }]);
+});
+
+test("application iPhone : en français, sans iPad, données collectées déclarées, icônes présentes", () => {
+  const { ios, plugins } = json(`${MOBILE}/app.json`).expo;
+  assert.equal(ios.supportsTablet, false);
+  assert.equal(ios.infoPlist.CFBundleDevelopmentRegion, "fr");
+  assert.deepEqual(ios.infoPlist.CFBundleLocalizations, ["fr"]);
+  const collected = ios.privacyManifests.NSPrivacyCollectedDataTypes.map((item: { NSPrivacyCollectedDataType: string }) => item.NSPrivacyCollectedDataType.replace("NSPrivacyCollectedDataType", ""));
+  for (const type of ["CustomerSupport", "EmailsOrTextMessages"]) assert.ok(collected.includes(type), type);
+  assert.equal(new Set(collected).size, collected.length);
+  const option = (name: string) => plugins.find((item: unknown) => Array.isArray(item) && item[0] === name)[1];
+  // En-tête PNG : largeur, hauteur puis type de couleur (6 = avec transparence).
+  const png = (path: string) => { const bytes = readFileSync(`${MOBILE}/${path}`); return [bytes.readUInt32BE(16), bytes.readUInt32BE(20), bytes[25]]; };
+  assert.deepEqual(png(option("expo-notifications").icon), [96, 96, 6]);
+  const splash = option("expo-splash-screen"), [width] = png(splash.image);
+  assert.ok(width >= splash.imageWidth * 4, "image nette jusqu’à 4x");
+});
+
 test("paiement mobile : une version n’ouvre que les sessions Stripe de son environnement", () => {
   const session = (id: string) => `https://checkout.stripe.com/c/pay/${id}`;
   assert.ok(trustedCheckoutUrl(session("cs_live_a"), "live"));
