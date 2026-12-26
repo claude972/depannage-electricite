@@ -1,7 +1,7 @@
 // CLI-07 — in-app notifications of quote amendments (proposed, withdrawn, accepted, rejected).
 // The database has no trigger on quote_amendments and the `notifications.kind` CHECK list has no
 // amendment kind, so the route writes the notification itself, AFTER the SQL command confirmed the
-// change, through the private `public.notify` function (service role only): same recipient rules,
+// change, through the private `public.notify` / `public.notify_requesters` functions (service role only): same recipient rules,
 // muted kinds and dedupe as every other notification. The kind is the closest existing one
 // (quote_received / quote_accepted / quote_rejected) and `payload.subject = "quote_amendment"`
 // tells the notification centre to label it as an amendment, never as a quote.
@@ -66,13 +66,14 @@ export async function notifyAmendment(getAdmin: () => SupabaseClient, event: Ame
     if (!facts) return false;
     const n = buildAmendmentNotification(event, facts);
     const admin = getAdmin();
-    let recipient: string | null = facts.artisan_id;
     if (n.recipient === "requester") {
-      const job = await admin.from("interventions").select("client_id").eq("id", facts.intervention_id).maybeSingle();
-      recipient = job.error || !job.data ? null : ((job.data as { client_id: string | null }).client_id ?? null);
+      // Every requester of the dossier (creator, and for a site dossier the members who manage the
+      // site): same recipients as the rest of the follow-up (migration 20261226110002).
+      const sent = await admin.rpc("notify_requesters", { p_job: facts.intervention_id, p_kind: n.kind, p_title: n.title, p_body: n.body, p_dedupe: n.dedupe, p_intervention: facts.intervention_id, p_actor: actorId, p_payload: n.payload });
+      return !sent.error;
     }
-    if (!recipient || recipient === actorId) return false;
-    const sent = await admin.rpc("notify", { p_recipient: recipient, p_kind: n.kind, p_title: n.title, p_body: n.body, p_dedupe: n.dedupe, p_intervention: facts.intervention_id, p_actor: actorId, p_payload: n.payload });
+    if (facts.artisan_id === actorId) return false;
+    const sent = await admin.rpc("notify", { p_recipient: facts.artisan_id, p_kind: n.kind, p_title: n.title, p_body: n.body, p_dedupe: n.dedupe, p_intervention: facts.intervention_id, p_actor: actorId, p_payload: n.payload });
     return !sent.error;
   } catch {
     return false;

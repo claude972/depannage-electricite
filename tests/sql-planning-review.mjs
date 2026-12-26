@@ -190,7 +190,8 @@ await db.query("select public.confirm_stripe_payment('evt_qa_flow','checkout.ses
 assert.ok((await kinds('client',flow)).includes('payment_confirmed'));assert.ok((await kinds('artisan',flow)).includes('payment_confirmed'));
 for(const actor of['otherClient','otherArtisan','manager','admin'])assert.equal(await scalar(actor,'select count(*)::int v from public.notifications where intervention_id=$1',[flow]),0);
 assert.ok((await mine('client')).every(x=>!/\b(public\.|rpc|trigger|interventions\b|notify)/i.test(x.body)));
-await db.query("select public.notify($1::uuid,'work_started','Doublon','Doublon test','intervention:'||$2::text||':started',$2::uuid,null,null,null,'{}'::jsonb)",[ids.client,flow]);
+// The key of a transition carries its instant since 20261226110002: the replay reuses the stored key.
+await db.query("select public.notify($1::uuid,'work_started','Doublon','Doublon test',(select dedupe_key from public.notifications where recipient_id=$1 and kind='work_started' and intervention_id=$2),$2::uuid,null,null,null,'{}'::jsonb)",[ids.client,flow]);
 assert.equal(await superScalar("select count(*)::int v from public.notifications where recipient_id=$1 and kind='work_started' and intervention_id=$2",[ids.client,flow]),1);
 console.log('PASS: every dossier transition notifies exactly the other party (never the actor, never a stranger), appointment/message bodies stay free of private text, and replayed events deduplicate');
 const cancel=(await as('client',"select * from public.create_intervention('panel','Tableau brûlé dans la chambre.','12 rue du Test','97200','Fort-de-France','urgent',null)")).rows[0].id;

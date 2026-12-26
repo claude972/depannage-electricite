@@ -234,7 +234,18 @@ export function actorLabel(
   return shortUser(actorId);
 }
 
-export function dossierAuditLabel(action: string): string {
+/** `artisanName` resolves an artisan's identifier to a name for the three attribution acts. */
+export function dossierAuditLabel(
+  action: string,
+  detail?: { change: string; from_artisan_id: string | null; to_artisan_id: string | null } | null,
+  artisanName: (id: string | null) => string | null = () => null,
+): string {
+  if (action === "admin_reassigned" && detail) {
+    const from = artisanName(detail.from_artisan_id), to = artisanName(detail.to_artisan_id);
+    if (detail.change === "assigned") return to ? `Attribué à ${to}` : "Artisan attribué";
+    if (detail.change === "unassigned") return from ? `Remis en attente (retiré à ${from})` : "Remis en attente";
+    if (detail.change === "reassigned") return from && to ? `Réaffecté de ${from} à ${to}` : to ? `Réaffecté à ${to}` : "Artisan réaffecté";
+  }
   const labels: Record<string, string> = {
     create: "Demande créée", created: "Demande créée", appointment_saved: "Rendez-vous enregistré", accept_mission: "Mission acceptée", admin_reassigned: "Artisan réaffecté",
     send_quote: "Devis envoyé", accept_quote: "Devis accepté", start: "Intervention démarrée",
@@ -3790,7 +3801,7 @@ function DossierView({
             {detail?.audit?.status === "ok" ? <>
               {detail.audit.items.length ? <ul className={styles.checks}>
                 {detail.audit.items.map(event => <li key={event.id}>
-                  <span>{dossierAuditLabel(event.action)} · {actorLabel(event.actor_id, { selfId: session.profileId, participants: operations?.participants, overview })}</span>
+                  <span>{dossierAuditLabel(event.action, event.detail, (id) => (id ? overview?.artisans.find((a) => a.id === id)?.full_name ?? operations?.participants?.find((p) => p.id === id)?.full_name ?? null : null))} · {actorLabel(event.actor_id, { selfId: session.profileId, participants: operations?.participants, overview })}</span>
                   <span>{dateTime(event.created_at)}</span>
                 </li>)}
               </ul> : <p>Aucune action enregistrée dans le journal de ce dossier.</p>}
@@ -4061,7 +4072,7 @@ function ReassignPanel({
         )}
         {!live && !artisans.length && <p className={styles.formNote}>Aucun artisan approuvé parmi les artisans chargés : seule la remise en attente est possible.</p>}
         <Field label="Motif (obligatoire)" error={touched ? error : undefined}>
-          <textarea rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Raison de la réaffectation, partagée avec le client et les artisans concernés" />
+          <textarea rows={3} maxLength={1000} value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Motif, partagé avec le client et les artisans concernés (l’artisan retiré le reçoit dans sa notification)" />
         </Field>
         <ul className={styles.effects}>
           <li>Les devis envoyés et non acceptés sont refusés.</li>
@@ -4071,14 +4082,14 @@ function ReassignPanel({
         </ul>
         {!error ? (
           <ConfirmAction
-            label={target ? "Réaffecter" : "Remettre en attente"}
+            label={target ? (intervention.artisan_id ? "Réaffecter" : "Attribuer") : "Remettre en attente"}
             className="button primary"
             message={
               target
-                ? `Réaffecter ce dossier à ${targetName} ? Les devis envoyés seront refusés et le rendez-vous supprimé.`
+                ? `${intervention.artisan_id ? "Réaffecter" : "Attribuer"} ce dossier à ${targetName} ? Les devis envoyés seront refusés et le rendez-vous supprimé.`
                 : "Remettre ce dossier en attente d’attribution ? Les devis envoyés seront refusés et le rendez-vous supprimé."
             }
-            confirmLabel="Confirmer la réaffectation"
+            confirmLabel={target && !intervention.artisan_id ? "Confirmer l’attribution" : "Confirmer la réaffectation"}
             busy={session.busy}
             onConfirm={async () => {
               const saved = await session.operate(intervention.id, { action: "reassign", artisan_id: target || null, reason: reason.trim() });
@@ -4090,7 +4101,7 @@ function ReassignPanel({
           />
         ) : (
           <button type="button" className="button primary" disabled={session.busy} onClick={() => setTouched(true)}>
-            {target ? "Réaffecter" : "Remettre en attente"}
+            {target ? (intervention.artisan_id ? "Réaffecter" : "Attribuer") : "Remettre en attente"}
           </button>
         )}
       </>

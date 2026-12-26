@@ -71,7 +71,7 @@ async function unifiedJournal(request: Request) {
     return q;
   };
   const dossierQuery = (head: boolean, bounded: boolean) => {
-    let q = admin.from("audit_log").select("id,actor_id,intervention_id,action,created_at", { count: "exact", head });
+    let q = admin.from("audit_log").select("id,actor_id,intervention_id,action,detail,created_at", { count: "exact", head });
     if (kind.data === "sensitive") q = q.or(SENSITIVE_DOSSIER_CODES.map(code => `action.eq.${code},action.like.${code}:*`).join(","));
     if (actor.data) q = q.eq("actor_id", actor.data);
     if (bounded && dossierBound) q = q.lt("id", dossierBound);
@@ -87,7 +87,7 @@ async function unifiedJournal(request: Request) {
   if (platform.error || dossiers.error || platformTotal.error || dossierTotal.error) throw new ApiError(503, "Le journal d’audit est momentanément indisponible. Réessayez.");
   const merged: UnifiedEntry[] = [
     ...((platform.data ?? []) as unknown as AuditEntry[]).map(row => ({ ...row, source: "platform" as const, intervention_id: null, actor_name: null, actor_role: null })),
-    ...((dossiers.data ?? []) as unknown as { id: number; actor_id: string | null; intervention_id: string | null; action: string; created_at: string }[]).map(row => ({ id: row.id, actor_id: row.actor_id, action: row.action, target_kind: "intervention", target_id: row.intervention_id ?? "", details: {}, created_at: row.created_at, source: "dossier" as const, intervention_id: row.intervention_id, actor_name: null, actor_role: null })),
+    ...((dossiers.data ?? []) as unknown as { id: number; actor_id: string | null; intervention_id: string | null; action: string; detail: Record<string, unknown> | null; created_at: string }[]).map(row => ({ id: row.id, actor_id: row.actor_id, action: row.action, target_kind: "intervention", target_id: row.intervention_id ?? "", details: row.detail && typeof row.detail === "object" ? row.detail : {}, created_at: row.created_at, source: "dossier" as const, intervention_id: row.intervention_id, actor_name: null, actor_role: null })),
   ].sort((a, b) => (a.created_at < b.created_at ? 1 : a.created_at > b.created_at ? -1 : a.source === b.source ? b.id - a.id : a.source === "platform" ? -1 : 1));
   const entries = merged.slice(0, limit);
   const remaining = count(platform.count ?? 0) + count(dossiers.count ?? 0);

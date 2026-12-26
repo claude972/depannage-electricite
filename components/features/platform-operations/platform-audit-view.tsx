@@ -85,7 +85,7 @@ function Inner({ client, demo, scope }: PlatformAuditViewProps) {
               <thead><tr><th>Date</th><th>Action</th><th>Objet</th><th>Auteur</th></tr></thead>
               <tbody>
                 {list.data.entries.map((e) => {
-                  const action = auditActionLabel(e.action, e.decision);
+                  const action = auditActionLabel(e.action, e.decision, e.details);
                   return (
                     <tr key={`${e.source ?? "platform"}-${e.id}`} data-audit-entry={e.id} data-audit-source={e.source ?? "platform"} data-audit-code={action.code}>
                       <td>{dateTime(e.created_at)}</td>

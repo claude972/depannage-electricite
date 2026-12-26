@@ -52,7 +52,7 @@ const LABELS: Record<string, string> = {
   appointment_saved: "Rendez-vous enregistré",
   request_photo_deleted: "Photo de la demande supprimée",
   accept_mission: "Mission acceptée",
-  admin_reassigned: "Artisan réaffecté par l’administration",
+  admin_reassigned: "Attribution d’artisan modifiée par l’administration",
   admin_closed: "Dossier clôturé par l’administration",
   mission_released: "Mission rendue par l’artisan",
   admin_message: "Message de l’administration envoyé",
@@ -107,9 +107,17 @@ const APPLICATION_DECISIONS: Record<string, string> = {
   approve: "Artisan approuvé", reinstate: "Artisan réactivé", request_changes: "Corrections demandées à l’artisan",
   reject: "Candidature d’artisan refusée", suspend: "Artisan suspendu", reopen: "Candidature d’artisan rouverte",
 };
-export function auditActionLabel(action: string, decision?: string | null): AuditLabel {
+/** `admin_reassigned` covers three different acts; the entry's detail says which one (2026-12-26). */
+const ASSIGNMENT_CHANGES: Record<string, string> = {
+  assigned: "Artisan attribué par l’administration",
+  reassigned: "Artisan réaffecté par l’administration",
+  unassigned: "Dossier remis en attente par l’administration",
+};
+export function auditActionLabel(action: string, decision?: string | null, details?: Record<string, unknown> | null): AuditLabel {
   const raw = typeof action === "string" ? action : "";
   const [code = "", ...args] = raw.split(":");
+  const change = details && typeof details.change === "string" ? details.change : "";
+  if (code === "admin_reassigned" && Object.hasOwn(ASSIGNMENT_CHANGES, change)) return { label: ASSIGNMENT_CHANGES[change], code, known: true };
   if (code === "artisan_approval") {
     const approved = args.at(-1) === "true";
     if (decision && Object.hasOwn(APPLICATION_DECISIONS, decision)) return { label: APPLICATION_DECISIONS[decision], code, known: true };

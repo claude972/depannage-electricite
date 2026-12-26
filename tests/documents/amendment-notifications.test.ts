@@ -40,16 +40,19 @@ test("the notification is written through notify for the right recipient; never 
   const proposal = fakeAdmin();
   assert.equal(await notifyAmendment(proposal.get, "proposed", AMENDMENT, ARTISAN), true);
   assert.equal(proposal.calls.length, 1);
-  assert.equal(proposal.calls[0].name, "notify");
-  assert.equal(proposal.calls[0].args.p_recipient, CLIENT);
+  // Every requester of the dossier: the database picks them (creator, managers of the site) and skips the actor.
+  assert.equal(proposal.calls[0].name, "notify_requesters");
+  assert.equal(proposal.calls[0].args.p_job, AMENDMENT.intervention_id);
+  assert.equal("p_recipient" in proposal.calls[0].args, false);
   assert.equal(proposal.calls[0].args.p_actor, ARTISAN);
   assert.equal(proposal.calls[0].args.p_intervention, AMENDMENT.intervention_id);
   const decision = fakeAdmin();
   assert.equal(await notifyAmendment(decision.get, "accepted", AMENDMENT, CLIENT), true);
+  assert.equal(decision.calls[0].name, "notify");
   assert.equal(decision.calls[0].args.p_recipient, ARTISAN);
   assert.equal(decision.calls[0].args.p_kind, "quote_accepted");
   const self = fakeAdmin(ARTISAN);
-  assert.equal(await notifyAmendment(self.get, "proposed", AMENDMENT, ARTISAN), false);
+  assert.equal(await notifyAmendment(self.get, "accepted", AMENDMENT, ARTISAN), false);
   assert.equal(self.calls.length, 0);
   let built = 0;
   assert.equal(await notifyAmendment(() => { built++; return fakeAdmin().get(); }, "proposed", { id: AMENDMENT.id, version: 1, status: "proposed", total_cents: 14400 }, ARTISAN), false);

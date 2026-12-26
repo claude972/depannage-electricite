@@ -14,6 +14,8 @@ const timestamp = z.iso.datetime({ offset: true }).regex(/^\d{4}-\d{2}-\d{2}T\d{
 const auditRows = z.array(z.object({
   id: z.union([z.number().int().positive().safe(), z.string().regex(/^[1-9]\d*$/)]).transform(String),
   actor_id: uuid.nullable(), action: z.string().min(1).max(200), created_at: timestamp,
+  // What an administrator's attribution did, and between which artisans (identifiers only).
+  detail: z.object({ change: z.enum(["assigned", "reassigned", "unassigned"]), from_artisan_id: uuid.nullable(), to_artisan_id: uuid.nullable() }).nullable().optional().catch(null),
 })).max(50);
 const filtersSchema = z.object({
   status: z.enum(["requested", "assigned", "quoted", "accepted", "in_progress", "completed", "paid", "cancelled"]).nullable(),
@@ -30,7 +32,7 @@ type Filters = z.infer<typeof filtersSchema>;
 type Database = Awaited<ReturnType<typeof authenticatedClient>>["db"];
 async function readAudit(db: Database, id: string) {
   try {
-    const result = await db.from("audit_log").select("id,actor_id,action,created_at", { count: "exact" })
+    const result = await db.from("audit_log").select("id,actor_id,action,detail,created_at", { count: "exact" })
       .eq("intervention_id", id).order("created_at", { ascending: false }).order("id", { ascending: false }).limit(50);
     const rows = auditRows.safeParse(result.data);
     if (result.error || !rows.success || result.count === null || !Number.isSafeInteger(result.count) || result.count < rows.data.length)

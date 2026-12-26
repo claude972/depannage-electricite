@@ -716,7 +716,7 @@ export type AdminInterventionDetail = {
   quotes_limit: number;
   quotes_limited: boolean;
   audit?: { status: "error" } | {
-    status: "ok"; items: { id: string; actor_id: string | null; action: string; created_at: string }[];
+    status: "ok"; items: { id: string; actor_id: string | null; action: string; created_at: string; detail?: { change: "assigned" | "reassigned" | "unassigned"; from_artisan_id: string | null; to_artisan_id: string | null } | null }[];
     limit: number; limited: boolean;
   };
 };
