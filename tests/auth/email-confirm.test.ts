@@ -100,3 +100,12 @@ test("Auth refusals, 5xx, transport and malformed SDK payloads never claim confi
     await check(await r.GET(new Request(ORIGIN + "/auth/confirm?code=x")), "/?auth=expired");
   }
 });
+
+test("a used, expired or malformed PASSWORD link leads to the password form, never to the account confirmation", async () => {
+  const refused = { error: { status: 403, code: "otp_expired" }, data: { user: null, session: null } };
+  const r = route(refused);
+  await check(await r.GET(new Request(ORIGIN + "/auth/confirm?token_hash=opaque&type=recovery")), "/?auth=recovery_expired");
+  await check(await route().GET(new Request(ORIGIN + "/auth/confirm?type=recovery")), "/?auth=recovery_expired");
+  await check(await route(session(), "factory").GET(new Request(ORIGIN + "/auth/confirm?token_hash=x&type=recovery")), "/?auth=recovery_expired");
+  await check(await route(refused).GET(new Request(ORIGIN + "/auth/confirm?token_hash=opaque&type=signup")), "/?auth=expired");
+});

@@ -81,6 +81,8 @@ test("return parameters are hints only and never carry a success state", () => {
   assert.deepEqual(parseReturnParams("?payment=paid&intervention=abc"), null);
   assert.deepEqual(parseReturnParams("?connect=returned"), { kind: "connect", state: "returned" });
   assert.deepEqual(parseReturnParams("?auth=expired"), { kind: "auth", state: "expired" });
+  assert.deepEqual(parseReturnParams("?auth=recovery_expired"), { kind: "auth", state: "recovery_expired" });
+  assert.equal(parseReturnParams("?auth=recovery"), null);
   assert.equal(parseReturnParams(""), null);
 });
 const quotes: Quote[] = [

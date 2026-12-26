@@ -7,7 +7,8 @@ export const dynamic = "force-dynamic";
 export async function GET(request: Request) {
   const url = new URL(request.url);
   const input = parseEmailConfirmation(url.searchParams);
-  let destination = "/?auth=expired";
+  // A failed password link leads back to the password form, never to the account confirmation one.
+  let destination = url.searchParams.get("type") === "recovery" ? "/?auth=recovery_expired" : "/?auth=expired";
   if (input) {
     try {
       const db = await serverClient();
