@@ -114,3 +114,27 @@ export function BlockedPeople({ control }: { control: SafetyControl }) {
     </section>
   );
 }
+
+/** After a refusal the composer is gone. Keep its exact, account-scoped text available for copying. */
+export function BlockedDraft({ body }: { body: string }) {
+  const draft = useRef<HTMLTextAreaElement>(null);
+  const [notice, setNotice] = useState("");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(body);
+      setNotice(COPY.draftCopied);
+    } catch {
+      draft.current?.focus();
+      draft.current?.select();
+      setNotice(COPY.draftCopyFailed);
+    }
+  };
+  return (
+    <div className={styles.blocked}>
+      <p>{COPY.draftKept}</p>
+      <Field label={COPY.draftLabel}><textarea ref={draft} readOnly rows={3} value={body} /></Field>
+      <button type="button" className="button outline" onClick={() => void copy()}>{COPY.draftCopy}</button>
+      {notice && <p role="status">{notice}</p>}
+    </div>
+  );
+}

@@ -43,6 +43,8 @@ test('conversation : signaler, bloquer après confirmation, débloquer ; aucun e
   const safety = screen('components/message-safety.tsx'), conversation = screen('app/dossier/messages.tsx');
   assert.match(safety, /Alert\.alert\(COPY\.block/);
   for (const action of ['report', 'block', 'unblock']) assert.ok(safety.includes(`action: '${action}'`), action);
+  assert.match(conversation, /SAFETY_COPY.draftKept/);
+  assert.match(conversation, /<Copy selectable>\{body\}<\/Copy>/);
   assert.match(conversation, /writable=!closed&&!waiting&&!refused/);
   assert.match(conversation, /member&&item\.author_id!==profileId&&<MessageSafetyMenu/);
 });

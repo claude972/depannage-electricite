@@ -5,7 +5,7 @@ import { Action, Card, Copy, ReadState, Screen, usePalette } from '@/components/
 import { api, ApiFailure } from '@/lib/api';
 import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
 import { useSession } from '@/lib/session';
-import { mergeNotificationPage, notificationComplete, notificationDestination, notificationMarkSchema, notificationOpenLabel, notificationPageSchema, type NativeNotification, type NativeNotificationPage } from '@/lib/notification-contract';
+import { moderationPortalPath, mergeNotificationPage, notificationComplete, notificationDestination, notificationMarkSchema, notificationOpenLabel, notificationPageSchema, type NativeNotification, type NativeNotificationPage } from '@/lib/notification-contract';
 import { timestamp } from '@/lib/contracts';
 import { notificationLabel } from '../../../../shared/notification-labels';
 
@@ -92,13 +92,14 @@ function NotificationList({ token }: { token: string }) {
     <ReadState loading={loading && !page} error={error} onRetry={() => { if (!lock.current) void read(); }} />
     {!loading && !error && rows.length === 0 && <Card><Copy kind="subtitle">{unread ? 'Tout est à jour' : 'Aucune notification'}</Copy><Copy kind="muted">{unread ? 'Vous n’avez aucune notification non lue.' : 'Les nouvelles informations de votre espace apparaîtront ici.'}</Copy></Card>}
     {rows.map(item => {
-      const destination = notificationDestination(item);
+      const destination = notificationDestination(item), moderation = moderationPortalPath(item);
       return <Card key={item.id}>
         <Copy kind="label">{notificationLabel(item)}</Copy>
         <Text style={[styles.itemTitle, { color: palette.text }]}>{item.title}{!item.read_at ? ' · Non lue' : ''}</Text>
         <Copy>{item.body}</Copy>
         <Copy kind="muted">{timestamp(item.created_at)}</Copy>
         {destination ? <Action secondary label={notificationOpenLabel(destination)} onPress={() => router.push(destination)} />
+          : moderation ? <PublicLink label="Ouvrir la demande sur le site" onPress={() => openPortal(moderation)} />
           : !notificationComplete(item) && <>
             <Copy kind="muted">Les détails de cette notification sont sur le site.</Copy>
             <PublicLink label="Ouvrir mon espace sur le site" onPress={() => openPortal('/')} />

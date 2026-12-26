@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { mergeNotificationPage, notificationComplete, notificationDestination, notificationOpenLabel, notificationPageSchema, notificationSchema } from '../apps/mobile/src/lib/notification-contract';
+import { moderationPortalPath, mergeNotificationPage, notificationComplete, notificationDestination, notificationOpenLabel, notificationPageSchema, notificationSchema } from '../apps/mobile/src/lib/notification-contract';
 import { KIND_LABELS, notificationLabel } from '../shared/notification-labels';
 import { NOTIFICATION_KINDS } from '../lib/features/notifications/types';
 import { notificationLabel as webLabel } from '../lib/features/notifications/kinds';
@@ -60,4 +60,13 @@ test('the new kinds open what they are about, and nothing when the mission is go
   const team = { ...item, kind: 'team_updated', intervention_id: null };
   assert.equal(notificationDestination(team), null);
   assert.equal(notificationComplete(team), false);
+});
+
+test('les alertes de modération ouvrent la file des opérateurs, jamais les demandes personnelles', () => {
+  for (const subject of ['message_reported', 'user_blocked']) {
+    const alert = { ...item, kind: 'support_status_changed', support_ticket_id: id, intervention_id: null, payload: { subject } };
+    assert.equal(notificationDestination(alert), null);
+    assert.equal(moderationPortalPath(alert), '/#support-queue/' + id);
+  }
+  assert.equal(moderationPortalPath(item), null);
 });

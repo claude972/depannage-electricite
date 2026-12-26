@@ -47,7 +47,7 @@ import { Empty, Field, ConfirmAction, Unavailable } from "./ui";
 import { ReviewEstimate } from "../features/indicative-prices/indicative-range";
 import { useMessageReadState, useReadWhenShown } from "../features/message-read/use-message-read-state";
 import { MessageReadBadge, MessageReadControl } from "../features/message-read/message-read-control";
-import { BlockedPeople, MessageSafetyMenu } from "../features/message-safety/message-safety";
+import { BlockedDraft, BlockedPeople, MessageSafetyMenu } from "../features/message-safety/message-safety";
 import safetyStyles from "../features/message-safety/message-safety.module.css";
 import { useMessageSafety } from "../features/message-safety/use-message-safety";
 import { SAFETY_COPY, USAGE_RULES_PATH } from "../../shared/message-safety";
@@ -1160,6 +1160,7 @@ export function MessageCenter({
             {!unavailable && writable && writingBlocked && (
               <p className={`inline-note ${safetyStyles.refused}`} role="status" data-message-writing-blocked>{SAFETY_COPY.writingBlocked}</p>
             )}
+            {!unavailable && writable && writingBlocked && body.trim() && <BlockedDraft key={threadKey} body={body} />}
             {!unavailable && confirmedLate === threadKey && (
               <p className={`form-note ${safetyStyles.note}`} role="status" data-message-confirmed>Votre message est bien parti.</p>
             )}

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { MESSAGE_SAFETY_SUBJECTS } from '../../../../shared/message-safety';
 
 export const notificationSchema = z.object({
   id: z.uuid(), kind: z.string(), title: z.string(), body: z.string(),
@@ -18,8 +19,14 @@ const dossierKinds = new Set(['mission_assigned', 'mission_received', 'mission_r
 // Décisions sur la candidature et échéances de pièces : tout se lit et se complète dans « Ma candidature ».
 const applicationKinds = new Set(['account_approved', 'account_suspended', 'credential_reminder']);
 
+export function moderationPortalPath(item: NativeNotification) {
+  return item.support_ticket_id && MESSAGE_SAFETY_SUBJECTS.includes(item.payload.subject)
+    ? '/#support-queue/' + item.support_ticket_id : null;
+}
+
 /** Never interpret an arbitrary payload URL as a native route. */
 export function notificationDestination(item: NativeNotification) {
+  if (moderationPortalPath(item)) return null;
   if ((item.kind === 'support_replied' || item.kind === 'support_status_changed') && item.support_ticket_id)
     return { pathname: '/dossier/assistance-suivi' as const, params: { ticket_id: item.support_ticket_id } };
   if (item.support_ticket_id || item.kind.startsWith('support_')) return null;

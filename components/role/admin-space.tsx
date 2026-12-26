@@ -1,4 +1,5 @@
 "use client";
+import { ReportedMessage } from "../features/message-safety/reported-message";
 import { PLATFORM_COMMISSION_PERCENT, URGENCY_SURCHARGE_PERCENT } from "../../shared/commercial-facts";
 import { invoiceFunctionLabel, refundFunctionLabel } from "../../lib/features/platform-operations/config";
 import { auditActionLabel } from "../../lib/features/platform-operations/audit-labels";
@@ -4571,7 +4572,7 @@ function AssistanceCentre({
   onOpenDossier: (id: string) => void;
 }) {
   const list = useSupportList(session, ticketId);
-  if (ticketId) return <SupportTicketView session={session} id={ticketId} onBack={onBack} onOpenDossier={onOpenDossier} onNavigate={onNavigate} />;
+  if (ticketId) return <SupportTicketView key={ticketId} session={session} id={ticketId} onBack={onBack} onOpenDossier={onOpenDossier} onNavigate={onNavigate} />;
 
   const { page, rows, filters } = list;
   const filtering = Boolean(filters.status || filters.q);
@@ -4940,7 +4941,8 @@ function SupportTicketView({
         </dl>
       </section>
 
-      <Panel title="Historique" count={events.length} intro="Du plus ancien au plus récent. Chaque réponse et chaque changement d’état y sont inscrits ; rien n’est modifié a posteriori.">
+      <ReportedMessage key={attempt} session={session} ticket={ticket} onChanged={reread} />
+      <Panel title="Historique" count={events.length} intro="Les réponses et les changements d’état sont présentés du plus ancien au plus récent.">
         <ol className={styles.timeline}>
           {events.map((ev) => {
             const msg = ev.message_id ? messageById.get(ev.message_id) : undefined;
