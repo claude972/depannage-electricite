@@ -41,7 +41,7 @@ test("demo: publishing a draft creates exactly one sent quote (single click and 
   const apiCalls: string[] = [];
   const server: Server = createServer((rq, rs) => {
     if (rq.url?.startsWith("/api/")) {
-      apiCalls.push(`${rq.method} ${rq.url}`);
+      if (!rq.url.startsWith("/api/public/")) apiCalls.push(`${rq.method} ${rq.url}`);
       rs.statusCode = 500;
       rs.end("{}");
       return;

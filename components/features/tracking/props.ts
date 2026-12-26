@@ -20,6 +20,8 @@ export type TrackingLeafProps = {
   interventionId: string;
   /** Démonstration explicite seulement : rien n’est lu ni envoyé. */
   demo?: { snapshot: TrackingSnapshot; route?: TrackingRoute | null };
+  /** The dossier already records the arrival (or its end): the server has closed the sharing. */
+  arrived?: boolean;
   onNavigate?: (view: string, param?: string) => void;
   /** Injectable pour les tests ; défaut navigator.geolocation. `null` = indisponible. */
   geolocation?: GeoLike | null;

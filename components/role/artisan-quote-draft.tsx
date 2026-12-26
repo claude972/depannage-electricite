@@ -16,6 +16,10 @@ import { quoteLineTotalCents, quoteTotals } from "./artisan-lists";
 import { TAX_RATE_HINT, TAX_RATE_OPTIONS, TAX_RATE_PLACEHOLDER, TAX_RATE_REQUIRED, parseTaxRateInput, taxRateLabel, type TaxRate } from "../app/tax-rate";
 import { QuoteGridPicker } from "../features/quote-grid/quote-grid";
 import { COPY as GRID_COPY, type GridSource } from "../features/quote-grid/model";
+import { VALIDITY_REQUIRED } from "../features/quote-documents/amendment-form";
+import { defaultValidUntil, validateValidUntil } from "../../lib/features/quote-documents/validity";
+import { URGENCY_SURCHARGE_PERCENT } from "../../shared/commercial-facts";
+import { URGENCY_LINE_LABEL, URGENCY_REMINDER, isUrgencyLine, urgencySurchargeCents } from "../../shared/urgency-surcharge";
 
 type EditLine = { label: string; quantity: string; price: string };
 type LineErrors = { label?: string; quantity?: string; price?: string };
@@ -74,6 +78,14 @@ function toLines(lines: EditLine[]): Line[] | null {
     out.push({ label: l.label, quantity, unit_price_cents });
   }
   return out;
+}
+/** cahier.4: adds or recalculates the urgency line, never twice; null when the other lines cannot be priced yet. */
+export function withUrgencyLine(lines: EditLine[]): EditLine[] | null {
+  const others = lines.filter((l) => !isUrgencyLine(l.label));
+  const priced = toLines(others);
+  const cents = priced && others.length < MAX_LINES ? urgencySurchargeCents(priced) : null;
+  if (cents === null || cents > MAX_PRICE_CENTS) return null;
+  return [...others, { label: URGENCY_LINE_LABEL, quantity: "1", price: String(cents / 100) }];
 }
 /** Removes template lines left unchanged at 0 € (never a line the artisan priced or renamed). */
 export function withoutUnusedDefaults(lines: Line[]): Line[] {
@@ -145,12 +157,16 @@ export function QuoteDraftEditor({
   interventionId,
   onPublished,
   replaces,
+  urgent = false,
 }: {
   session: Session;
   interventionId: string;
+  /** Urgent request: the surcharge announced to the client is recalled and may be added in one tap. */
+  urgent?: boolean;
   /** After a successful publication: the exact quote id when the server gives it, otherwise
-   *  undefined and the caller selects the newest sent quote of the dossier. */
-  onPublished: (quoteId: string | undefined) => void;
+   *  undefined and the caller selects the newest sent quote of the dossier. `validity`: whether the
+   *  « valable jusqu’au » date was recorded with it (null: not applicable, demonstration). */
+  onPublished: (quoteId: string | undefined, validity: "saved" | "failed" | null) => void;
   /** Sent quote that a publication from this editor replaces (dossier status "quoted"). */
   replaces?: Quote;
 }) {
@@ -158,6 +174,8 @@ export function QuoteDraftEditor({
   const [envelope, setEnvelope] = useState<QuoteDraftEnvelope | null>(null);
   const [lines, setLines] = useState<EditLine[]>(DEFAULT_LINES);
   const [taxRate, setTaxRate] = useState<TaxRate | null>(null);
+  const [validUntil, setValidUntil] = useState(() => defaultValidUntil());
+  const [urgencyNote, setUrgencyNote] = useState("");
   const [touched, setTouched] = useState(false);
   const [pending, setPending] = useState<Pending>(null);
   const [conflict, setConflict] = useState<Conflict | null>(null);
@@ -208,7 +226,10 @@ export function QuoteDraftEditor({
   const totals = quoteTotals(parsed ?? [], taxRate);
   const subtotal = totals.subtotal;
   const tax = totals.tax ?? 0;
-  const missing = publishBlockers(parsed, taxRate);
+  const validity = validateValidUntil(validUntil);
+  const validityError = !validity.ok ? validity.message : validity.value === null ? VALIDITY_REQUIRED : "";
+  const missing = [...publishBlockers(parsed, taxRate), ...(validityError ? ["une date de validité à venir"] : [])];
+  const surcharged = lines.some((l) => isUrgencyLine(l.label));
   const publishable = saveValid && missing.length === 0;
   const draft = envelope?.draft ?? null;
   const dirty = draft ? !sameDraft(parsed, taxRate, draft.lines, draft.tax_rate) : true;
@@ -256,6 +277,22 @@ export function QuoteDraftEditor({
     else setFailure(result.message);
     return null;
   };
+  // p4.9: the validity belongs to the PUBLISHED quote (existing set_terms command): recorded right after.
+  const recordValidity = async (quoteId: string | undefined): Promise<"saved" | "failed" | null> => {
+    if (session.mode !== "live") return null;
+    if (!quoteId || !validity.ok || validity.value === null) return "failed";
+    try {
+      const saved = await sessionRef.current.features.quoteDocuments.command({ action: "set_terms", quote_id: quoteId, valid_until: validity.value });
+      return saved ? "saved" : "failed";
+    } catch {
+      return "failed";
+    }
+  };
+  const addSurcharge = () => {
+    const next = withUrgencyLine(lines);
+    setUrgencyNote(next ? "" : "Renseignez d’abord les quantités et les prix des autres lignes.");
+    if (next) setLines(next);
+  };
   const send = async () => {
     setTouched(true);
     if (!envelope || !publishable) return;
@@ -283,7 +320,8 @@ export function QuoteDraftEditor({
       setTaxRate(null);
       setTouched(false);
       setConflict(null);
-      onPublished(result.envelope.quote_id);
+      onPublished(result.envelope.quote_id, await recordValidity(result.envelope.quote_id));
+      setValidUntil(defaultValidUntil());
       // Re-read once the workspace has been refreshed: the new envelope then names the
       // published quote as current, so it is never reported as "another channel".
       setPhase("loading");
@@ -354,7 +392,7 @@ export function QuoteDraftEditor({
   if (phase === "loading")
     return (
       <section className={`panel ${styles.editor}`} aria-labelledby="quote-draft-title">
-        <h2 id="quote-draft-title">{replaces ? "Réviser le devis" : "Établir le devis"}</h2>
+        <h2 id="quote-draft-title" tabIndex={-1}>{replaces ? "Réviser le devis" : "Établir le devis"}</h2>
         <Loader label="Lecture du brouillon…" />
       </section>
     );
@@ -368,6 +406,7 @@ export function QuoteDraftEditor({
           blocker="quote-draft-route"
         >
           <p>Brouillon indisponible ; l’envoi direct reste possible.</p>
+          {urgent && <p>{URGENCY_REMINDER}</p>}
           {replaces && (
             <p>
               Le devis envoyé {quoteRef(replaces.id)} ({money(replaces.total_cents)} TTC) sera
@@ -389,7 +428,7 @@ export function QuoteDraftEditor({
           onSubmit={(values) =>
             void sessionRef.current
               .action(interventionId, "send_quote", values)
-              .then((ok) => ok && onPublished(undefined))
+              .then((ok) => ok && onPublished(undefined, session.mode === "live" ? "failed" : null))
           }
         />
       </div>
@@ -427,7 +466,7 @@ export function QuoteDraftEditor({
     >
       <div className={styles.head}>
         <div>
-          <h2 id="quote-draft-title">{replaces ? "Réviser le devis" : "Établir le devis"}</h2>
+          <h2 id="quote-draft-title" tabIndex={-1}>{replaces ? "Réviser le devis" : "Établir le devis"}</h2>
           <p className={styles.lead}>
             Enregistrez votre brouillon à tout moment : il reste privé tant que vous n’envoyez
             pas le devis au client.
@@ -639,6 +678,16 @@ export function QuoteDraftEditor({
       {lines.length >= MAX_LINES && (
         <p className={styles.hint}>{MAX_LINES} lignes maximum par devis.</p>
       )}
+      {urgent && (
+        <div className={styles.urgency} data-quote-urgency={surcharged ? "added" : "missing"}>
+          <p>{URGENCY_REMINDER}</p>
+          <button type="button" className="button outline" disabled={busy} onClick={addSurcharge}>
+            {surcharged ? `Recalculer la majoration d’urgence (+${URGENCY_SURCHARGE_PERCENT} %)` : `Ajouter la majoration d’urgence (+${URGENCY_SURCHARGE_PERCENT} %)`}
+          </button>
+          {surcharged && <p>Recalculez-la si vous modifiez une autre ligne. Vous pouvez aussi la modifier ou la retirer.</p>}
+          {urgencyNote && <p role="alert">{urgencyNote}</p>}
+        </div>
+      )}
 
       <div className={styles.tax}>
         <Field
@@ -662,6 +711,13 @@ export function QuoteDraftEditor({
               </option>
             ))}
           </select>
+        </Field>
+        <Field
+          label="Valable jusqu’au (inclus)"
+          hint="Le client peut accepter le devis jusqu’à la fin de ce jour. Vous pouvez changer cette date."
+          error={validityError || undefined}
+        >
+          <input type="date" value={validUntil} onChange={(ev) => setValidUntil(ev.target.value)} data-quote-valid-until="" />
         </Field>
       </div>
 

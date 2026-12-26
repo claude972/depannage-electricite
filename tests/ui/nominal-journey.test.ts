@@ -38,6 +38,7 @@ test("démo artisan, offres : clic sur une offre demo-* ⇒ résumé local ⇒ a
     assert.match(summary, /Distance\s*non calculée/);
     assert.match(summary, /\d{3}\*\*/, "masked postal code");
     await p.locator("[data-available-accept]").first().click();
+    await p.locator("[data-available-accept-confirm]").first().click(); // p4.4: accepting is confirmed
     await page.waitForTimeout(800);
     const hash = String(await p.evaluate("location.hash"));
     assert.match(hash, new RegExp(`${String(id)}$`), `opened the accepted demo dossier (${hash})`);

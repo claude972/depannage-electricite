@@ -516,8 +516,38 @@ export class ShareController {
       this.deps.onStatus({ kind: "idle" });
     } catch (error) {
       if (gen !== this.generation) return;
+      // p2.4: 409 = the shown version was outdated. The re-read state decides: this session no longer
+      // shared ⇒ the goal is reached, no error; still shared under a newer version ⇒ ONE retry.
+      if (failureOf(error).status === 409 && this.deps.reload) {
+        const fresh = await this.deps.reload().catch(() => null);
+        if (gen !== this.generation || this.disposed) return;
+        if (fresh) {
+          this.deps.onSnapshot(fresh);
+          const t = fresh.tracking;
+          if (!t.shared || t.session_id !== sessionId) return this.deps.onStatus({ kind: "idle" });
+          try {
+            const next = await this.deps.command({ action, expected_version: t.control_version, payload: { session_id: sessionId } });
+            if (gen !== this.generation || this.disposed || next === null) return;
+            this.deps.onSnapshot(next);
+            return this.deps.onStatus({ kind: "idle" });
+          } catch (again) {
+            if (gen !== this.generation) return;
+            return this.deps.onStatus({ kind: "error", message: failureOf(again).message, retryable: false });
+          }
+        }
+      }
       this.deps.onStatus({ kind: "error", message: failureOf(error).message, retryable: false });
     }
+  }
+
+  /** p2.4: the server ended the sharing itself (arrival declared on the dossier, end of the job):
+   *  local stop only, no command sent for a session that no longer exists. */
+  endedByServer() {
+    if (this.disposed) return;
+    const active = this.watchId !== null || Boolean(this.sessionId) || this.pendingStart;
+    this.halt();
+    this.sessionId = null;
+    if (active) this.deps.onStatus({ kind: "idle" });
   }
 
   /**

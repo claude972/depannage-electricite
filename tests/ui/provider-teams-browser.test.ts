@@ -468,7 +468,7 @@ test("câblage réel (démo client / gestionnaire « Vue d’ensemble ») : aucu
 
 test("câblage réel (démo artisan « Missions ») : note honnête, aucun appel /api", { skip }, async () => {
   const src = readFileSync("components/role/artisan-space.tsx", "utf8");
-  assert.match(src, /<ProviderTeamsPanel\s+key=\{`teams\|\$\{session\.mutationContext\.userId\(\) \?\? "-"\}\|\$\{session\.mutationContext\.generation\(\)\}`\}\s+context=\{session\.mutationContext\}\s+demo=\{session\.mode === "demo"\}\s+\/>/);
+  assert.match(src, /<ProviderTeamsPanel\s+key=\{`teams\|\$\{session\.mutationContext\.userId\(\) \?\? "-"\}\|\$\{session\.mutationContext\.generation\(\)\}`\}\s+context=\{session\.mutationContext\}\s+demo=\{session\.mode === "demo"\}\s+target=\{teamTarget\}\s+\/>/);
   await withApp(async (open) => {
     const { page, errors, api } = await open("artisan-missions", 390);
     const r = await page.evaluate(() => ({ note: document.querySelector('[data-provider-teams="demo"]')?.textContent ?? null, overflow: document.documentElement.scrollWidth - document.documentElement.clientWidth }));

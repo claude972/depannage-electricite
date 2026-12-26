@@ -20,6 +20,7 @@ export function TrackingAnchor({
   authority,
   organizationId,
   siteId,
+  arrived,
 }: {
   session: Session;
   /** Stage of the dossier in real time, and its address for the destination search (viewer only). */
@@ -30,6 +31,7 @@ export function TrackingAnchor({
   authority: { canWrite: boolean; reason?: string };
   organizationId?: string;
   siteId?: string;
+  arrived?: boolean;
 }) {
   const state = session.capabilities.tracking;
   useProbeWhenUnknown(session, "tracking", { interventionId });
@@ -58,6 +60,7 @@ export function TrackingAnchor({
     client,
     interventionId,
     demo,
+    arrived,
   };
   return variant === "artisan" ? <ArtisanTrackingPanel {...props} /> : <TrackingCard {...props} />;
 }

@@ -116,7 +116,7 @@ test("lecture ponctuelle ?id : résumé anonymisé ; 404 ⇒ « plus disponible 
   assert.equal(h.get().point?.phase, "ready");
   const out = html(createElement(p.AvailableMissionsPanel as never, { initial: h.get(), onAccept: async () => true, onOpenAccepted() {} } as never));
   assert.match(out, /<dt>Code postal<\/dt><dd>972\*\*<\/dd>/);
-  assert.match(out, /<dt>Distance<\/dt><dd>non calculée<\/dd>/);
+  assert.match(out, /<dt>Distance<\/dt><dd>non calculée ; indiquée dans la liste des offres quand un rayon d’intervention est enregistré/);
   assert.match(out, /<dt>Estimation indicative<\/dt><dd>80,00\s€ – 180,00\s€<\/dd>/);
   assert.doesNotMatch(out, /<dt>(Adresse|Contact|Téléphone|Description|Client)<\/dt>/);
   assert.doesNotMatch(out, /12 rue|@|client_id/);

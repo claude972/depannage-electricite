@@ -181,7 +181,26 @@ const ACTION_NOTICES: Record<string, string> = {
   save_appointment: "Rendez-vous enregistré.",
   save_report: "Compte rendu enregistré.",
   sign_report: "Compte rendu signé.",
+  release_mission: "Mission rendue : elle ne vous est plus attribuée.",
+  add_report_addendum: "Complément ajouté au compte rendu.",
 };
+/** p3.12: result of an artisan dossier action, named after what was really recorded. */
+export function artisanNotice(body: ArtisanCommand): string {
+  switch (body.action) {
+    case "save_profile":
+      return "Brouillon enregistré.";
+    case "submit_application":
+      return "Candidature envoyée. L’opérateur l’examine.";
+    case "set_availability":
+      return body.available ? "Disponibilité activée." : "Disponibilité en pause : vous ne recevez plus de nouvelles offres.";
+    case "link_credential":
+      return "Document ajouté à votre dossier. L’opérateur l’examine.";
+    case "set_capacity_limit":
+      return "Préférence enregistrée.";
+    default:
+      return "Modification enregistrée.";
+  }
+}
 export function actionNotice(name: string, demo: boolean): string {
   const text = ACTION_NOTICES[name];
   if (!text) return demo ? "Modification enregistrée dans la démonstration." : "Modification enregistrée.";
@@ -1322,7 +1341,6 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
             ...profile,
             ...fields,
             application_status: "draft",
-            available: false,
             submitted_at: null,
             updated_at: new Date().toISOString(),
           };
@@ -1359,7 +1377,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         }
         writeDemo(DEMO_KEYS.artisan, { artisan_profile: nextProfile, credentials });
         ctx.when(setData)({ ...data, artisan_profile: nextProfile });
-        ctx.notice("Dossier enregistré dans la démonstration. Aucune vérification réelle n’est effectuée.");
+        ctx.notice(`${artisanNotice(body)} (démonstration, rien n’est envoyé)`);
         return;
       }
       try {
@@ -1376,7 +1394,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         throw e;
       }
       if (ctx.alive()) await refresh();
-      ctx.notice("Dossier enregistré. L’examen reste réalisé par l’opérateur.");
+      ctx.notice(artisanNotice(body));
     });
   }
 

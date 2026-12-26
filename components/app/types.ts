@@ -201,6 +201,8 @@ export type ArtisanProfile = {
   /** E75 (contract A, optional): personal capacity preference; null = unlimited. */
   capacity_limit?: number | null;
   capacity_version?: number;
+  /** Definitive refusal of the application, until the operator reopens it. */
+  refused_at?: string | null;
 };
 export type CredentialKind = "registration" | "liability" | "qualification" | "other";
 export type ArtisanCredential = {
@@ -214,6 +216,8 @@ export type ArtisanCredential = {
 export type ArtisanDossier = {
   artisan_profile: ArtisanProfile | null;
   credentials: ArtisanCredential[];
+  /** What still prevents the submission or the approval (codes of shared/artisan-application.ts). */
+  application_blockers?: { submission: string[]; approval: string[] } | null;
 };
 export type Participant = {
   id: string;
@@ -275,6 +279,23 @@ export type Operations = {
   report_evidence_required?: boolean;
   /** E60: acknowledgement of the current report revision, or null. */
   report_receipt?: ReportReceipt | null;
+  /** Why the saved report can no longer be edited; null = still editable. */
+  report_lock?: "signed" | "paid" | "dispute" | null;
+  /** Dated additions to a frozen report, oldest first. */
+  report_addenda?: ReportAddendum[];
+  /** Versions signed by the requester, most recent first. */
+  signed_reports?: SignedReport[];
+  /** Artisan only: approval of his current sent quote by the client's organisation; null = nothing waiting. */
+  quote_approval?: { quote_id: string; state: "pending" | "rejected" } | null;
+};
+export type ReportAddendum = { id: string; body: string; created_at: string };
+export type SignedReport = {
+  report_revision: string;
+  signed_at: string;
+  signature_name: string;
+  summary: string;
+  checks: ReportCheck[];
+  declarant?: string | null;
 };
 export type OperationBody =
   | { action: "decline_offer"; reason: string }
@@ -292,6 +313,8 @@ export type OperationBody =
       before_photo_id?: string | null;
       after_photo_id?: string | null;
     }
+  | { action: "release_mission"; reason: string }
+  | { action: "add_report_addendum"; command_id: string; body: string }
   | { action: "sign_report"; report_revision: string; acknowledged: true; signature_name: string }
   | { action: "reassign"; artisan_id: string | null; reason: string };
 export type ArtisanCommand =

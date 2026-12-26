@@ -136,6 +136,12 @@ textarea.input {
     grid-template-columns: minmax(0, 1fr);
   }
 }
+.phone {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  color: var(--ui-accent);
+}
 .confirm {
   display: grid;
   flex: 1 1 100%;

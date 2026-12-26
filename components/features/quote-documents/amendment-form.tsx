@@ -12,18 +12,21 @@ import {
   type AmendmentFormInput,
   type LineInput,
 } from "../../../lib/features/quote-documents/panel-model";
+import { defaultValidUntil } from "../../../lib/features/quote-documents/validity";
 import { TAX_RATE_OPTIONS, TAX_RATE_PLACEHOLDER, TAX_RATE_HINT, TAX_RATE_REQUIRED, parseTaxRateInput } from "../../app/tax-rate";
 import styles from "./quote-documents.module.css";
 
 /** The submitted value is exactly what the (backend-owned) validator returns: no rate literal is
  *  restated here, so the type follows the canonical list once the backend widens it. */
 export type AmendmentValue = Extract<ReturnType<typeof validateAmendmentForm>, { ok: true }>["value"];
-/** Starts with NO rate: the issuer chooses explicitly. */
-export const initialAmendmentInput = (): AmendmentFormInput => ({ lines: [emptyLine()], taxRate: "", reason: "", validUntil: "" });
+/** Starts with NO rate (the issuer chooses explicitly) and a proposed validity he may change. */
+export const initialAmendmentInput = (): AmendmentFormInput => ({ lines: [emptyLine()], taxRate: "", reason: "", validUntil: defaultValidUntil() });
+export const VALIDITY_REQUIRED = "Indiquez jusqu’à quelle date cette offre est valable.";
 /** Submit guard: an explicit supported rate (lib/tax-rates) first, then the shared validator. */
 export function checkAmendment(input: AmendmentFormInput, now: Date = new Date()): { ok: true; value: AmendmentValue } | { ok: false; errors: AmendmentFormErrors } {
   const result = validateAmendmentForm(input, now);
   if (parseTaxRateInput(input.taxRate) === null) return { ok: false, errors: { ...(result.ok ? { lines: input.lines.map(() => ({})) } : result.errors), taxRate: TAX_RATE_REQUIRED } };
+  if (!input.validUntil.trim()) return { ok: false, errors: { ...(result.ok ? { lines: input.lines.map(() => ({})) } : result.errors), validUntil: VALIDITY_REQUIRED } };
   return result;
 }
 
@@ -125,9 +128,9 @@ export function AmendmentForm({
             {errors?.taxRate ? <small className="field-error">{errors.taxRate}</small> : <small>{TAX_RATE_HINT}</small>}
           </div>
           <div className={`field ${errors?.validUntil ? "field-invalid" : ""}`}>
-            <label htmlFor={`${id}-valid`}>Valable jusqu’au (facultatif)</label>
+            <label htmlFor={`${id}-valid`}>Valable jusqu’au (inclus)</label>
             <input id={`${id}-valid`} type="date" value={input.validUntil} onChange={(e) => setInput((s) => ({ ...s, validUntil: e.target.value }))} aria-invalid={errors?.validUntil ? true : undefined} />
-            {errors?.validUntil && <small className="field-error">{errors.validUntil}</small>}
+            {errors?.validUntil && <small className="field-error" role="alert">{errors.validUntil}</small>}
           </div>
         </div>
         <div className={`field ${errors?.reason ? "field-invalid" : ""}`}>

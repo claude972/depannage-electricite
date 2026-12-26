@@ -68,6 +68,7 @@ test(`parcours interactif client ↔ artisan (démo) à ${width} px : demande �
     assert.match(summary, /non calculée/);
     assert.doesNotMatch(summary, /8 rue Victor Hugo|salon/, "no address / description before acceptance");
     await page.locator("[data-available-accept]").click();
+    await page.locator("[data-available-accept-confirm]").click(); // p4.4: accepting is confirmed
     await page.waitForTimeout(1200);
     assert.equal(await page.evaluate(() => location.hash), `#detail/${job.id}`);
     assert.match(await main(page), /8 rue Victor Hugo/, "private dossier after acceptance");
@@ -134,6 +135,7 @@ test(`parcours interactif client ↔ artisan (démo) à ${width} px : demande �
     await page.getByLabel("Résumé des travaux réalisés").fill("Prise du salon remplacée, circuit contrôlé et remis en service.");
     await page.getByRole("textbox", { name: "Contrôle 1", exact: true }).fill("Serrage des bornes");
     await page.getByRole("textbox", { name: "Contrôle 2", exact: true }).fill("Test de continuité");
+    for (const check of await page.getByLabel("Résultat").all()) await check.selectOption("pass"); // each check needs its result
     await page.getByLabel("Nom déclaré").fill("Alex Martin");
     await click(page, "Enregistrer le compte rendu");
     assert.ok(await page.getByRole("button", { name: "Modifier le compte rendu", exact: true }).count(), "report saved");
