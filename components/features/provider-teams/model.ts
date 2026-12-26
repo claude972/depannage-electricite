@@ -156,7 +156,7 @@ export const COPY = {
   noTeam: "Vous n’êtes membre d’aucune équipe.",
   invitationsTitle: "Invitations reçues",
   noInvitations: "Aucune invitation en attente pour l’adresse e-mail confirmée de votre compte.",
-  invitationNote: "Une invitation n’est visible que par le compte dont l’e-mail confirmé correspond. Aucun e-mail ni SMS n’est envoyé.",
+  invitationNote: "Une invitation n’est visible que par le compte dont l’e-mail confirmé correspond. Un e-mail prévient la personne quand l’envoi est en service ; dans tous les cas, l’invitation reste visible dans son espace.",
   roleNote: "Les rôles d’équipe (propriétaire, coordinateur, technicien) ne changent pas votre rôle sur la plateforme.",
   technicianNote: "En tant que technicien, vous suivez uniquement vos interventions affectées : ni prix, ni paiement, ni documents.",
   assignClosed: "Dossier terminé : l’affectation n’est plus possible.",

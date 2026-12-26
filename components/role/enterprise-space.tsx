@@ -5439,8 +5439,8 @@ function MembersView({ c }: { c: Ctx }) {
                   <h2 id="invitations-title">Invitations</h2>
                   <p>
                     {overview.permissions.automated_invitation_email
-                      ? "Envoi automatique par email"
-                      : "Aucun e-mail automatique : transmettez le code vous-même"}
+                      ? "L’invitation part par e-mail ; vous pouvez aussi transmettre le lien vous-même"
+                      : "Pas d’envoi par e-mail pour le moment : transmettez le lien vous-même"}
                   </p>
                 </div>
               </div>
