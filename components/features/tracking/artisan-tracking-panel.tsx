@@ -15,7 +15,7 @@ export function ArtisanTrackingPanel(props: TrackingLeafProps) {
   return <PanelBody key={trackingKey(props)} {...props} />;
 }
 
-function PanelBody({ state, unavailableMessage, scope, client, demo, geolocation, now = Date.now }: TrackingLeafProps) {
+function PanelBody({ state, unavailableMessage, scope, client, demo, geolocation, now = Date.now, arrived = false }: TrackingLeafProps) {
   const [snapshot, setSnapshot] = useState<TrackingSnapshot | null>(demo?.snapshot ?? null);
   const [loadError, setLoadError] = useState("");
   const [status, setStatus] = useState<ShareStatus>({ kind: "idle" });
@@ -71,6 +71,16 @@ function PanelBody({ state, unavailableMessage, scope, client, demo, geolocation
     if (failed) void reload();
   }, [failed, reload]);
 
+  // p2.4: « Je suis arrivé » declared on the dossier ends the sharing on the server. Stop here too and
+  // re-read, so the panel never keeps « Partage en cours » nor sends a stop that would be refused.
+  const wasArrived = useRef(arrived);
+  useEffect(() => {
+    if (wasArrived.current === arrived) return;
+    wasArrived.current = arrived;
+    if (arrived) controller.current?.endedByServer();
+    void reload();
+  }, [arrived, reload]);
+
   // Âge de la dernière position envoyée (affichage seulement).
   useEffect(() => {
     if (status.kind !== "sharing") return;
@@ -100,7 +110,7 @@ function PanelBody({ state, unavailableMessage, scope, client, demo, geolocation
       </p>
 
       {!canShare ? (
-        <p className={styles.muted}>{scope.authority.reason || "Le partage n’est pas ouvert pour ce dossier."}</p>
+        <p className={styles.muted}>{arrived ? "Votre arrivée est enregistrée : le partage de position est terminé." : scope.authority.reason || "Le partage n’est pas ouvert pour ce dossier."}</p>
       ) : status.kind === "consent" ? (
         <div className={styles.consent} role="group" aria-labelledby="tracking-consent-title">
           <h3 id="tracking-consent-title">Avant de partager votre position</h3>

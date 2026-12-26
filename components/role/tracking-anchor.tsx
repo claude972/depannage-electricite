@@ -18,6 +18,7 @@ export function TrackingAnchor({
   authority,
   organizationId,
   siteId,
+  arrived,
 }: {
   session: Session;
   variant: "artisan" | "viewer";
@@ -25,6 +26,7 @@ export function TrackingAnchor({
   authority: { canWrite: boolean; reason?: string };
   organizationId?: string;
   siteId?: string;
+  arrived?: boolean;
 }) {
   const state = session.capabilities.tracking;
   useProbeWhenUnknown(session, "tracking", { interventionId });
@@ -51,6 +53,7 @@ export function TrackingAnchor({
     client,
     interventionId,
     demo,
+    arrived,
   };
   return variant === "artisan" ? <ArtisanTrackingPanel {...props} /> : <TrackingCard {...props} />;
 }
