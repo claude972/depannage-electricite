@@ -1,4 +1,5 @@
 import { isolatedMigrationSql } from './sql-isolated-migrations.mjs';
+import { completeApplications } from "./artisan-application-fixture.mjs";
 process.on('uncaughtException',error=>{console.error(error.message,error.query||'',error.detail||'');process.exit(1)});
 // Isolated PostgreSQL with explicit Auth/Storage stubs, not a real multi-session race proof.
 import {readFile,readdir} from 'node:fs/promises';import assert from 'node:assert/strict';
@@ -11,6 +12,7 @@ create schema storage;create table storage.buckets(id text primary key,name text
 create table storage.objects(id uuid primary key default gen_random_uuid(),bucket_id text,name text);alter table storage.objects enable row level security;`);
 const dir=new URL('../supabase/migrations/',import.meta.url);
 for(const name of(await readdir(dir)).filter(n=>n.endsWith('.sql')).sort())await db.exec((await isolatedMigrationSql(db, name, await readFile(new URL(name,dir),'utf8'))).replace('create extension if not exists pgcrypto;','-- extension omitted only in local harness'));
+await completeApplications(db);
 console.log('PASS: all twelve migrations execute under isolated PostgreSQL/Auth/Storage stubs');
 const ids={};let n=1;for(const actor of['client','artisan','otherArtisan','admin','manager']){ids[actor]=`50000000-0000-4000-8000-${String(n++).padStart(12,'0')}`;await db.query('insert into auth.users(id,raw_user_meta_data,email,email_confirmed_at) values($1,$2,$3,now())',[ids[actor],JSON.stringify({role:actor==='artisan'||actor==='otherArtisan'?'artisan':actor==='manager'?'manager':'client',full_name:actor}),`${actor.toLowerCase()}@example.invalid`]);}
 await db.query("update public.profiles set role='admin' where id=$1",[ids.admin]);
@@ -52,7 +54,7 @@ await as('artisan',save);assert.equal((await dossier('artisan')).profile.artisan
 console.log('PASS: cancellation/reassignment release old obligations, while explicit suspension remains prioritary and cannot be reset by self-edit');
 const candidate=await job();
 await denied(as('artisan',"select public.intervention_action($1,'accept_mission')",[candidate]),'42501');
-await denied(as('admin',"select public.reassign_intervention($1,$2,'Cible non approuvée')",[candidate,ids.artisan]),'42501');
+await denied(as('admin',"select public.reassign_intervention($1,$2,'Cible non approuvée')",[candidate,ids.artisan]),'P0001'); // named refusal since 20261226120003
 assert.equal((await db.query('select status from public.interventions where id=$1',[candidate])).rows[0].status,'requested');
 await approve('artisan');await as('artisan',"select public.intervention_action($1,'accept_mission')",[candidate]);await denied(as('artisan',save),'P0001');
 for(const actor of['client','manager','admin'])await denied(as(actor,save),'42501');

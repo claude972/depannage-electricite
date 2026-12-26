@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ASSIGNMENT_REFUSALS } from "@/shared/assignment-refusals";
 import { authenticatedClient, apiError, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
 import { releaseCancelledDossierHold } from "@/lib/features/guest/card-hold";
@@ -20,6 +21,7 @@ const EXIT_REFUSALS: Record<string, string> = {
   "Mission can no longer be released": "Cette mission ne peut plus être rendue : le devis est accepté ou l’intervention a commencé. Contactez l’assistance.",
   "Artisan already assigned": "Cet artisan est déjà attribué au dossier.",
   "Dossier already waiting": "Le dossier est déjà en attente d’attribution.",
+  ...ASSIGNMENT_REFUSALS,
   "Dossier already closed": "Ce dossier est déjà réglé ou annulé : il ne peut plus être clôturé.",
   "Payment exists for dossier": "Un paiement existe pour ce dossier : il ne peut pas être clôturé d’ici. Traitez d’abord le paiement dans Finance.",
   ...FINANCIAL_FREEZE_REFUSALS,

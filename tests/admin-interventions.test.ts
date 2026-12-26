@@ -1,4 +1,5 @@
 import test from "node:test";
+import { searchFold } from "../shared/search-fold";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -46,7 +47,8 @@ function matchAtom(row: Row, expression: string): boolean {
   const parsed = /^([a-z_]+)\.(eq|lt|gte|lte|ilike)\.(.*)$/s.exec(expression);
   assert.ok(parsed, `Unexpected provider expression: ${expression}`);
   const [, field, op, raw] = parsed, value = raw.startsWith('"') ? raw.slice(1, -1) : raw;
-  if (op === "ilike") return String(row[field]).toLocaleLowerCase().includes(value.slice(1, -1).toLocaleLowerCase());
+  // admin_search_text is the computed field of migration 20261226120003: the texts of the dossier, folded like the query.
+  if (op === "ilike") return (field === "admin_search_text" ? searchFold([row.description, row.address, row.city, row.postal_code].join(" ")) : String(row[field]).toLocaleLowerCase()).includes(value.slice(1, -1).toLocaleLowerCase());
   const actual = field === "created_at" ? micros(String(row[field])) : String(row[field]);
   const expected = field === "created_at" ? micros(value) : value;
   if (op === "eq") return actual === expected;
@@ -154,9 +156,32 @@ test("the INT-XXXXXX reference shown to clients finds its dossier (any case), an
   }
   const none = await (await harness().get(new URLSearchParams({ q: "INT-ABCDEF" }))).json();
   assert.equal(none.page.total, 0);
-  // Without « INT- », six letters stay a literal city/description search.
+  // Six hex letters alone may be a word or a reference: both are searched.
   const literal = harness(); await literal.get(new URLSearchParams({ q: "facade" }));
-  assert.ok(literal.requests.find(r => r.table === "interventions")!.url.searchParams.get("or")?.includes("ilike"));
+  assert.equal(literal.requests.find(r => r.table === "interventions")!.url.searchParams.get("or"), "(and(id.gte.facade00-0000-0000-0000-000000000000,id.lte.facadeff-ffff-ffff-ffff-ffffffffffff),admin_search_text.ilike.%facade%)");
+});
+test("p5.7: the reference is found as people write it — « INT 100000 », « INT100000 », « #100000 », « 100000 »", async () => {
+  for (const q of ["INT 100000", "int100000", "#INT-100000"]) {
+    const h = harness(), body = await (await h.get(new URLSearchParams({ q }))).json();
+    assert.equal(body.page.total, fixtures.length, q);
+    assert.equal(h.requests.find(r => r.table === "interventions")!.url.searchParams.getAll("id").length, 2, q);
+  }
+  for (const q of ["100000", "#100000", "# 100000"]) {
+    const body = await (await harness().get(new URLSearchParams({ q }))).json();
+    assert.equal(body.page.total, fixtures.length, q); assert.equal(body.filters.q, "100000");
+  }
+  // A postal code is not six hex digits: it stays a text search, and a cursor still pages a bare reference.
+  assert.equal((await (await harness().get(new URLSearchParams({ q: "97200" }))).json()).page.total, fixtures.filter(r => r.postal_code === "97200").length);
+  const h = harness(), first = await (await h.get("limit=3&q=100000")).json(); assert.ok(first.page.next_cursor);
+  const next = await (await h.get(new URLSearchParams({ q: "100000", limit: "3", cursor: first.page.next_cursor }))).json();
+  assert.equal(next.interventions.length, 3); assert.ok(!next.interventions.some((r: Row) => first.interventions.some((a: Row) => a.id === r.id)));
+});
+test("p5.1: a dossier is found without accents or capitals, by description, city or address", async () => {
+  const lit = fixtures.filter(r => String(r.description).includes("éclairage")).length;
+  for (const [q, expected] of [["eclairage", lit], ["ECLAIRAGE", lit], ["l’eclairage de l'entree", lit], ["electrique", fixtures.length - lit], ["fort-de-france", fixtures.filter(r => r.city === "Fort-de-France").length], ["adresse privee 12", fixtures.filter(r => /Adresse privée 12/.test(String(r.address))).length]] as [string, number][]) {
+    const body = await (await harness().get(new URLSearchParams({ q }))).json();
+    assert.ok(expected > 0); assert.equal(body.page.total, expected, q);
+  }
 });
 
 test("malformed cursor, duplicate/unknown parameters, wildcards and filter injection are rejected before dossier queries", async () => {

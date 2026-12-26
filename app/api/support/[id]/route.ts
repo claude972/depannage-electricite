@@ -1,6 +1,7 @@
 import { z } from "zod";
 import { authenticatedClient, apiError, ApiError, assertOrigin, dbError } from "@/lib/supabase/server";
 import { uuid, validated } from "@/lib/supabase/validation";
+import { accountLabels } from "@/lib/features/platform-operations/account-labels";
 import { supportOperatorPermissions, supportTicketPermissions } from "@/lib/features/support/permissions";
 export const dynamic = "force-dynamic";
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -39,7 +40,9 @@ export async function GET(request: Request, context: Context) {
     if (hasMore && pageEvents.length === 0) throw new ApiError(503, "L’historique n’a pas été renvoyé. Réessayez.");
     const messages = pageEvents.length ? await db.from("support_messages").select(messageFields).eq("ticket_id", id).gt("version", after).lte("version", end).order("version").limit(limit) : { data: [], error: null };
     dbError(messages.error);
-    return Response.json({ ticket: ticket.data, messages: messages.data ?? [], events: pageEvents,
+    // p5.5: an operator of the global queue reads who is asking; the requester's own view is unchanged.
+    const creator = rights.can_read_all && ticket.data.creator_id !== user.id ? (await accountLabels(db, [ticket.data.creator_id])).get(ticket.data.creator_id) ?? null : null;
+    return Response.json({ ticket: creator ? { ...ticket.data, creator_name: creator.name, creator_role: creator.role } : ticket.data, messages: messages.data ?? [], events: pageEvents,
       permissions: supportTicketPermissions(rights, user.id, ticket.data),
       page: { limit, after_version: after, next_after_version: hasMore ? end : null, has_more: hasMore, total_events: count(eventTotal.count), total_messages: count(messageTotal.count) },
     }, { headers: privateHeaders });

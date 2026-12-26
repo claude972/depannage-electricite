@@ -6,6 +6,7 @@ import vm from "node:vm";
 import { transformSync } from "esbuild";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
+import { searchFold } from "../shared/search-fold";
 
 // Actual route + installed SDK against an isolated HTTP provider, not live RLS/cloud.
 const require = createRequire(import.meta.url);
@@ -35,7 +36,8 @@ function atom(row: Row, expression: string): boolean {
   const [, field, op, raw] = parsed, value = raw.startsWith('"') ? raw.slice(1, -1) : raw;
   if (op === "in") return raw.slice(1, -1).split(",").includes(String(row[field]));
   if (op === "ilike") {
-    const text = field === "directory_profile_name" ? String(row.full_name).normalize("NFKC") : String(row[field]);
+    // The computed fields of migration 20261226120003: the stored name, folded like the query.
+    const text = field === "directory_profile_name" ? searchFold(String(row.full_name)) : field === "directory_organization_name" ? searchFold(String(row.name)) : String(row[field]);
     return text.toLocaleLowerCase().includes(value.slice(1, -1).toLocaleLowerCase());
   }
   const actual = field === "created_at" ? micros(String(row[field])) : String(row[field]);
@@ -147,4 +149,18 @@ test("provider caps cannot silently truncate history or artisan enrichment; miss
   const body = await (await harness("admin", { cap: 10 }).get("kind=clients&limit=100")).json(); assert.equal(body.items.length, 10); assert.equal(body.page.has_more, true); assert.equal(body.page.total, 237);
   assert.equal((await harness("admin", { enrichmentCap: 1 }).get("kind=artisans&limit=100")).status, 503);
   assert.equal((await harness("admin", { missingCount: true }).get("kind=clients")).status, 503);
+});
+
+test("p5.1: names are found without accents or capitals, for clients, artisans and organisations", async () => {
+  for (const [kind, q, expected] of [
+    ["artisans", "equipe electricite", artisans.filter(r => String(r.full_name).includes("Électricité")).length],
+    ["artisans", "ÉLECTRICITÉ", artisans.filter(r => String(r.full_name).includes("Électricité")).length],
+    ["clients", "l’equipe d'alice", clients.filter(r => String(r.full_name).includes("Alice")).length],
+    ["organizations", "equipe bureaux", organizations.filter(r => String(r.name).includes("Bureaux")).length],
+  ] as [Kind, string, number][]) {
+    const h = harness(), body = await (await h.get(new URLSearchParams({ kind, q }))).json();
+    assert.equal(body.page.total, expected, `${kind} ${q}`); assert.ok(expected > 0);
+    const sent = h.requests.find(r => !r.gate && [...r.url.searchParams.keys()].some(key => key.startsWith("directory_")))!;
+    assert.match(sent.url.searchParams.get(kind === "organizations" ? "directory_organization_name" : "directory_profile_name")!, /^ilike\.%[a-z’' ]+%$/);
+  }
 });

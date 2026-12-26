@@ -10,6 +10,7 @@ import { adminClient, apiError, ApiError, assertOrigin, authenticatedClient, dbE
 import { validated } from "@/lib/supabase/validation";
 import { checked, privateHeaders, requestSchema } from "@/lib/features/data-requests/contracts";
 import { CONFIRMATION_WORD, erasurePlan, executeErasure, readExecutions } from "@/lib/features/data-requests/erasure-execution";
+import { accountLabelsAsAdmin } from "@/lib/features/platform-operations/account-labels";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 type Context = { params: Promise<{ id: string }> };
@@ -43,7 +44,9 @@ export async function GET(request: Request, ctx: Context) {
       if (holder.error || !holder.data) throw unavailable();
       account = holder.data;
     }
-    return Response.json({ request_state: row.state, account, execution, can_execute: Boolean(plan?.eligible), administrator: isAdmin, plan, confirmation_word: CONFIRMATION_WORD }, { headers: privateHeaders });
+    // p5.o3: who executed it, by name (the request itself was admitted by the review command above).
+    const executor = execution?.executed_by ? (await accountLabelsAsAdmin(admin, [execution.executed_by])).get(execution.executed_by)?.name ?? null : null;
+    return Response.json({ request_state: row.state, account, execution: execution ? { ...execution, executed_by_name: executor } : execution, can_execute: Boolean(plan?.eligible), administrator: isAdmin, plan, confirmation_word: CONFIRMATION_WORD }, { headers: privateHeaders });
   } catch (error) { return failed(error); }
 }
 export async function POST(request: Request, ctx: Context) {

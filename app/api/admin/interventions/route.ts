@@ -3,6 +3,7 @@ import { z } from "zod";
 import { authenticatedClient, adminClient, apiError, ApiError, dbError } from "@/lib/supabase/server";
 import { readArtisanSettlement } from "@/lib/features/payments/artisan-settlement";
 import { uuid } from "@/lib/supabase/validation";
+import { searchFold } from "@/shared/search-fold";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -50,7 +51,8 @@ function exactMicroseconds(value: string): bigint {
   return BigInt(Date.parse(value)) * 1000n + BigInt(fraction.slice(3).padEnd(3, "0") || "0");
 }
 function readFilters(params: URLSearchParams): Filters {
-  const search = params.get("q")?.normalize("NFKC").replace(/\s+/gu, " ").trim() || null;
+  // « #C5829D » is the reference as people write it: the sign is dropped before the alphabet check.
+  const search = params.get("q")?.normalize("NFKC").replace(/\s+/gu, " ").trim().replace(/^#\s*/, "") || null;
   // Raw PostgREST `or` filters are not escaped by the SDK. Only a literal alphabet
   // without filter delimiters/wildcards is accepted, never a browser-built expression.
   // https://supabase.com/docs/reference/javascript/or
@@ -66,10 +68,13 @@ function readFilters(params: URLSearchParams): Filters {
   return parsed.data;
 }
 // The order reference shown to clients is « INT- » + the first 6 hex digits of the dossier id
-// (shared/order-reference.ts). Only the explicit « INT- » form is a reference, so a 6-letter
-// city or description word is never mistaken for one.
-function orderPrefix(q: string): string | null {
-  return /^INT-([A-F0-9]{6})$/i.exec(q)?.[1]?.toLowerCase() ?? null;
+// (shared/order-reference.ts). « INT-C5829D », « INT C5829D » and « INTC5829D » are that reference.
+// Six hex digits alone (« C5829D ») may be a reference or a word (« decade »): both are searched.
+function orderPrefix(q: string): { prefix: string; only: boolean } | null {
+  const named = /^INT[- ]?([A-F0-9]{6})$/i.exec(q)?.[1];
+  if (named) return { prefix: named.toLowerCase(), only: true };
+  const bare = /^[A-F0-9]{6}$/i.exec(q)?.[0];
+  return bare ? { prefix: bare.toLowerCase(), only: false } : null;
 }
 function filterFingerprint(filters: Filters): string {
   return createHash("sha256").update(JSON.stringify(filters)).digest("hex");
@@ -99,11 +104,14 @@ function filteredQuery(db: Database, filters: Filters, head = false, cursor: z.i
   if (filters.created_to) query = query.lte("created_at", filters.created_to);
   let searchExpression: string | null = null;
   if (filters.q) {
-    const prefix = orderPrefix(filters.q);
-    if (uuid.safeParse(filters.q).success) query = query.eq("id", filters.q);
+    const reference = orderPrefix(filters.q);
+    // Accents and case are ignored on both sides (computed field admin_search_text, migration 20261226120003).
+    const text = `admin_search_text.ilike.%${searchFold(filters.q)}%`;
     // UUIDs order by their bytes: every id starting with these 6 hex digits lies in this range.
-    else if (prefix) query = query.gte("id", `${prefix}00-0000-0000-0000-000000000000`).lte("id", `${prefix}ff-ffff-ffff-ffff-ffffffffffff`);
-    else searchExpression = `description.ilike.%${filters.q}%,city.ilike.%${filters.q}%,postal_code.ilike.%${filters.q}%`;
+    const range = reference ? [`${reference.prefix}00-0000-0000-0000-000000000000`, `${reference.prefix}ff-ffff-ffff-ffff-ffffffffffff`] : null;
+    if (uuid.safeParse(filters.q).success) query = query.eq("id", filters.q);
+    else if (reference?.only) query = query.gte("id", range![0]).lte("id", range![1]);
+    else searchExpression = range ? `and(id.gte.${range[0]},id.lte.${range[1]}),${text}` : text;
   }
   // A single explicit logical tree keeps literal search AND cursor filtering distinct.
   // Cursor values are validated; quoting preserves the exact timestamp including microseconds.

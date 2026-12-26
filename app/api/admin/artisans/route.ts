@@ -2,6 +2,8 @@ import { z } from "zod";
 import { authenticatedClient, adminClient, apiError, assertOrigin, ApiError, dbError } from "@/lib/supabase/server";
 import { stripeClient } from "@/lib/supabase/stripe";
 import { uuid, validated } from "@/lib/supabase/validation";
+import { applicationBlockers, applicationBlockersText } from "@/shared/artisan-application";
+import { accountLabelsAsAdmin } from "@/lib/features/platform-operations/account-labels";
 const schema = z.object({
   user_id: uuid,
   command_id: uuid,
@@ -46,9 +48,11 @@ async function artisanFile(userId: string) {
       transfers = remote.configuration?.recipient?.capabilities?.stripe_balance?.stripe_transfers?.status === "active" ? "active" : "inactive";
     } catch { transfers = "unknown"; }
   }
+  // p5.o3: the history names the administrator who decided.
+  const authors = await accountLabelsAsAdmin(admin, rows.data.map(row => row.actor_id));
   return {
     payment_account: { linked: Boolean(accountId), transfers },
-    decisions: rows.data.map(row => ({ id: row.id, actor_id: row.actor_id, decided_at: row.created_at, action: row.payload.application_decision, reason: row.payload.reason ?? null, application_version: row.payload.application_version, ...(row.payload.definitive ? { definitive: true } : {}), ...(row.payload.reopened ? { reopened: true } : {}) })),
+    decisions: rows.data.map(row => ({ id: row.id, actor_id: row.actor_id, actor_name: (row.actor_id && authors.get(row.actor_id)?.name) || null, decided_at: row.created_at, action: row.payload.application_decision, reason: row.payload.reason ?? null, application_version: row.payload.application_version, ...(row.payload.definitive ? { definitive: true } : {}), ...(row.payload.reopened ? { reopened: true } : {}) })),
   };
 }
 const artisanSchema = z.object({ id: uuid, full_name: z.string(), artisan_approved: z.boolean(), created_at: z.iso.datetime({ offset: true }) }).strict();
@@ -105,6 +109,12 @@ export async function POST(request: Request) {
     if (NEGATIVE_ACTIONS.includes(data.action) && !data.reason) throw new ApiError(422, REASON_REQUIRED);
     if (data.definitive && data.action !== "request_changes") throw new ApiError(422, "Seule une candidature soumise peut être refusée.");
     const incomplete = (e: { code?: string; message?: string } | null) => e?.code === "P0001" && e.message === "A complete submitted application is required for approval or reinstatement";
+    // p3.o1: an application is approved only with its three required documents, none expired.
+    const documentsMissing = (e: { code?: string; message?: string; details?: unknown } | null) => {
+      if (e?.code !== "P0001" || e.message !== "Required credentials missing or expired") return;
+      const missing = applicationBlockersText(applicationBlockers(e.details));
+      throw new ApiError(409, `Cette candidature ne peut pas être approuvée${missing ? ` : ${missing}` : " : une pièce obligatoire manque ou est expirée"}. Demandez un complément à l’artisan.`);
+    };
     // The decision and its log entry (reason, « definitive ») are one SQL transaction (migration
     // 20261123090000): the refusal can no longer be lost between the two writes.
     const atomic = await db.rpc("record_artisan_application_decision", { p_user_id: data.user_id, p_action: data.action, p_expected_version: data.expected_version, p_command_id: data.command_id, p_reason: data.reason ?? null, p_definitive: data.definitive === true });
@@ -112,6 +122,7 @@ export async function POST(request: Request) {
       const recorded = (atomic.data as { reason_recorded?: unknown } | null)?.reason_recorded;
       return Response.json({ success: true, ...(data.reason ? { reason_recorded: recorded === true } : {}) }, { headers: privateHeaders });
     }
+    documentsMissing(atomic.error);
     if (incomplete(atomic.error)) throw new ApiError(422, "Un dossier complet et soumis est requis pour approuver ou réactiver cet artisan.");
     // R-SRV-21 (migration 20261123100000): the same command id sent again with another reason.
     if (atomic.error.code === "P0001" && (atomic.error.message === "Command replayed with a different reason" || atomic.error.message === "Command identity conflict"))
@@ -119,6 +130,7 @@ export async function POST(request: Request) {
     // Only a database that does not have the command yet falls back to the two-step path below.
     if (atomic.error.code !== "PGRST202") dbError(atomic.error);
     const { error } = await db.rpc("decide_artisan_application", { p_user_id: data.user_id, p_action: data.action, p_expected_version: data.expected_version, p_command_id: data.command_id });
+    documentsMissing(error);
     if (incomplete(error))
       throw new ApiError(422, "Un dossier complet et soumis est requis pour approuver ou réactiver cet artisan.");
     dbError(error);

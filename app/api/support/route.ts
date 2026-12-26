@@ -4,6 +4,7 @@ import { authenticatedClient, apiError, ApiError, dbError } from "@/lib/supabase
 import { uuid, validated } from "@/lib/supabase/validation";
 import { assertOrigin } from "@/lib/supabase/server";
 import { supportOperatorPermissions } from "@/lib/features/support/permissions";
+import { accountLabels } from "@/lib/features/platform-operations/account-labels";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const privateHeaders = { "Cache-Control": "private, no-store" };
@@ -62,7 +63,10 @@ export async function GET(request: Request) {
       if (!parsed.success) throw new ApiError(503, "Le curseur de suivi est indisponible.");
       next = Buffer.from(JSON.stringify(parsed.data)).toString("base64url");
     }
-    return Response.json({ tickets, page: { limit, total: count(total.count), has_more: hasMore, next_cursor: next }, filters }, { headers: privateHeaders });
+    // p5.5: in the global queue, the operator reads who is asking (name and role), never in « mine ».
+    const creators = scope === "all" ? await accountLabels(db, tickets.map(ticket => ticket.creator_id)) : null;
+    const listed = creators ? tickets.map(ticket => ({ ...ticket, creator_name: creators.get(ticket.creator_id)?.name ?? null, creator_role: creators.get(ticket.creator_id)?.role ?? null })) : tickets;
+    return Response.json({ tickets: listed, page: { limit, total: count(total.count), has_more: hasMore, next_cursor: next }, filters }, { headers: privateHeaders });
   } catch (error) { return failed(error); }
 }
 export async function POST(request: Request) {
