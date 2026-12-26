@@ -72,6 +72,7 @@ import {
   loginLanding,
   membershipRole,
   monthPeriods,
+  invitationNotice,
   parseHash,
   teamLink,
   parseReturnParams,
@@ -2627,7 +2628,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
       if (ctx.alive()) await refresh();
       ctx.notice(
         body.action === "create_invitation"
-          ? "Invitation créée. Transmettez le code vous-même : aucun email n’est envoyé automatiquement."
+          ? invitationNotice(created?.delivery)
           : "Modification enregistrée.",
       );
     });

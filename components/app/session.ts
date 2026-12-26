@@ -127,6 +127,12 @@ export function buildHash(view: View, param?: string): string {
 export function isPublicView(view: View) {
   return PUBLIC_VIEWS.includes(view) || view === "forbidden";
 }
+/** Message shown once an organization invitation is saved: says whether an e-mail really left. */
+export function invitationNotice(delivery: "email_sent" | "manual_share" | undefined): string {
+  return delivery === "email_sent"
+    ? "Invitation créée. Un e-mail avec le lien vient de partir ; vous pouvez aussi transmettre le code vous-même."
+    : "Invitation créée. Aucun e-mail n’est parti : transmettez le code ou le lien vous-même.";
+}
 /** A signed-in destination reached by hash: a non-public view with its parameter. */
 export type DeepLink = { view: View; param: string };
 /** Where the team invitations received by e-mail (#auth/team) are answered. */

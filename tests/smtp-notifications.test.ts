@@ -4,7 +4,9 @@ import { smtpProblem, smtpConfiguration, teamMessage } from "../lib/features/ema
 import { handleEmailDispatch } from "../lib/features/notifications/external-delivery/resend";
 import { notificationEmail, smtpNotificationConfiguration } from "../lib/features/notifications/external-delivery/smtp";
 import type { RpcClient } from "../lib/features/notifications/external-delivery/worker";
-import { loginLanding } from "../components/app/session";
+import { execFileSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { invitationNotice, loginLanding } from "../components/app/session";
 import { fakeServerHelpers, loadModule } from "./documents/harness";
 import { fakeSmtp } from "./smtp-server";
 
@@ -114,6 +116,34 @@ test("invitation d’équipe : lien vers le bon écran selon le compte", () => {
   assert.deepEqual(loginLanding("#auth/team", null, "artisan"), { view: "missions", param: "" });
   assert.deepEqual(loginLanding("#auth/team", null, "client"), { view: "profile", param: "parametres" });
   assert.deepEqual(loginLanding("#auth/team", null, "manager"), { view: "overview", param: "" });
+});
+
+test("invitation d’entreprise : le message dit si un e-mail est vraiment parti", () => {
+  assert.match(invitationNotice("email_sent"), /e-mail avec le lien vient de partir/);
+  for (const none of ["manual_share", undefined] as const) {
+    assert.match(invitationNotice(none), /Aucun e-mail n’est parti/);
+    assert.doesNotMatch(invitationNotice(none), /vient de partir/);
+  }
+});
+
+test("serveur : le site reçoit les réglages d’envoi et courriels.sh ouvre les notifications", () => {
+  const read = (name: string) => readFileSync(new URL(`../serveur/${name}`, import.meta.url), "utf8");
+  const compose = read("compose.yaml"), site = compose.slice(compose.indexOf("\n  site:"), compose.indexOf("\n  base:"));
+  for (const name of ["SMTP_HOST", "SMTP_PORT", "SMTP_USER", "SMTP_PASS", "SMTP_EXPEDITEUR", "NOTIFICATION_DELIVERY_SECRET", "NOTIFICATIONS_EMAIL_MAX_HEURE", "NOTIFICATIONS_EMAIL_MAX_JOUR"])
+    assert.match(site, new RegExp(`^      ${name}: \\$\\{${name}`, "m"), name);
+  assert.match(site, /NEXT_PUBLIC_APP_URL: https:\/\/\$\{HOTE_SITE\}/);
+  // Une valeur écrite ici, même vide, l'emporterait sur secrets-site.env (choix de Resend).
+  assert.doesNotMatch(site, /NOTIFICATIONS_EMAIL_PROVIDER/);
+  // Sans réglage, les valeurs du site sont vides ou celles par défaut : rien ne part.
+  const unset = Object.fromEntries([...site.matchAll(/^      ([A-Z_]+): \$\{\1:-([^}]*)\}$/gm)].map((m) => [m[1], m[2]]));
+  assert.equal(smtpNotificationConfiguration({ ...env, ...unset }), null);
+  assert.deepEqual([unset.NOTIFICATIONS_EMAIL_MAX_HEURE, unset.NOTIFICATIONS_EMAIL_MAX_JOUR], ["40", "300"]);
+  const mail = read("courriels.sh"), open = read("notifications.sh");
+  assert.ok(mail.indexOf("dc up -d --no-build --wait comptes site") < mail.indexOf('"$ICI/notifications.sh"'), "le site redémarre avec le compte d’envoi avant l’essai");
+  assert.ok(mail.indexOf("SMTP_HOST=%s") > 0);
+  assert.match(open, /base\/envois\.sql/);
+  assert.ok((open.match(/\{ fermer; erreur /g) ?? []).length >= 3, "un essai raté referme l’envoi");
+  for (const script of ["courriels.sh", "notifications.sh", "schema.sh"]) execFileSync("bash", ["-n", new URL(`../serveur/${script}`, import.meta.url).pathname]);
 });
 
 test("écrans : Membres, préférences et Exploitation disent l’état réel de l’envoi", async () => {
