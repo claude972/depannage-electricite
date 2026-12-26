@@ -26,7 +26,7 @@ export type ReconciliationPanelProps = {
 const uuid = (): string | null => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
 const when = (iso: string) => {
   const d = new Date(iso);
-  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("fr-FR", { dateStyle: "short", timeStyle: "medium" });
+  return Number.isNaN(d.getTime()) ? iso : d.toLocaleString("fr-FR", { timeZone: "America/Martinique", dateStyle: "short", timeStyle: "medium" });
 };
 
 export function ReconciliationPanel(props: ReconciliationPanelProps) {

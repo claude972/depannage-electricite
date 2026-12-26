@@ -31,6 +31,7 @@ window.respond = (u) => {
   const ok = (body) => new Response(JSON.stringify(body), { status: 200, headers: { "content-type": "application/json" } });
   if (u.startsWith("/api/documents?id=")) return ok({ url: "https://files.example.test/signed.png" });
   if (u.startsWith("/api/payments/checkout")) return ok({ available: false });
+  if (u.includes("/booking-location") && ${o.long ? "true" : "false"}) return ok({ booking_location: { latitude: null, longitude: null, access_details: text } });
   if (u.startsWith("/api/quotes/")) return ok({ quote, intervention: { id: J, category: "panel", status, site_id: null }, version: { current_quote_id: Q, is_current: true } });
   if (u.startsWith("/api/warranty")) return ok({ cases: [], enabled: true, next_cursor: null, has_active: false, availability: status === "paid" ? { state: "open", open_until: "2027-12-26T20:00:00Z", requests_enabled: true } : { state: "awaiting_payment", open_until: null, requests_enabled: true } });
   return new Response("{}", { status: 503 });
@@ -127,7 +128,9 @@ test("dossier du client : photos, étapes, dates, annulation et mots très longs
     ["paid", setup({ status: "paid", quote: "accepted" }), async (page) => {
       assert.match(await words(page), /Vous pouvez demander la garantie jusqu’au 26 déc\. 2027\./);
     }],
-    ["long", setup({ status: "requested", long: true }), async () => undefined],
+    ["long", setup({ status: "requested", long: true }), async (page) => {
+      await page.getByText("Complément d’accès").waitFor();
+    }],
   ]);
 });
 
@@ -137,6 +140,7 @@ test("devis : accepter demande une confirmation qui rappelle le total", { skip }
     await page.getByRole("button", { name: "Accepter le devis" }).click();
     assert.deepEqual(await page.evaluate("window.done"), [], "nothing on the first press");
     assert.match(await words(page), /Accepter ce devis de 86,19 € TTC \?/);
+    assert.match(await words(page), /la demande reste annulable tant que l’artisan n’est pas parti/);
     if (process.env.QA_SHOTS) return;
     await page.getByRole("button", { name: "Retour" }).last().click();
     await page.getByRole("button", { name: "Accepter le devis" }).click();

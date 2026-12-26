@@ -36,7 +36,7 @@ import {
 import styles from "./approvals.module.css";
 
 const uuid = (): string | null => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
-const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+const when = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: "America/Martinique", dateStyle: "medium", timeStyle: "short" });
 export type Member = { id: string; label: string };
 const stepLabel = (s: Step, members: Member[] | null) => ("role" in s ? (s.role === "owner" ? "Propriétaire de l’organisation" : "Gestionnaire du site") : members?.find((m) => m.id.toLowerCase() === s.user_id.toLowerCase())?.label ?? `Membre ${s.user_id.slice(0, 8)}`);
 type Deps = { context: Context; api?: ApApi; store?: () => Store | null; newId?: () => string | null; demo?: boolean; loadMembers?: () => Promise<Member[] | null> };

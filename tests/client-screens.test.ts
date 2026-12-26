@@ -2,7 +2,7 @@
 // payment and warranty wording, and the button that changes nothing in a confirmation.
 import test from "node:test";
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { readFileSync, readdirSync } from "node:fs";
 import { createElement } from "react";
 import { renderToString } from "react-dom/server";
 import { dossierMilestones } from "../lib/features/interventions/milestones";
@@ -94,4 +94,17 @@ test("p1.8, p2.14, p4.10, donnees.1 — accepting a quote and cancelling both as
   const closed = renderToString(createElement(ConfirmAction, { label: "Annuler la demande", message: "?", confirmLabel: "Confirmer", onConfirm: async () => undefined }));
   assert.match(closed, /Annuler la demande/);
   assert.doesNotMatch(closed, /Confirmer/, "nothing to confirm before the first press");
+});
+
+test("donnees.9 — no screen shows a clock time in the time zone of the device", () => {
+  const files = (readdirSync("components", { recursive: true }) as string[]).filter((f) => /\.tsx?$/.test(f)).map((f) => `components/${f}`);
+  const wrong: string[] = [];
+  for (const file of files) {
+    readFileSync(file, "utf8").split("\n").forEach((line, n) => {
+      // A formatter that prints hours (or a whole date and time) must name the island's time zone.
+      const clock = /toLocaleTimeString\(|new Date\([^)]*\)\.toLocaleString\("fr-FR"\)|(toLocaleString|DateTimeFormat)\("fr-FR", \{[^}]*(timeStyle|hour:)/.test(line);
+      if (clock && !/timeZone/.test(line)) wrong.push(`${file}:${n + 1}`);
+    });
+  }
+  assert.deepEqual(wrong, []);
 });

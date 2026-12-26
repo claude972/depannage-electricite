@@ -2036,7 +2036,7 @@ export function QuoteView({
           <ConfirmAction
             key={quote.id}
             label={<><Icon name="check" /> Accepter le devis</>}
-            message={`Accepter ce devis de ${money(quote.total_cents)} TTC ? Il servira de base au règlement après l’intervention, et vous ne pourrez plus le refuser.`}
+            message={`Accepter ce devis de ${money(quote.total_cents)} TTC ? Il servira de base au règlement après l’intervention. Une fois accepté, il ne pourra plus être refusé ; la demande reste annulable tant que l’artisan n’est pas parti.`}
             confirmLabel="Oui, accepter ce devis"
             className="button primary large"
             busy={session.busy}

@@ -8,7 +8,7 @@ import { BODY_MAX, EDITOR_COPY, EDITOR_INITIAL, TITLE_MAX, createEditorApi, crea
 import styles from "./warranty-policy.module.css";
 
 const uuid = (): string | null => (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function" ? crypto.randomUUID() : null);
-const day = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "long", timeStyle: "short" });
+const day = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: "America/Martinique", dateStyle: "long", timeStyle: "short" });
 
 export type WarrantyPolicyEditorProps = {
   /** Session mutation context: storage key and every reply are bound to uid + generation. */

@@ -14,7 +14,7 @@ const isSummary = (b: unknown): b is Summary => {
   return !!s && typeof s === "object" && [s.invoices, s.credit_notes, s.settlements, s.settlements_paid, s.visible_sites].every((n) => Number.isSafeInteger(n) && n >= 0) && typeof s.captured_at === "string";
 };
 const plural = (n: number, one: string, many: string) => `${n} ${n > 1 ? many : one}`;
-const dateTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { dateStyle: "medium", timeStyle: "short" });
+const dateTime = (iso: string) => new Date(iso).toLocaleString("fr-FR", { timeZone: "America/Martinique", dateStyle: "medium", timeStyle: "short" });
 
 export function AccountingExportPanel({ organizationId, context }: { organizationId: string; context: Context }) {
   return <Panel key={`${context.userId() ?? "-"}|${context.generation()}|${organizationId}`} organizationId={organizationId} context={context} />;
