@@ -62,11 +62,12 @@ function matchLogic(row: Row, expression: string): boolean {
   const values = splitTopLevel(group[2]);
   return group[1] === "and" ? values.every(v => matchLogic(row, v)) : values.some(v => matchLogic(row, v));
 }
-function harness(role: string | null = "admin", options: { providerCap?: number; missingCount?: boolean; auditFailure?: boolean } = {}) {
+function harness(role: string | null = "admin", options: { stepUp?: boolean; providerCap?: number; missingCount?: boolean; auditFailure?: boolean } = {}) {
   const requests: { table: string; url: URL; method: string }[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url);
     const table = url.pathname.split("/").at(-1)!; const method = init?.method ?? "GET";
+    if (table === "is_admin") return Response.json(!options.stepUp);
     requests.push({ table, url, method });
     if (table === "audit_log" && options.auditFailure) return Response.json({ message: "unavailable", code: "XX000" }, { status: 503 });
     let rows = table === "profiles" ? [{ role, id: identifier(1, "20000000") }] : table === "quotes" ? [...quoteFixtures] : table === "audit_log" ? [...auditFixtures] : [...fixtures];

@@ -4,6 +4,7 @@ import { stripeClient } from "@/lib/supabase/stripe";
 import { uuid, validated } from "@/lib/supabase/validation";
 import { applicationBlockers, applicationBlockersText } from "@/shared/artisan-application";
 import { accountLabelsAsAdmin } from "@/lib/features/platform-operations/account-labels";
+import { requireAdministratorSession } from "@/lib/features/platform-operations/mfa";
 const schema = z.object({
   user_id: uuid,
   command_id: uuid,
@@ -67,6 +68,7 @@ export async function GET(request: Request) {
     const profile = await db.from("profiles").select("role").eq("id", user.id).single();
     dbError(profile.error);
     if (profile.data?.role !== "admin") throw new ApiError(403, "Accès réservé à l’administration.");
+    await requireAdministratorSession(db);
     const params = request ? new URL(request.url).searchParams : null;
     if (params?.size) {
       const target = uuid.safeParse(params.get("user_id"));
@@ -113,7 +115,7 @@ export async function POST(request: Request) {
     const documentsMissing = (e: { code?: string; message?: string; details?: unknown } | null) => {
       if (e?.code !== "P0001" || e.message !== "Required credentials missing or expired") return;
       const missing = applicationBlockersText(applicationBlockers(e.details));
-      throw new ApiError(409, `Cette candidature ne peut pas être approuvée${missing ? ` : ${missing}` : " : une pièce obligatoire manque ou est expirée"}. Demandez un complément à l’artisan.`);
+      throw new ApiError(409, `Cette candidature ne peut pas être approuvée${missing ? ` : ${missing}` : " : une pièce obligatoire manque, est expirée ou a été refusée"}. Demandez un complément à l’artisan.`);
     };
     // The decision and its log entry (reason, « definitive ») are one SQL transaction (migration
     // 20261123090000): the refusal can no longer be lost between the two writes.

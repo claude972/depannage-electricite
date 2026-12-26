@@ -11,6 +11,7 @@ function fixture(options:{auth?:boolean;role?:string;count?:number;rows?:unknown
   if(options.transport)throw Error("PRIVATE");
   // This harness models a database without the one-transaction command (migration 20261123090000): PostgREST answers PGRST202 and the route uses the two-step path asserted below.
   if(table==="record_artisan_application_decision")return Response.json({code:"PGRST202",message:"Could not find the function"},{status:404});
+  if(table==="is_admin")return Response.json(true);
   if(table==="decide_artisan_application")return options.error?Response.json(options.error,{status:400}):Response.json(null);
   if(table==="profiles"&&url.searchParams.get("select")==="role")return Response.json({role:options.role??"admin"});
   const rows=options.rows??[artisan(1)],apps=(a=>Array.isArray(a)?a.map(x=>x&&typeof x==="object"?{refused_at:null,...x}:x):a)(options.applications??[{user_id:id(1),application_status:"submitted",application_version:1}]);

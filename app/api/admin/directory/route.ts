@@ -5,6 +5,7 @@ import { adminClient, authenticatedClient, apiError, ApiError, dbError } from "@
 import { uuid } from "@/lib/supabase/validation";
 import { searchFold } from "@/shared/search-fold";
 import { ASSIGNMENT_REFUSALS } from "@/shared/assignment-refusals";
+import { requireAdministratorSession } from "@/lib/features/platform-operations/mfa";
 
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
@@ -106,6 +107,7 @@ export async function GET(request: Request) {
     const actor = await db.from("profiles").select("role").eq("id", user.id).single();
     dbError(actor.error);
     if (actor.data?.role !== "admin") throw new ApiError(403, "Accès réservé à l’administration.");
+    await requireAdministratorSession(db);
     const params = new URL(request.url).searchParams;
     const allowed = new Set(["kind", "id", "limit", "cursor", "q", "approved", "role", "owner_id", "for_intervention"]);
     for (const key of params.keys()) if (!allowed.has(key) || params.getAll(key).length !== 1) invalid();

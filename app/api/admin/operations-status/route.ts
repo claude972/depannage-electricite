@@ -5,6 +5,7 @@
 // (backups, restore tests, alerting — they belong to the hosting providers) is stated as unknown.
 import { adminClient, apiError, ApiError, authenticatedClient, dbError } from "@/lib/supabase/server";
 import { scheduledJobsCheck, type ScheduledJob } from "@/lib/features/platform-operations/scheduled-jobs";
+import { requireAdministratorSession } from "@/lib/features/platform-operations/mfa";
 export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 const headers = { "Cache-Control": "private, no-store" };
@@ -24,6 +25,7 @@ export async function GET(request: Request) {
     const profile = await db.from("profiles").select("role").eq("id", user.id).single();
     dbError(profile.error);
     if (profile.data?.role !== "admin") throw new ApiError(403, "Accès réservé à l’administration.");
+    await requireAdministratorSession(db);
     const admin = adminClient();
     const [database, storage, signIn] = await Promise.all([
       timed("database", "Base de données", "Lecture réussie.", async () => {

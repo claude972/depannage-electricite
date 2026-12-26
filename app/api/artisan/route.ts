@@ -3,6 +3,7 @@ import { adminClient, authenticatedClient, apiError, assertOrigin, ApiError, dbE
 import { uuid, validated } from "@/lib/supabase/validation";
 import { SIRET_INVALID_MESSAGE, isValidSiret } from "@/shared/siret";
 import { applicationBlockers, applicationBlockersText } from "@/shared/artisan-application";
+import { requireAdministratorSession } from "@/lib/features/platform-operations/mfa";
 
 const VAT_NOTE_MESSAGE = "La mention de TVA doit faire entre 3 et 200 caractères.";
 const schema = z.discriminatedUnion("action", [
@@ -35,6 +36,7 @@ export async function GET(request: Request) {
     const profile = await db.from("profiles").select("role").eq("id", user.id).single();
     dbError(profile.error);
     if (profile.data?.role !== "admin" && (profile.data?.role !== "artisan" || target !== user.id)) throw new ApiError(403, "Accès réservé à votre dossier artisan.");
+    if (profile.data?.role === "admin") await requireAdministratorSession(db);
     const [artisan, credentials, blockers] = await Promise.all([
       db.from("artisan_profiles").select("*").eq("user_id", target).maybeSingle(),
       db.from("artisan_credentials").select("*").eq("user_id", target).order("created_at", { ascending: false }).limit(100),

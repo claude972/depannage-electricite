@@ -1,6 +1,7 @@
 import { createServerClient } from "@supabase/ssr";
 import { createClient } from "@supabase/supabase-js";
 import { cookies } from "next/headers";
+import { PLATFORM_MFA_MESSAGE, PLATFORM_MFA_REQUIRED } from "../../shared/platform-mfa";
 
 export class ApiError extends Error {
   constructor(
@@ -127,6 +128,10 @@ export function dbError(
       429,
       "Trop de tentatives. Patientez une minute puis réessayez.",
     );
+  // The administration commands that ask for the second factor (require_platform_mfa and
+  // require_platform_step_up): every route says so, with the code the screens react to.
+  if (code === "PT403" && error.message === PLATFORM_MFA_REQUIRED)
+    throw new ApiError(403, PLATFORM_MFA_MESSAGE, PLATFORM_MFA_REQUIRED);
   if (code === "42501" || code === "PGRST301")
     throw new ApiError(403, "Vous n’avez pas accès à cette action.");
   if (code === "P0002") throw new ApiError(404, "Ce dossier est introuvable.");

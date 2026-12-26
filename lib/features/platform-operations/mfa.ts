@@ -9,6 +9,15 @@ class PlatformMfaRequired extends ApiError {
 /** The account has a verified second factor and this session has not passed it yet. */
 export function platformMfaRequiredError(): ApiError { return new PlatformMfaRequired(); }
 
+/** For the routes that read `role = 'admin'` themselves, then read with the service key or with rows
+ *  the database would silently empty: an administrator whose session has not passed its second
+ *  factor has no right (is_admin answers false) and is asked for the code. */
+export async function requireAdministratorSession(db: { rpc(name: "is_admin"): PromiseLike<{ data: unknown; error: { code?: string; message?: string } | null }> }) {
+  const rights = await db.rpc("is_admin");
+  dbError(rights.error);
+  if (rights.data !== true) throw platformMfaRequiredError();
+}
+
 export function platformWriteError(error: { code?: string; message?: string } | null) {
   if (error?.code === "PT403" && error.message === PLATFORM_MFA_REQUIRED)
     throw new PlatformMfaRequired();

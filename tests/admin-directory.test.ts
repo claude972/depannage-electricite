@@ -50,10 +50,11 @@ function logic(row: Row, expression: string): boolean {
   return group[1] === "and" ? split(group[2]).every(v => logic(row, v)) : split(group[2]).some(v => logic(row, v));
 }
 function sorted(rows: Row[]): Row[] { return [...rows].sort((a, b) => micros(String(a.created_at)) === micros(String(b.created_at)) ? String(b.id).localeCompare(String(a.id)) : micros(String(a.created_at)) > micros(String(b.created_at)) ? -1 : 1); }
-function harness(role: string | null = "admin", options: { cap?: number; enrichmentCap?: number; missingCount?: boolean } = {}) {
+function harness(role: string | null = "admin", options: { stepUp?: boolean; cap?: number; enrichmentCap?: number; missingCount?: boolean } = {}) {
   const requests: { table: string; url: URL; gate: boolean }[] = [];
   const fetch: typeof globalThis.fetch = async (input, init) => {
     const url = new URL(typeof input === "string" ? input : input instanceof URL ? input.href : input.url), table = url.pathname.split("/").at(-1)!;
+    if (url.pathname.endsWith("/rpc/is_admin")) return Response.json(!options.stepUp);
     if (url.pathname.endsWith("/rpc/admin_assignment_candidates")) {
       const args = JSON.parse(String(init?.body)) as { p_id: string; p_artisan_ids: string[] };
       requests.push({ table: "rpc:admin_assignment_candidates", url, gate: false });

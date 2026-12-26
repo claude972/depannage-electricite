@@ -15,4 +15,4 @@ export async function POST(request:Request){try{
  const result=await db.rpc('publish_indicative_prices',{p_command:parsed.command_id,p_expected_active:parsed.expected_active_version,p_expected_latest:parsed.expected_latest_version,p_reason:parsed.reason});dbError(result.error);
  const data=receipt.parse(result.data);if(data.published_version!==parsed.expected_latest_version||data.active_version<data.published_version||(!data.replayed&&data.active_version!==data.published_version))throw Error('Invalid publication receipt');
  return Response.json(data,{headers});
-}catch(error){const status=error instanceof ApiError?error.status:503;return Response.json({error:error instanceof ApiError?error.message:'La publication n’a pas pu être vérifiée.'},{status,headers})}}
+}catch(error){const status=error instanceof ApiError?error.status:503;return Response.json({error:error instanceof ApiError?error.message:'La publication n’a pas pu être vérifiée.',...(error instanceof ApiError&&error.code?{code:error.code}:{})},{status,headers})}}
