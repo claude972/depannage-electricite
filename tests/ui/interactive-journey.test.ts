@@ -109,6 +109,7 @@ test(`parcours interactif client ↔ artisan (démo) à ${width} px : demande �
     assert.match(quotePage, /Total TTC\s*108,50\s€/);
     assert.doesNotMatch(quotePage, /8\.5 %/);
     await click(page, "Accepter le devis");
+    await click(page, "Oui, accepter ce devis");
     await page.waitForTimeout(800);
     // The demo quote documents are built from THIS dossier only: its own reference, never the
     // seed dossier's DEV-DEMO01 / AV-1-DEV-DEMO01 (nor any other dossier's data).

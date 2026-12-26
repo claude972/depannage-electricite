@@ -187,7 +187,9 @@ window.run = async () => {
   out.currentOutside = { accept: buttons(v.d, "Accepter le devis"), refuse: buttons(v.d, "Refuser"), text: v.d.textContent };
   const exact1 = () => calls.filter((u) => u === "/api/quotes/" + Q(1)).length;
   let n1 = exact1();
-  [...v.d.querySelectorAll("button")].find((b) => b.textContent.includes("Accepter le devis")).click(); await tick(300);
+  [...v.d.querySelectorAll("button")].find((b) => b.textContent.includes("Accepter le devis")).click(); await tick(50);
+  if (log.some((x) => x[0] === "action")) throw new Error("accepted on the first press");
+  [...v.d.querySelectorAll("button")].find((b) => b.textContent.includes("Oui, accepter ce devis")).click(); await tick(300);
   out.currentOutside.accepted = log.find((x) => x[0] === "action");
   out.currentOutside.rereadAccept = exact1() - n1;
   [...v.d.querySelectorAll("button")].find((b) => b.textContent.includes("Refuser")).click(); await tick(50);
@@ -217,7 +219,9 @@ window.run = async () => {
   const exact2 = () => calls.filter((u) => u === "/api/quotes/" + Q(2)).length;
   const before = exact2();
   out.active.others = [...new Set(calls.filter((u) => u.startsWith("/api/quotes/") && u !== "/api/quotes/" + Q(2)))];
-  [...v.d.querySelectorAll("button")].find((b) => b.textContent.includes("Accepter le devis")).click(); await tick(400);
+  [...v.d.querySelectorAll("button")].find((b) => b.textContent.includes("Accepter le devis")).click(); await tick(50);
+  if (log.some((x) => x[0] === "action")) throw new Error("accepted on the first press");
+  [...v.d.querySelectorAll("button")].find((b) => b.textContent.includes("Oui, accepter ce devis")).click(); await tick(400);
   out.active.action = log.find((x) => x[0] === "action");
   out.active.reread = exact2() - before;
   v.r.unmount();
