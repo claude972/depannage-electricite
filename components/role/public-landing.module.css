@@ -93,7 +93,7 @@
   border-bottom: 3px solid transparent;
   background: transparent;
   color: var(--ui-text-muted);
-  font-size: clamp(.72rem, 2.9vw, .95rem);
+  font-size: clamp(.75rem, 2.9vw, .95rem);
   font-weight: 700;
 }
 .modes button[aria-selected="true"] { border-bottom-color: var(--ui-primary); color: var(--ui-primary); }
