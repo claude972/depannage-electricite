@@ -161,7 +161,7 @@ function nativeSignup(session: unknown = null) {
   }, { NEXT_PUBLIC_SUPABASE_URL: 'https://supabase.example.test', NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: 'sb_publishable_fixture' });
   const post = (changes: Record<string, unknown> = {}, origin?: string) => {
     const headers = { 'Content-Type': 'application/json', ...(origin !== undefined ? { Origin: origin } : {}) };
-    const body = JSON.stringify({ ...account, password: 'FictitiousPassword42!', role: 'client', ...changes });
+    const body = JSON.stringify({ ...account, password: 'FictitiousPassword42!', role: 'client', terms_version: '2026-12-26', ...changes });
     return (route.POST as (r: Request) => Promise<Response>)(new Request(ORIGIN + '/api/auth/native-signup', { method: 'POST', headers, body }));
   };
   return { calls, create, post };
@@ -176,7 +176,7 @@ test('native signup calls the provider without browser cookies, with the normali
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0].email, EMAIL);
   assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].options)), {
-    data: { ...draft.contact, full_name: 'Camille Recette', role: 'client' },
+    data: { ...draft.contact, full_name: 'Camille Recette', role: 'client', terms_version: '2026-12-26' },
     emailRedirectTo: ORIGIN + '/auth/confirm',
   });
   assert.deepEqual(JSON.parse(JSON.stringify(f.create[0][2])), {
@@ -196,6 +196,7 @@ test('native signup refuses foreign browser origins and privileged roles before 
   const f = nativeSignup();
   assert.equal((await f.post({}, 'https://foreign.example.test')).status, 403);
   assert.equal((await f.post({}, 'null')).status, 403);
+  for (const terms_version of [undefined, false, '2025-01-01']) assert.equal((await f.post({ terms_version })).status, 422);
   assert.equal((await f.post({ role: 'manager' })).status, 422);
   assert.equal((await f.post({ phone: '' })).status, 422);
   assert.equal(f.create.length, 0);

@@ -1,6 +1,7 @@
 // Website account creation. The screen checks the same fields, but this is where they are required:
 // first name, last name, e-mail, phone (+596, +590 or +33) and password. The account is confirmed
 // by the link sent to the e-mail address (/auth/confirm); no code is sent by SMS.
+import { TERMS_REQUIRED, TERMS_VERSION } from "@/shared/terms";
 import { z } from "zod";
 import { createClient } from "@supabase/supabase-js";
 import { ApiError, serverClient } from "@/lib/supabase/server";
@@ -24,6 +25,7 @@ export const signupSchema = z.object({
     return phone;
   }),
   password: z.string({ error: PASSWORD_MESSAGE }).min(10, PASSWORD_MESSAGE).max(128, PASSWORD_MESSAGE),
+  terms_version: z.literal(TERMS_VERSION, { error: TERMS_REQUIRED }),
   role: z.enum(["client", "artisan", "manager"], { error: "Choisissez votre espace : particulier, artisan ou professionnel." }),
 }, { error: "Vérifiez les informations saisies." }).strict()
   .refine(value => `${value.first_name} ${value.last_name}`.length <= 120, "Prénom et nom : 120 caractères au plus.");
@@ -67,7 +69,7 @@ export async function signupRoute(request: Request, transport: "web" | "native" 
       email: data.email,
       password: data.password,
       options: {
-        data: { full_name: `${data.first_name} ${data.last_name}`, first_name: data.first_name, last_name: data.last_name, role: data.role, phone: data.phone },
+        data: { terms_version: data.terms_version, full_name: `${data.first_name} ${data.last_name}`, first_name: data.first_name, last_name: data.last_name, role: data.role, phone: data.phone },
         emailRedirectTo: new URL("/auth/confirm", url.origin).href,
       },
     });

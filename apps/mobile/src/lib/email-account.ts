@@ -1,3 +1,4 @@
+import { TERMS_REQUIRED, TERMS_VERSION } from '../../../../shared/terms';
 import { z } from 'zod';
 import { ACCOUNT_PHONE_MESSAGE, normalizeAccountPhone } from '../../../../shared/booking-contact';
 
@@ -18,6 +19,7 @@ export const accountContact = z.object({
 export type AccountContact = z.infer<typeof accountContact>;
 
 export const accountSignup = accountContact.safeExtend({
+  terms_version: z.literal(TERMS_VERSION, { error: TERMS_REQUIRED }),
   password: z.string().min(10, 'Choisissez un mot de passe de 10 à 128 caractères.').max(128),
 });
 

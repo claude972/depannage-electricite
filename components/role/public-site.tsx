@@ -23,6 +23,7 @@ import { usePublishedOperatorProfile } from "../features/public-operator-profile
 import { PublicCallbackForm } from "../features/public-callback/public-callback-form";
 import { IndicativeRange } from "../features/indicative-prices/indicative-range";
 import { PostalCoverageCheck } from "../features/coverage/postal-coverage-check";
+import { TERMS_VERSION } from "../../shared/terms";
 import { PublicWarrantyTerms } from "../features/warranty-policy/public-warranty-terms";
 import type { PublicTermsState } from "../features/warranty-policy/model";
 import type { OperatorField } from "../../lib/features/public-operator-profile/contract";
@@ -822,6 +823,12 @@ function LegalView({ onHome }: { onHome: () => void }) {
           <PendingFields fields={rows(section.fields)} label={section.title} sources={LEGAL_SOURCES[section.title]} />
         </section>
       ))}
+      <section id="conditions-utilisation" className={styles.docSection} aria-labelledby="legal-terms">
+        <h2 id="legal-terms">Conditions d’utilisation</h2>
+        <p>Version du <time dateTime={TERMS_VERSION}>{TERMS_VERSION.split("-").reverse().join("/")}</time></p>
+        <p>Utilisez vos propres coordonnées et gardez vos accès confidentiels. Le compte permet de demander ou de suivre une intervention. Les artisans doivent faire valider leur candidature avant de recevoir des missions.</p>
+        <p>La fourchette de prix est une estimation. Le client valide le devis avant les travaux et tout supplément avant sa réalisation. Les règlements passent par la plateforme.</p>
+      </section>
       <section id={USAGE_RULES.id} className={styles.docSection} aria-labelledby="legal-usage-rules">
         <h2 id="legal-usage-rules">{numbered(LEGAL_SECTIONS.length, USAGE_RULES.title)}</h2>
         {USAGE_RULES.text.map((text) => <p key={text}>{text}</p>)}

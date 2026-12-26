@@ -1,6 +1,7 @@
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useRef, useState } from 'react';
-import { Keyboard } from 'react-native';
+import { MESSAGE_RULES_PATH, TERMS_PATH, TERMS_VERSION } from '../../../../shared/terms';
+import { Keyboard, Pressable } from 'react-native';
 import { AccountEntry } from '@/components/account-entry';
 import { PublicLink, usePublicPortal } from '@/components/mobile-public-content';
 import { Action, Copy, Field } from '@/components/ui';
@@ -22,6 +23,7 @@ export default function Signup() {
   const [email, setEmail] = useState(prepared?.email ?? '');
   const [phone, setPhone] = useState(prepared?.phone ?? '');
   const [password, setPassword] = useState('');
+  const [accepted, setAccepted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<'confirmation_required' | 'sign_in_required' | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -31,7 +33,7 @@ export default function Signup() {
 
   async function submit() {
     if (lock.current || !configured) return;
-    const input = accountSignup.safeParse({ first_name: firstName, last_name: lastName, email, phone, password });
+    const input = accountSignup.safeParse({ terms_version: accepted ? TERMS_VERSION : undefined, first_name: firstName, last_name: lastName, email, phone, password });
     if (!input.success) {
       setError(input.error.issues[0].message);
       return;
@@ -95,6 +97,13 @@ export default function Signup() {
         keyboardType="phone-pad" maxLength={40} editable={!busy} placeholder="+596 ou +590…" />
       <Field label="Mot de passe" value={password} onChangeText={setPassword} autoComplete="new-password"
         secureTextEntry autoCapitalize="none" maxLength={128} editable={!busy} returnKeyType="done" onSubmitEditing={() => void submit()} />
+      <PublicLink label="Conditions d’utilisation" onPress={() => openPortal(TERMS_PATH)} />
+      <PublicLink label="Règles des messages" onPress={() => openPortal(MESSAGE_RULES_PATH)} />
+      <Pressable accessibilityRole="checkbox" accessibilityState={{ checked: accepted, disabled: busy }}
+        accessibilityLabel="J’accepte les conditions d’utilisation et les règles des messages"
+        disabled={busy} onPress={() => setAccepted(value => !value)} style={{ minHeight: 48, justifyContent: 'center' }}>
+        <Copy>{accepted ? '☑' : '☐'} J’accepte les conditions d’utilisation et les règles des messages.</Copy>
+      </Pressable>
       {(error || !configured) && <Copy kind="error">{error ?? 'L’environnement mobile n’est pas configuré.'}</Copy>}
       <Action label={busy ? 'Inscription…' : 'Créer mon compte'} disabled={busy || !configured} onPress={() => void submit()} />
       <Copy kind="muted">Vos données servent à créer votre compte et à traiter vos {artisan ? 'missions' : 'demandes'}.</Copy>

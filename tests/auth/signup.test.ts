@@ -8,7 +8,7 @@ import { loadModule, fakeServerHelpers, ApiError } from "../documents/harness";
 
 const ORIGIN = "https://preview.example.test", ID = "10000000-0000-4000-8000-000000000001";
 const PHONE_MESSAGE = "Indiquez un numéro de téléphone en +596, +590 ou +33 (ex. 0696 12 34 56 ou +590 690 12 34 56).";
-const account = { first_name: " Camille ", last_name: "Essai", email: " Camille.Essai@Example.test ", phone: "0696 12 34 56", password: "FictitiousPassword42!", role: "client" };
+const account = { terms_version: "2026-12-26", first_name: " Camille ", last_name: "Essai", email: " Camille.Essai@Example.test ", phone: "0696 12 34 56", password: "FictitiousPassword42!", role: "client" };
 const created = (session: unknown = null) => ({ error: null, data: { user: { id: ID }, session } });
 
 function signup(options: { answer?: unknown; transport?: boolean } = {}) {
@@ -34,7 +34,7 @@ test("signup: the server normalises the five fields and asks for an e-mail confi
   assert.equal(f.calls.length, 1);
   assert.equal(f.calls[0].email, "camille.essai@example.test");
   assert.equal(f.calls[0].password, account.password);
-  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].options.data)), { full_name: "Camille Essai", first_name: "Camille", last_name: "Essai", role: "client", phone: "+596696123456" });
+  assert.deepEqual(JSON.parse(JSON.stringify(f.calls[0].options.data)), { terms_version: "2026-12-26", full_name: "Camille Essai", first_name: "Camille", last_name: "Essai", role: "client", phone: "+596696123456" });
   assert.equal(f.calls[0].options.emailRedirectTo, `${ORIGIN}/auth/confirm`);
   // Nothing of the SMS world: no phone identity, no channel, no code.
   assert.equal(Object.hasOwn(f.calls[0], "phone"), false);
@@ -52,6 +52,7 @@ test("signup: a session exists only where confirmation is off; the answer never 
 
 test("signup: name, e-mail, phone and password are each required by the server, with a clear message", async () => {
   const cases: [Record<string, unknown>, RegExp][] = [
+    ...[undefined, false, true, "2025-01-01"].map((terms_version): [Record<string, unknown>, RegExp] => [{ terms_version }, /conditions/]),
     [{ first_name: "" }, /prénom/], [{ first_name: "   " }, /prénom/], [{ first_name: undefined }, /prénom/], [{ first_name: "a".repeat(61) }, /prénom/],
     [{ last_name: "" }, /votre nom/], [{ last_name: undefined }, /votre nom/],
     [{ email: "" }, /adresse e-mail valide/], [{ email: undefined }, /adresse e-mail valide/], [{ email: "camille@" }, /adresse e-mail valide/], [{ email: `${"a".repeat(250)}@ex.fr` }, /adresse e-mail valide/],

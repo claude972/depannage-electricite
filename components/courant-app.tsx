@@ -3071,6 +3071,7 @@ export default function CourantApp({ supportWhatsAppPhone, showSupportPreview }:
         // The server requires and checks every field (name, e-mail, +596/+590/+33 phone, password)
         // and sends the confirmation link; nothing is created from the browser directly.
         const result = await api<{ status: "signed_in"; user_id: string } | { status: "confirmation_required" }>("/api/auth/signup", {
+          terms_version: values.terms_version,
           first_name: values.first_name ?? "",
           last_name: values.last_name ?? "",
           email: values.email,

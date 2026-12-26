@@ -81,7 +81,7 @@ export interface PublicSession {
   keepInvitation(token: string): void;
   signIn(email: string, password: string): Promise<boolean>;
   /** POST /api/auth/signup: name, e-mail, +596/+590/+33 phone and password are checked by the server. */
-  signUp(values: { email: string; password: string; full_name: string; first_name?: string; last_name?: string; phone?: string; role: Role }): Promise<boolean>;
+  signUp(values: { terms_version?: string; email: string; password: string; full_name: string; first_name?: string; last_name?: string; phone?: string; role: Role }): Promise<boolean>;
   resetPassword(email: string): Promise<boolean>;
   /** New confirmation link for an account not confirmed yet; the answer never says whether it exists. */
   resendConfirmation(email: string): Promise<boolean>;

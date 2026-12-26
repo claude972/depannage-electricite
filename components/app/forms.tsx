@@ -1,4 +1,5 @@
 "use client";
+import { MESSAGE_RULES_PATH, TERMS_PATH, TERMS_VERSION } from "../../shared/terms";
 import { RequestProgress } from "./request-progress";
 import { BookingLocationField } from "./booking-location";
 import { REQUEST_DESCRIPTION_LABEL } from "../../shared/request-details";
@@ -1848,6 +1849,7 @@ export function AuthForm({
     password: string;
     full_name: string;
     role: Role;
+    terms_version?: string;
     /** Signup only: all three always sent there, with full_name = « Prénom Nom ». */
     first_name?: string;
     last_name?: string;
@@ -1888,8 +1890,8 @@ export function AuthForm({
             const normalized = normalizeAccountPhone(phone);
             setNameError(error);
             setPhoneError(normalized ? "" : ACCOUNT_PHONE_MESSAGE);
-            if (error || !normalized) return;
-            void onSubmit({ email, password, role, full_name: joinName(first, last), first_name: first.trim(), last_name: last.trim(), phone: normalized });
+            if (error || !normalized || new FormData(e.currentTarget).get("terms") !== TERMS_VERSION) return;
+            void onSubmit({ email, password, role, terms_version: TERMS_VERSION, full_name: joinName(first, last), first_name: first.trim(), last_name: last.trim(), phone: normalized });
             return;
           }
           // Login and reset keep their existing fields.
@@ -1997,6 +1999,12 @@ export function AuthForm({
               onChange={(e) => setPassword(e.target.value)}
             />
           </Field>
+        )}
+        {mode === "signup" && (
+          <label className="checkbox-field">
+            <input type="checkbox" name="terms" value={TERMS_VERSION} required disabled={busy} />
+            <span>J’accepte les <a href={TERMS_PATH} target="_blank" rel="noopener noreferrer">conditions d’utilisation</a> et les <a href={MESSAGE_RULES_PATH} target="_blank" rel="noopener noreferrer">règles des messages</a>.</span>
+          </label>
         )}
         {mode === "login" && (
           <div className="auth-links">

@@ -70,7 +70,7 @@ test("signup and confirmation resend stop before the sign-in service, on one sha
   const overrides = { "@/lib/supabase/server": { ApiError, serverClient: async () => ({ auth }) }, "@supabase/supabase-js": { createClient: () => ({ auth }) }, "node:process": { env } };
   const signup = loadModule("lib/features/auth/signup.ts", overrides, env).signupRoute as (r: Request, t?: string) => Promise<Response>;
   const send = (ip: string, transport?: string) => signup(new Request(origin + "/api/auth/signup", { method: "POST", headers: { Origin: origin, "Content-Type": "application/json", "X-Real-IP": ip },
-    body: JSON.stringify({ first_name: "Camille", last_name: "Essai", email: "c@example.test", phone: "0696123456", password: "phrase-longue-42", role: "client" }) }), transport);
+    body: JSON.stringify({ terms_version: "2026-12-26", first_name: "Camille", last_name: "Essai", email: "c@example.test", phone: "0696123456", password: "phrase-longue-42", role: "client" }) }), transport);
   for (let i = 0; i < 5; i++) assert.equal((await send("203.0.113.7", i % 2 ? "native" : "web")).status, 201);
   const refused = await send("203.0.113.7"); assert.equal(refused.status, 429); assert.equal(refused.headers.get("retry-after"), "60"); assert.equal(calls, 5);
   assert.equal((await send("203.0.113.8")).status, 201);
