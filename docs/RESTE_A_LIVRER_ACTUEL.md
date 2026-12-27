@@ -10,6 +10,10 @@ La version `3159bc5` est en service le 26 décembre sur le VPS du propriétaire 
 
 Version `107ce9f` alors accessible sur le VPS du propriétaire en mode recette. La mise à jour a ajouté 37 migrations, soit 187 au total. Sauvegarde chiffrée, restauration séparée et surveillance contrôlées. L’artisan fictif est suspendu et aucun dossier ne nécessite de réattribution. Aucun artisan disponible. La zone publiée au 97200 est distincte de la disponibilité des artisans.
 
+## Prochaine étape : refonte de toutes les pages
+
+Demandée par le propriétaire le 27 décembre, à faire avant les captures des magasins. Aucune page n'est encore modifiée. Voir [la consigne et la liste des pages](REFONTE_VERT_PROFOND.md).
+
 ## Avant l’ouverture commerciale
 
 1. Le propriétaire crée son administrateur avec `serveur/administrateur.sh`, se connecte et active le second facteur. Le dernier administrateur d’essai est conservé par sécurité. Vérifier l’accès du propriétaire puis terminer le nettoyage avec `serveur/essai-parcours.sh --nettoyer` et contrôler le mode production, les sessions et la santé publique. Ne pas modifier le Caddy partagé.

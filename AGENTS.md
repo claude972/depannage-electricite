@@ -1,5 +1,7 @@
 # Instructions du projet
 
+> **Demande du 27 décembre 2026 : modifier toutes les pages** (style « La photo », vert profond). Consigne et liste : `docs/REFONTE_VERT_PROFOND.md`.
+
 > **Reprise du 26 décembre 2026 : lire d'abord `docs/RELAIS_CHATGPT.md`** (état exact, ce qu'il reste à faire, dans l'ordre).
 
 ## Sources et état initial

@@ -36,3 +36,7 @@ Le propriétaire demande que DomDépannage soit sur le VPS mais isolé. La porte
 ## 26 décembre 2026 — commission et frais
 
 La décision du propriétaire remplace le taux du 21 novembre pour les nouveaux paiements. DomDépannage prend 15 % du montant réglé, espèces comprises. Les frais de traitement Stripe sont à la charge de l’artisan. Conserver les anciens montants. Voir [le circuit de recouvrement](PLAN_COMMISSION_15.md).
+
+## 27 décembre 2026 — refonte de toutes les pages
+
+Le propriétaire a choisi le style « La photo » en vert profond et demande que ChatGPT modifie toutes les pages. Cette direction remplace la palette B. Voir [la consigne](REFONTE_VERT_PROFOND.md). Le logo n'est pas concerné tant qu'il ne l'a pas décidé.

@@ -2,6 +2,8 @@
 
 > Mise à jour après reprise du 26 décembre. Les deux lots sont intégrés. Voir [le journal de vérification](PROGRESS.md#reprise-après-claude--26-décembre-2026) et [ce qui reste à livrer](RESTE_A_LIVRER_ACTUEL.md) avant de reprendre les étapes ci-dessous. Le texte de Claude est conservé pour mémoire.
 
+> **Nouvelle demande du propriétaire, 27 décembre : modifier toutes les pages** dans le style « La photo », vert profond. C'est la prochaine étape. Images, couleurs et liste des pages : [REFONTE_VERT_PROFOND.md](REFONTE_VERT_PROFOND.md).
+
 Document à lire en premier. Rédigé le 26 décembre 2026 par Claude, à la demande du propriétaire.
 État : Claude s'est arrêté à la demande du propriétaire. **ChatGPT finit.** Aucun agent de Claude ne travaille plus sur ce code.
 
@@ -123,6 +125,11 @@ Résultats du 26 décembre au soir, sur la version réunie (tout, sauf les deux 
 - La version en ligne est toujours `5551f02`, du 25 décembre.
 - **Urgent : un artisan fictif, créé par mes essais, apparaît disponible au 97200 sur le site public.** `serveur/essai-parcours.sh --nettoyer` le retire.
 - L'administrateur doit activer un second facteur, sinon les réglages et la finance restent fermés.
+
+### Refonte de toutes les pages, avant les magasins
+- Demandée le 27 décembre. Tout est dans [REFONTE_VERT_PROFOND.md](REFONTE_VERT_PROFOND.md) : site, client, artisan, entreprise, administration et application mobile.
+- Rien n'est commencé dans le code : seules treize images existent.
+- Les captures des magasins se prennent après.
 
 ### F. Magasins d'applications
 - Textes prêts dans `apps/mobile/store/`. Captures à prendre sur la version finale (`captures.md`).

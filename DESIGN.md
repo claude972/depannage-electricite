@@ -1,5 +1,9 @@
 # Direction de design
 
+## Décision du 27 décembre 2026 — « La photo », vert profond, sur toutes les pages
+
+Le propriétaire a choisi sur images une nouvelle direction et demande de modifier toutes les pages : grande photo d'électricien, panneau blanc, vert profond `#0E4434`, accent `#FFC145`. Règles, images et liste des pages : `docs/REFONTE_VERT_PROFOND.md`. Cette décision prévaut sur toutes les couleurs et compositions décrites plus bas, dont la palette B cobalt et orange et l'ancien vert `#18794E`. Restent valables : menu flottant, « Appelez-nous » et WhatsApp, absence de logo en haut des espaces connectés sur téléphone, absence de bouton clair/sombre, Plus Jakarta Sans, accessibilité et règles métier. Le logo noir et bleu ne change pas sans son accord.
+
 ## Décisions prioritaires du 14 novembre 2026 — finition et références de livraison
 
 Cette section formalise les demandes récentes du propriétaire et prévaut sur les prescriptions historiques contradictoires ci-dessous. Les maquettes doivent être finalisées et vérifiées avant leur transposition au Web/PWA puis à l’application mobile. Une modification de version déployée ne remplace pas la livraison de maquettes éditables.
