@@ -2,9 +2,13 @@
 
 Les lots `finition/moderation` et `finition/finitions` sont réunis sur `claude/livraison-stores-20261223`. Voir [le journal de reprise](PROGRESS.md#reprise-après-claude--26-décembre-2026) et [le relais](RELAIS_CHATGPT.md) pour les consignes et les preuves.
 
-## Serveur mis à jour le 26 décembre à 19 h 20 en Martinique
+## Commission de 15 % et serveur de recette
 
-Version `107ce9f` accessible sur le VPS du propriétaire en mode recette. La mise à jour a ajouté 37 migrations, soit 187 au total. Sauvegarde chiffrée, restauration séparée et surveillance contrôlées. L’artisan fictif est suspendu et aucun dossier ne nécessite de réattribution. Aucun artisan disponible. La zone publiée au 97200 est distincte de la disponibilité des artisans.
+La version `3159bc5` est en service le 26 décembre sur le VPS du propriétaire avec 193 migrations. Le taux de 15 % est vérifié dans le conteneur. Le minuteur de recouvrement est installé. Aucune clé Stripe, aucun mandat ni créance sur le serveur au contrôle. Sans mandat, les nouvelles affectations sont bloquées. Configurer et tester Stripe avant de proposer des missions. Voir [le guide de mise en service](lancement/STRIPE_MISE_EN_SERVICE.md). Les essais bancaires restent simulés.
+
+## Déploiement précédent du 26 décembre à 19 h 20 en Martinique
+
+Version `107ce9f` alors accessible sur le VPS du propriétaire en mode recette. La mise à jour a ajouté 37 migrations, soit 187 au total. Sauvegarde chiffrée, restauration séparée et surveillance contrôlées. L’artisan fictif est suspendu et aucun dossier ne nécessite de réattribution. Aucun artisan disponible. La zone publiée au 97200 est distincte de la disponibilité des artisans.
 
 ## Avant l’ouverture commerciale
 
